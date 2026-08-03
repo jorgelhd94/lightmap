@@ -29,6 +29,7 @@ The table that joins both worlds is `step_refs` (§7): it anchors plan steps to 
 - `go-chi/chi` for routing; React + Vite + Tailwind for the UI, embedded in the binary. **TypeScript** throughout the frontend, and **pnpm** as the package manager — never npm or yarn; commit `pnpm-lock.yaml`.
 - The system connects **sources**, not repos: `github`, `local_mount`, `local_push`. The `github` source is the team's shared truth (main branch); `local_*` is the dirty working tree that the plan loop actually operates against.
 - Hook-based enforcement **with a configurable threshold**. The threshold is not optional polish — without it, process fatigue kills the tool.
+- **Archiving is orthogonal to the review lifecycle**, not a seventh status: `plans.archived_at` is a nullable timestamp, and an archived plan keeps whatever status it had. Deleting is the only destructive operation and the use case refuses it unless the plan was archived first — two deliberate steps, not one confirmation click. There is no MCP tool for any of the three: an agent that could delete the plan you rejected would leave no review loop.
 - Project name and codebase entirely in English (code, comments, commits, docs), regardless of the language of the conversation.
 
 ## Build order

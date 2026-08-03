@@ -38,6 +38,8 @@ func main() {
 		err = runServe(os.Args[2:])
 	case "token":
 		err = runToken(os.Args[2:])
+	case "source":
+		err = runSource(os.Args[2:])
 	case "seed":
 		err = runSeed(os.Args[2:])
 	case "version":
@@ -58,8 +60,10 @@ func usage() {
 
 Usage:
   lighten serve                     Run the server (web UI + REST API + MCP)
+  lighten source add --name <name>  Register a source for plans to hang off
+  lighten source list               Show the registered sources
   lighten token --login <login>     Issue a token for Claude Code or the CLI
-  lighten seed                      Insert a demo source and plan
+  lighten seed                      Insert a demo source and four demo plans
   lighten version
 
 `)

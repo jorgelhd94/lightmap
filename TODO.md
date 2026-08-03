@@ -80,6 +80,15 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
   above closes, and it would leave the agent unable to read back what changed. Mermaid stays
   the stored format.
 
+- **An MCP tool to archive, restore or delete a plan.** Those are the reviewer's controls. An
+  agent that could delete the plan you rejected would just delete it and start over, which is
+  the review loop gone. `list_plans` hides archived plans and `get_plan` warns about them; that
+  is all the agent needs.
+
+- **Archiving as a seventh status.** It would collide with the lifecycle in §15 — an approved
+  plan that gets archived must still read as approved, because the plan *is* the record of the
+  decision that unlocked writing code. `plans.archived_at` is orthogonal on purpose.
+
 - **Adapting BuilderIO/agent-native.** Investigated: the repo has **no LICENSE file** and
   `templates/plan` is `private: true`, so the plan app is source-available, not reusable.
   Separately, it is a React Router 7 SSR app on Node with Drizzle + libsql, TipTap and their
@@ -95,6 +104,8 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
 - `plan_steps` has no `status` column, though `plan_steps.status` appears in idea.md §7.
   Steps are currently derived-state only. Decide whether per-step progress is worth it.
 - Comment editing and deletion do not exist; comments can only be added and resolved.
+- Nothing purges archived plans on a schedule. If the archive ever grows past being useful, a
+  retention sweep would go in the use-case layer next to `DeletePlan`, reusing the same gate.
 - No pagination in the UI plan list — the API takes `limit` / `offset`, the UI ignores them.
 - `web/` has no test setup. Domain and use cases are covered in Go; the UI is verified by
   hand and by Playwright scripts kept outside the repo.

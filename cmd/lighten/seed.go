@@ -126,11 +126,11 @@ func runSeed(args []string) error {
 				Payload: json.RawMessage(`{"root":"internal","entries":[{"path":"jobs","kind":"dir"},{"path":"jobs/sweeper.go","note":"new"},{"path":"jobs/sweeper_test.go","note":"new"},{"path":"storage","kind":"dir"},{"path":"storage/keys.go","note":"DeleteExpired"}]}`),
 			},
 			{
-				Type: plan.BlockCallout,
+				Type:    plan.BlockCallout,
 				Payload: json.RawMessage(`{"tone":"decision","title":"Committed direction","text":"Store the key **server-side keyed by account**, not by API token. Tokens rotate; accounts do not, and a rotation must not turn a retry into a second charge."}`),
 			},
 			{
-				Type: plan.BlockCallout,
+				Type:    plan.BlockCallout,
 				Payload: json.RawMessage(`{"tone":"warning","title":"Out of scope for now","text":"Cross-region replication of the key table, and idempotency for ` + "`POST /refunds`" + `. Both can land later without changing this schema."}`),
 			},
 			{
@@ -219,7 +219,7 @@ func runSeed(args []string) error {
 		},
 		Blocks: []plan.BlockDraft{
 			{
-				Type: plan.BlockCallout,
+				Type:    plan.BlockCallout,
 				Payload: json.RawMessage(`{"tone":"decision","title":"Dirección elegida","text":"Reintentos **en la base de datos**, no en memoria. Un reinicio del proceso no puede perder entregas pendientes."}`),
 			},
 			{

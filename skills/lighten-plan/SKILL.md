@@ -1,0 +1,152 @@
+---
+name: lighten-plan
+description: Write an implementation plan into lighten and get it reviewed by a human before writing any code. Use before starting anything non-trivial — a feature, a refactor, a migration, a schema change, anything touching more than a couple of files or carrying real risk. Also use when a plan comes back with feedback, when checking whether a plan was approved, or when the user asks to "plan this first", "send this for review", "check the plan", or mentions lighten.
+---
+
+# lighten: plans a human actually reviews
+
+You write the plan into lighten over MCP. A human reads it as a document, comments on
+the exact step or block that is wrong, and approves. **Only an approved plan unlocks
+writing code.**
+
+The point is not ceremony. It is that a plan you type into chat gets skimmed, while a
+plan anchored to real files, with the open decisions pulled out into their own blocks,
+gets an actual answer.
+
+## Before anything else
+
+Check the `lighten` MCP server is connected. If its tools are missing, stop and tell the
+user how to wire it up rather than guessing:
+
+```json
+{
+  "mcpServers": {
+    "lighten": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": { "Authorization": "Bearer ${LIGHTEN_TOKEN}" }
+    }
+  }
+}
+```
+
+They issue the token with `lighten token --login <them> --scope mcp --label "claude code"`.
+
+## The loop
+
+```
+list_sources  →  create_plan(publish: true)  →  hand over the URL and stop
+                                                        │
+                        ┌───────────────────────────────┘
+                        ▼
+              get_plan_status  ──── approved ────►  now write the code
+                        │
+                  changes_requested
+                        │
+                        ▼
+              get_plan_feedback  →  update_plan_step  →  resolve_comment  →  publish_plan
+```
+
+### 1. Find the source
+
+`list_sources` gives you a `source_id`. If there is none, the server has not been set up:
+say so, do not invent one.
+
+### 2. Explore before you write
+
+A plan full of invented file names is worse than no plan. Read the code first: find the
+real files, the real symbols, the real data shapes. Every `refs`, every `file_map` entry,
+every `data_model` field name must be something you actually saw.
+
+### 3. Write the plan
+
+Call `create_plan` with `publish: true` so it lands in the human's review queue directly.
+The tool's own description carries the field-level schema; what follows is how to make a
+plan worth someone's time.
+
+**Steps are the order of the work.** Each is one reviewable decision, not one commit. Use
+`parents` to say what blocks what — the UI draws it as a graph, so a step with no parents
+reads as "can start now". Set `risk` honestly; `high` on the one step that touches money,
+auth or data loss is more useful than `high` on everything.
+
+**Blocks carry the substance.** Prose is the fallback, not the default:
+
+| Reach for | When |
+|---|---|
+| `open_question` | A decision you need from them. Give `options` and mark the one you `recommend`. |
+| `callout` | One line they must not miss. `decision` for the direction you committed to, `warning` for scope you cut. |
+| `diagram` | Mermaid. Architecture, sequence, data flow. Renders hand-drawn. |
+| `data_model` | A schema. Real column names, `pk`/`fk`, `relations`. |
+| `api_contract` | An endpoint. Method, route, `parameters`, `responses`, `auth`. |
+| `code` | A snippet of what you will write, with `annotations` on the lines that matter. |
+| `diff` | A unified diff when the change is small and precise. |
+| `file_tree` / `file_map` | Where it lands: new files, modified, deleted. |
+| `risk` | A specific way this goes wrong, not a generic caveat. |
+
+**Commit to a direction.** Do not hand over a menu. Pick one, put the rationale in the
+step, and put the genuinely open decisions in `open_question` blocks where they get
+answered instead of lost.
+
+**Surface the irreversible bets early.** Wire formats, public ids, data-model shape, auth
+boundaries. These are the ones that are expensive to change after the fact, so they belong
+in step one, not buried at the bottom.
+
+**Say what you reuse before what you add.** A reviewer wants to know you looked.
+
+**It has to read standalone.** No "as we discussed", no "this revision changes X". The
+person reading it may not have seen the conversation.
+
+### 4. Language
+
+Write the prose in **the language the user is speaking to you in**, and set `language` to
+the matching BCP 47 tag (`es`, `pt-BR`, …). Honour an explicit request for another.
+
+The line runs between prose and identifiers:
+
+- **Follows the reviewer:** title, summary, step titles and rationales, and the text
+  inside `note`, `risk`, `callout`, `open_question`, captions.
+- **Never translated:** file paths, symbol names, step ids, HTTP methods and routes,
+  `data_model` field names, `api_contract` parameter names, and the contents of `code`
+  and `diff` blocks.
+
+### 5. Hand it over and stop
+
+Give the user the plan URL and **stop**. Do not start implementing. Do not ask the review
+questions again in chat — they are in the plan, which is the whole point.
+
+### 6. When feedback arrives
+
+`get_plan_status` tells you where it stands. On `changes_requested`:
+
+1. `get_plan_feedback` — every comment, anchored to the step or block it is about.
+2. Fix the plan with `update_plan_step`. Only the fields you send change.
+3. `resolve_comment` on each one, with a reply saying **what you changed**. Do this after
+   fixing, not before.
+4. `publish_plan` to send it back.
+
+Answer the comment that was made. If you disagree, say so in the reply and leave it
+unresolved for them — do not silently do it your way.
+
+### 7. Once approved
+
+Now implement it. Follow the plan; if reality forces a change of shape, go back and revise
+the plan rather than quietly diverging — the approved plan is the record of what was
+agreed.
+
+An approved plan is **frozen**: `update_plan_step` will refuse it. That is deliberate.
+
+## Things that will bite you
+
+- **Archived plans are dead.** They are hidden from `list_plans`, and `get_plan` says so.
+  A human archived it on purpose; do not plan against it or try to revive it.
+- **`create_plan` validates at the edge.** A malformed block comes back as a field error
+  and never reaches the UI. Read the error, fix that field.
+- **Diagrams are Mermaid only.** Raw HTML or SVG is rejected. Prose renders as markdown
+  and embedded HTML is dropped — use bold, inline `code` and short lists.
+- **Do not create a second plan** because the first got feedback. Revise the one you have.
+
+## When not to use this
+
+A one-line fix, a typo, renaming a variable, or anything the user explicitly said to just
+do. The gate exists to catch expensive mistakes, not to tax every edit — a plan for a
+two-line change is the kind of friction that gets the whole practice abandoned.
