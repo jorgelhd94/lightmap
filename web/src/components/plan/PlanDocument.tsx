@@ -23,7 +23,6 @@ interface PlanDocumentProps {
   plan: Plan
   pending: boolean
   onComment: (anchor: CommentAnchor) => void
-  onResolveComment: (commentId: string, reply: string) => void
   onAnswer: (blockId: string, answer: string) => void
   onEditBlock: (block: PlanBlock) => void
 }
@@ -32,7 +31,6 @@ export function PlanDocument({
   plan,
   pending,
   onComment,
-  onResolveComment,
   onAnswer,
   onEditBlock,
 }: PlanDocumentProps) {
@@ -108,7 +106,8 @@ export function PlanDocument({
     setCollapsed(allCollapsed ? new Set() : new Set(plan.steps.map((step) => `step-${step.id}`)))
 
   return (
-    <div ref={setScroller} className="h-full overflow-y-auto">
+    // relative, or sr-only spans escape the scrollport and make the whole page scroll
+    <div ref={setScroller} className="relative h-full overflow-y-auto">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-6 lg:grid-cols-[minmax(0,1fr)_14rem]">
         <article className="min-w-0 space-y-4" lang={languageOverride(plan.language)}>
           <PlanSection id="overview" title="Overview">
@@ -135,9 +134,7 @@ export function PlanDocument({
               addLabel="Comment on the plan as a whole"
               comments={planComments}
               canComment={plan.actions.canComment}
-              pending={pending}
               onComment={() => onComment({ kind: 'plan' })}
-              onResolve={onResolveComment}
             />
           </PlanSection>
 
@@ -161,7 +158,6 @@ export function PlanDocument({
                   pending={pending}
                   changed={touchedBlocks.has(block.id)}
                   onComment={(blockId) => onComment({ kind: 'block', blockId })}
-                  onResolveComment={onResolveComment}
                   onAnswer={onAnswer}
                   onEdit={onEditBlock}
                 />
@@ -207,7 +203,6 @@ export function PlanDocument({
               collapsed={collapsed.has(`step-${step.id}`)}
               onToggle={() => toggle(`step-${step.id}`)}
               onComment={onComment}
-              onResolveComment={onResolveComment}
               onAnswer={onAnswer}
               onEditBlock={onEditBlock}
             />
@@ -217,12 +212,10 @@ export function PlanDocument({
             questions={questions}
             steps={plan.steps}
             comments={plan.comments}
-            pending={pending}
             onJumpToBlock={(blockId) => {
               const owner = plan.blocks.find((block) => block.id === blockId)
               jumpToStep(owner?.stepId ?? '')
             }}
-            onResolveComment={onResolveComment}
           />
         </article>
 

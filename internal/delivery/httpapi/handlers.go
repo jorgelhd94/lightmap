@@ -294,6 +294,36 @@ func (h *Handler) resolveComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toComments([]plan.Comment{*resolved}, names)[0])
 }
 
+type editCommentRequest struct {
+	Body string `json:"body"`
+}
+
+func (h *Handler) editComment(w http.ResponseWriter, r *http.Request) {
+	var body editCommentRequest
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	edited, err := h.plans.EditComment(r.Context(), chi.URLParam(r, "commentID"), body.Body)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	names, err := h.userNames(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toComments([]plan.Comment{*edited}, names)[0])
+}
+
+func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request) {
+	if err := h.plans.DeleteComment(r.Context(), chi.URLParam(r, "commentID")); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *plan.Plan) {
 	ctx := r.Context()
 

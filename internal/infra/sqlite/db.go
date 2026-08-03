@@ -62,6 +62,7 @@ func (db *DB) migrate(ctx context.Context) error {
 	columns := []struct{ table, column, definition string }{
 		{"plans", "language", "TEXT NOT NULL DEFAULT 'en'"},
 		{"plans", "archived_at", "TEXT"},
+		{"comments", "edited_at", "TEXT"},
 	}
 	for _, c := range columns {
 		if err := db.addColumn(ctx, c.table, c.column, c.definition); err != nil {

@@ -7,18 +7,14 @@ interface OpenQuestionsSectionProps {
   questions: PlanBlock[]
   steps: PlanStep[]
   comments: PlanComment[]
-  pending: boolean
   onJumpToBlock: (blockId: string) => void
-  onResolveComment: (commentId: string, reply: string) => void
 }
 
 export function OpenQuestionsSection({
   questions,
   steps,
   comments,
-  pending,
   onJumpToBlock,
-  onResolveComment,
 }: OpenQuestionsSectionProps) {
   const unresolved = comments.filter((comment) => !comment.resolved)
   const clear = questions.length === 0 && unresolved.length === 0
@@ -69,7 +65,7 @@ export function OpenQuestionsSection({
               <h3 className="text-2xs font-medium uppercase tracking-wider text-ink-3">
                 Unresolved feedback
               </h3>
-              <CommentList comments={unresolved} pending={pending} onResolve={onResolveComment} />
+              <CommentList comments={unresolved} />
             </div>
           )}
         </div>

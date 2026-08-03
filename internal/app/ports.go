@@ -68,6 +68,7 @@ type CommentRepository interface {
 	Add(ctx context.Context, c *plan.Comment) error
 	Get(ctx context.Context, id string) (*plan.Comment, error)
 	Save(ctx context.Context, c *plan.Comment) error
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, f CommentFilter) ([]plan.Comment, error)
 }
 

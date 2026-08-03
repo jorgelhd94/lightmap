@@ -17,12 +17,14 @@ type CommentRepo struct {
 
 func NewCommentRepo(db *DB) *CommentRepo { return &CommentRepo{db: db} }
 
+const commentColumns = `id, plan_id, step_id, block_id, author_id, body, reply, resolved, created_at, resolved_at, edited_at`
+
 func (r *CommentRepo) Add(ctx context.Context, c *plan.Comment) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO comments (id, plan_id, step_id, block_id, author_id, body, reply, resolved, created_at, resolved_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO comments (`+commentColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.ID, c.PlanID, c.StepID, c.BlockID, c.AuthorID, c.Body, c.Reply, boolToInt(c.Resolved),
-		formatTime(c.CreatedAt), formatNullableTime(c.ResolvedAt))
+		formatTime(c.CreatedAt), formatNullableTime(c.ResolvedAt), formatNullableTime(c.EditedAt))
 	if err != nil {
 		return fmt.Errorf("inserting comment: %w", err)
 	}
@@ -30,9 +32,7 @@ func (r *CommentRepo) Add(ctx context.Context, c *plan.Comment) error {
 }
 
 func (r *CommentRepo) Get(ctx context.Context, id string) (*plan.Comment, error) {
-	row := r.db.QueryRowContext(ctx, `
-		SELECT id, plan_id, step_id, block_id, author_id, body, reply, resolved, created_at, resolved_at
-		FROM comments WHERE id = ?`, id)
+	row := r.db.QueryRowContext(ctx, `SELECT `+commentColumns+` FROM comments WHERE id = ?`, id)
 
 	c, err := scanComment(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -46,10 +46,22 @@ func (r *CommentRepo) Get(ctx context.Context, id string) (*plan.Comment, error)
 
 func (r *CommentRepo) Save(ctx context.Context, c *plan.Comment) error {
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE comments SET body = ?, reply = ?, resolved = ?, resolved_at = ? WHERE id = ?`,
-		c.Body, c.Reply, boolToInt(c.Resolved), formatNullableTime(c.ResolvedAt), c.ID)
+		UPDATE comments SET body = ?, reply = ?, resolved = ?, resolved_at = ?, edited_at = ? WHERE id = ?`,
+		c.Body, c.Reply, boolToInt(c.Resolved), formatNullableTime(c.ResolvedAt),
+		formatNullableTime(c.EditedAt), c.ID)
 	if err != nil {
 		return fmt.Errorf("updating comment: %w", err)
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return plan.ErrNotFound
+	}
+	return nil
+}
+
+func (r *CommentRepo) Delete(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM comments WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("deleting comment: %w", err)
 	}
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		return plan.ErrNotFound
@@ -73,9 +85,8 @@ func (r *CommentRepo) List(ctx context.Context, f app.CommentFilter) ([]plan.Com
 		args = append(args, formatTime(*f.Since))
 	}
 
-	query := `
-		SELECT id, plan_id, step_id, block_id, author_id, body, reply, resolved, created_at, resolved_at
-		FROM comments WHERE ` + strings.Join(conditions, " AND ") + ` ORDER BY created_at, id`
+	query := `SELECT ` + commentColumns + ` FROM comments WHERE ` +
+		strings.Join(conditions, " AND ") + ` ORDER BY created_at, id`
 	if f.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, f.Limit)
@@ -108,9 +119,10 @@ func scanComment(row rowScanner) (*plan.Comment, error) {
 		resolved   int
 		createdAt  string
 		resolvedAt sql.NullString
+		editedAt   sql.NullString
 	)
 	if err := row.Scan(&c.ID, &c.PlanID, &c.StepID, &c.BlockID, &c.AuthorID, &c.Body, &c.Reply,
-		&resolved, &createdAt, &resolvedAt); err != nil {
+		&resolved, &createdAt, &resolvedAt, &editedAt); err != nil {
 		return nil, err
 	}
 	c.Resolved = resolved != 0
@@ -120,6 +132,9 @@ func scanComment(row rowScanner) (*plan.Comment, error) {
 		return nil, err
 	}
 	if c.ResolvedAt, err = parseNullableTime(resolvedAt); err != nil {
+		return nil, err
+	}
+	if c.EditedAt, err = parseNullableTime(editedAt); err != nil {
 		return nil, err
 	}
 	return &c, nil

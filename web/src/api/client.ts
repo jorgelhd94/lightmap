@@ -134,3 +134,14 @@ export function resolveComment(commentId: string, reply: string): Promise<PlanCo
     body: JSON.stringify({ reply }),
   })
 }
+
+export function editComment(commentId: string, body: string): Promise<PlanComment> {
+  return request<PlanComment>(`/comments/${commentId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ body }),
+  })
+}
+
+export function deleteComment(commentId: string): Promise<void> {
+  return request<void>(`/comments/${commentId}`, { method: 'DELETE' })
+}

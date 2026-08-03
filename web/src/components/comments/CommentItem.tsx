@@ -2,6 +2,10 @@ import { Check, CircleCheck } from 'lucide-react'
 import { useState } from 'react'
 
 import type { PlanComment } from '@/api/types'
+import { CommentActions } from '@/components/comments/CommentActions'
+import { useCommentActions } from '@/components/comments/CommentActionsProvider'
+import { CommentBodyEditor } from '@/components/comments/CommentBodyEditor'
+import { DeleteCommentDialog } from '@/components/comments/DeleteCommentDialog'
 import { Markdown } from '@/components/common/Markdown'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -9,20 +13,17 @@ import { Textarea } from '@/components/ui/textarea'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
-interface CommentItemProps {
-  comment: PlanComment
-  pending: boolean
-  onResolve: (commentId: string, reply: string) => void
-}
-
-export function CommentItem({ comment, pending, onResolve }: CommentItemProps) {
+export function CommentItem({ comment }: { comment: PlanComment }) {
+  const { pending, resolve, edit, remove } = useCommentActions()
   const [replying, setReplying] = useState(false)
   const [reply, setReply] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   return (
     <article
       className={cn(
-        'rounded-lg border px-3 py-2.5 transition-colors',
+        'group/comment rounded-lg border px-3 py-2.5 transition-colors',
         comment.resolved ? 'border-line bg-sunken' : 'border-line-strong bg-raised',
       )}
     >
@@ -34,15 +35,40 @@ export function CommentItem({ comment, pending, onResolve }: CommentItemProps) {
         </Avatar>
         <span className="text-xs font-medium text-ink">{comment.authorName}</span>
         <span className="text-2xs text-ink-3">{relativeTime(comment.createdAt)}</span>
+        {comment.editedAt && (
+          <span className="text-2xs text-ink-3" title={`Edited ${relativeTime(comment.editedAt)}`}>
+            · edited
+          </span>
+        )}
+
         {comment.resolved && (
           <span className="ml-auto inline-flex items-center gap-1 text-2xs font-medium text-success">
             <CircleCheck className="size-3" aria-hidden />
             Resolved
           </span>
         )}
+        {comment.canEdit && !editing && (
+          <CommentActions
+            pending={pending}
+            onEdit={() => setEditing(true)}
+            onDelete={() => setConfirmingDelete(true)}
+          />
+        )}
       </header>
 
-      <Markdown className="mt-1.5 text-sm text-ink-2">{comment.body}</Markdown>
+      {editing ? (
+        <CommentBodyEditor
+          body={comment.body}
+          pending={pending}
+          onSave={(body) => {
+            edit(comment.id, body)
+            setEditing(false)
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <Markdown className="mt-1.5 text-sm text-ink-2">{comment.body}</Markdown>
+      )}
 
       {comment.resolved ? (
         <div className="mt-2 flex gap-2 rounded-md border border-success/25 bg-success-soft px-2.5 py-1.5 text-xs text-ink-2">
@@ -64,30 +90,38 @@ export function CommentItem({ comment, pending, onResolve }: CommentItemProps) {
               size="sm"
               className="h-7"
               disabled={pending || !reply.trim()}
-              onClick={() => onResolve(comment.id, reply.trim())}
+              onClick={() => resolve(comment.id, reply.trim())}
             >
               {pending ? 'Resolving…' : 'Resolve'}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7"
-              onClick={() => setReplying(false)}
-            >
+            <Button variant="ghost" size="sm" className="h-7" onClick={() => setReplying(false)}>
               Cancel
             </Button>
           </div>
         </div>
       ) : (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setReplying(true)}
-          className="mt-1.5 h-6 px-1.5 text-2xs text-ink-3 hover:text-ink"
-        >
-          Resolve with a reply
-        </Button>
+        !editing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setReplying(true)}
+            className="mt-1.5 h-6 px-1.5 text-2xs text-ink-3 hover:text-ink"
+          >
+            Resolve with a reply
+          </Button>
+        )
       )}
+
+      <DeleteCommentDialog
+        body={comment.body}
+        open={confirmingDelete}
+        pending={pending}
+        onConfirm={() => {
+          remove(comment.id)
+          setConfirmingDelete(false)
+        }}
+        onOpenChange={setConfirmingDelete}
+      />
     </article>
   )
 }

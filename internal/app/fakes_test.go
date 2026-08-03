@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -154,6 +155,15 @@ func (r *memComments) Save(_ context.Context, c *plan.Comment) error {
 	}
 	copied := *c
 	r.items[c.ID] = &copied
+	return nil
+}
+
+func (r *memComments) Delete(_ context.Context, id string) error {
+	if _, ok := r.items[id]; !ok {
+		return plan.ErrNotFound
+	}
+	delete(r.items, id)
+	r.order = slices.DeleteFunc(r.order, func(candidate string) bool { return candidate == id })
 	return nil
 }
 

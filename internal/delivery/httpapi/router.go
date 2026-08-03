@@ -48,6 +48,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			})
 
 			r.Post("/comments/{commentID}/resolve", cfg.Handler.resolveComment)
+			r.Patch("/comments/{commentID}", cfg.Handler.editComment)
+			r.Delete("/comments/{commentID}", cfg.Handler.deleteComment)
 		})
 	})
 

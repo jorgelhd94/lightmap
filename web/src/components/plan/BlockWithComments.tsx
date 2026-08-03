@@ -10,7 +10,6 @@ interface BlockWithCommentsProps {
   pending: boolean
   changed?: boolean
   onComment: (blockId: string) => void
-  onResolveComment: (commentId: string, reply: string) => void
   onAnswer: (blockId: string, answer: string) => void
   onEdit: (block: PlanBlock) => void
 }
@@ -23,7 +22,6 @@ export function BlockWithComments({
   pending,
   changed = false,
   onComment,
-  onResolveComment,
   onAnswer,
   onEdit,
 }: BlockWithCommentsProps) {
@@ -42,7 +40,7 @@ export function BlockWithComments({
 
       {comments.length > 0 && (
         <div className="ml-3 space-y-2 border-l border-line pl-4">
-          <CommentList comments={comments} pending={pending} onResolve={onResolveComment} />
+          <CommentList comments={comments} />
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ var (
 	ErrNotEditable      = errors.New("plan is not editable in its current status")
 	ErrArchived         = errors.New("plan is archived")
 	ErrNotArchived      = errors.New("plan must be archived before it can be deleted")
+	ErrCommentResolved  = errors.New("comment is resolved: write a new one instead of rewriting a closed thread")
 	ErrValidation       = errors.New("invalid input")
 )
 

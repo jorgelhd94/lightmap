@@ -180,8 +180,10 @@ export interface PlanComment {
   body: string
   reply: string
   resolved: boolean
+  canEdit: boolean
   createdAt: string
   resolvedAt?: string
+  editedAt?: string
 }
 
 export type ChangeKind =

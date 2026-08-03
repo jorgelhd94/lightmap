@@ -7,7 +7,9 @@ import {
   useAnswerQuestion,
   useArchivePlan,
   useDecidePlan,
+  useDeleteComment,
   useDeletePlan,
+  useEditComment,
   usePlan,
   usePublishPlan,
   useResolveComment,
@@ -17,6 +19,7 @@ import {
 import type { Decision, PlanBlock } from '@/api/types'
 import { BlockEditorDialog } from '@/components/blocks/editor/BlockEditorDialog'
 import { anchorToComment, type CommentAnchor } from '@/components/comments/anchor'
+import { CommentActionsProvider } from '@/components/comments/CommentActionsProvider'
 import { CommentDialog } from '@/components/comments/CommentDialog'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { DeletePlanDialog } from '@/components/plan/DeletePlanDialog'
@@ -37,6 +40,8 @@ export function PlanDetailPage() {
   const publish = usePublishPlan(planId)
   const addComment = useAddComment(planId)
   const resolveComment = useResolveComment(planId)
+  const editComment = useEditComment(planId)
+  const deleteComment = useDeleteComment(planId)
   const answerQuestion = useAnswerQuestion(planId)
   const updateBlock = useUpdateBlock(planId)
   const archive = useArchivePlan(planId)
@@ -52,6 +57,8 @@ export function PlanDetailPage() {
     publish.isPending ||
     addComment.isPending ||
     resolveComment.isPending ||
+    editComment.isPending ||
+    deleteComment.isPending ||
     answerQuestion.isPending ||
     updateBlock.isPending ||
     archive.isPending ||
@@ -61,6 +68,8 @@ export function PlanDetailPage() {
     decide.error ??
     publish.error ??
     resolveComment.error ??
+    editComment.error ??
+    deleteComment.error ??
     answerQuestion.error ??
     archive.error ??
     unarchive.error
@@ -123,14 +132,29 @@ export function PlanDetailPage() {
       )}
 
       <div className="min-h-0 flex-1">
-        <PlanDocument
-          plan={plan}
-          pending={mutating}
-          onComment={setCommenting}
-          onResolveComment={(commentId, reply) => resolveComment.mutate({ commentId, reply })}
-          onAnswer={(blockId, answer) => answerQuestion.mutate({ blockId, answer })}
-          onEditBlock={setEditing}
-        />
+        <CommentActionsProvider
+          actions={{
+            pending: mutating,
+            resolve: (commentId, reply) => resolveComment.mutate({ commentId, reply }),
+            edit: (commentId, body) =>
+              editComment.mutate(
+                { commentId, body },
+                { onSuccess: () => toast.success('Comment updated') },
+              ),
+            remove: (commentId) =>
+              deleteComment.mutate(commentId, {
+                onSuccess: () => toast.success('Comment deleted'),
+              }),
+          }}
+        >
+          <PlanDocument
+            plan={plan}
+            pending={mutating}
+            onComment={setCommenting}
+            onAnswer={(blockId, answer) => answerQuestion.mutate({ blockId, answer })}
+            onEditBlock={setEditing}
+          />
+        </CommentActionsProvider>
       </div>
 
       <CommentDialog

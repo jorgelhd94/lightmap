@@ -3,12 +3,10 @@ import { CommentItem } from '@/components/comments/CommentItem'
 
 interface CommentListProps {
   comments: PlanComment[]
-  pending: boolean
-  onResolve: (commentId: string, reply: string) => void
   emptyLabel?: string
 }
 
-export function CommentList({ comments, pending, onResolve, emptyLabel }: CommentListProps) {
+export function CommentList({ comments, emptyLabel }: CommentListProps) {
   if (comments.length === 0) {
     return emptyLabel ? <p className="text-[11px] text-ink-3">{emptyLabel}</p> : null
   }
@@ -19,7 +17,7 @@ export function CommentList({ comments, pending, onResolve, emptyLabel }: Commen
   return (
     <div className="space-y-2">
       {[...unresolved, ...resolved].map((comment) => (
-        <CommentItem key={comment.id} comment={comment} pending={pending} onResolve={onResolve} />
+        <CommentItem key={comment.id} comment={comment} />
       ))}
     </div>
   )

@@ -55,8 +55,10 @@ type commentResponse struct {
 	Body       string     `json:"body"`
 	Reply      string     `json:"reply"`
 	Resolved   bool       `json:"resolved"`
+	CanEdit    bool       `json:"canEdit"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
+	EditedAt   *time.Time `json:"editedAt,omitempty"`
 }
 
 type availableActions struct {
@@ -237,8 +239,10 @@ func toComments(comments []plan.Comment, names nameLookup) []commentResponse {
 			Body:       c.Body,
 			Reply:      c.Reply,
 			Resolved:   c.Resolved,
+			CanEdit:    c.CanEdit(),
 			CreatedAt:  c.CreatedAt,
 			ResolvedAt: c.ResolvedAt,
+			EditedAt:   c.EditedAt,
 		})
 	}
 	return out

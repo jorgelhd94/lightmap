@@ -9,9 +9,7 @@ interface CommentThreadProps {
   addLabel: string
   comments: PlanComment[]
   canComment: boolean
-  pending: boolean
   onComment: () => void
-  onResolve: (commentId: string, reply: string) => void
 }
 
 export function CommentThread({
@@ -19,9 +17,7 @@ export function CommentThread({
   addLabel,
   comments,
   canComment,
-  pending,
   onComment,
-  onResolve,
 }: CommentThreadProps) {
   if (comments.length === 0) {
     if (!canComment) return null
@@ -56,7 +52,7 @@ export function CommentThread({
         )}
       </div>
 
-      <CommentList comments={comments} pending={pending} onResolve={onResolve} />
+      <CommentList comments={comments} />
     </div>
   )
 }

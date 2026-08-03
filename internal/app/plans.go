@@ -305,17 +305,50 @@ func (s *PlanService) AddComment(ctx context.Context, in AddCommentInput) (*plan
 }
 
 func (s *PlanService) ResolveComment(ctx context.Context, commentID, reply string) (*plan.Comment, error) {
-	c, err := s.comments.Get(ctx, commentID)
+	c, err := s.getComment(ctx, commentID)
 	if err != nil {
-		if errors.Is(err, plan.ErrNotFound) {
-			return nil, notFound("comment", commentID)
-		}
 		return nil, err
 	}
 	if err := c.Resolve(reply, s.clock.Now()); err != nil {
 		return nil, err
 	}
 	if err := s.comments.Save(ctx, c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (s *PlanService) EditComment(ctx context.Context, commentID, body string) (*plan.Comment, error) {
+	c, err := s.getComment(ctx, commentID)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.Edit(body, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.comments.Save(ctx, c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (s *PlanService) DeleteComment(ctx context.Context, commentID string) error {
+	c, err := s.getComment(ctx, commentID)
+	if err != nil {
+		return err
+	}
+	if !c.CanEdit() {
+		return plan.ErrCommentResolved
+	}
+	return s.comments.Delete(ctx, commentID)
+}
+
+func (s *PlanService) getComment(ctx context.Context, commentID string) (*plan.Comment, error) {
+	c, err := s.comments.Get(ctx, commentID)
+	if err != nil {
+		if errors.Is(err, plan.ErrNotFound) {
+			return nil, notFound("comment", commentID)
+		}
 		return nil, err
 	}
 	return c, nil

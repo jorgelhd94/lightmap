@@ -25,7 +25,6 @@ interface StepSectionProps {
   collapsed: boolean
   onToggle: () => void
   onComment: (anchor: CommentAnchor) => void
-  onResolveComment: (commentId: string, reply: string) => void
   onAnswer: (blockId: string, answer: string) => void
   onEditBlock: (block: PlanBlock) => void
 }
@@ -45,7 +44,6 @@ export function StepSection({
   collapsed,
   onToggle,
   onComment,
-  onResolveComment,
   onAnswer,
   onEditBlock,
 }: StepSectionProps) {
@@ -119,7 +117,6 @@ export function StepSection({
           pending={pending}
           changed={changedBlockIds.has(block.id)}
           onComment={(blockId) => onComment({ kind: 'block', blockId })}
-          onResolveComment={onResolveComment}
           onAnswer={onAnswer}
           onEdit={onEditBlock}
         />
@@ -130,9 +127,7 @@ export function StepSection({
         addLabel="Comment on this step"
         comments={stepComments}
         canComment={canComment}
-        pending={pending}
         onComment={() => onComment({ kind: 'step', stepId: step.id })}
-        onResolve={onResolveComment}
       />
     </PlanSection>
   )

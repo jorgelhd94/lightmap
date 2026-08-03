@@ -5,7 +5,9 @@ import {
   answerQuestion,
   archivePlan,
   decidePlan,
+  deleteComment,
   deletePlan,
+  editComment,
   fetchCurrentUser,
   fetchPlan,
   fetchPlans,
@@ -131,6 +133,23 @@ export function useResolveComment(planId: string) {
   return useMutation({
     mutationFn: ({ commentId, reply }: { commentId: string; reply: string }) =>
       resolveComment(commentId, reply),
+    onSuccess: invalidate,
+  })
+}
+
+export function useEditComment(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: ({ commentId, body }: { commentId: string; body: string }) =>
+      editComment(commentId, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteComment(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: (commentId: string) => deleteComment(commentId),
     onSuccess: invalidate,
   })
 }

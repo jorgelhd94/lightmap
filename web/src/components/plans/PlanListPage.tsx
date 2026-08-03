@@ -39,7 +39,7 @@ export function PlanListPage() {
   const filtered = statuses.length > 0 || query.trim().length > 0
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="relative h-full overflow-y-auto">
       <div className="app-glow border-b border-line">
         <div className="mx-auto w-full max-w-5xl px-6 pb-8 pt-12">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">

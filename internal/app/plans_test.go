@@ -225,3 +225,52 @@ func TestMovePlanRejectsAnUnknownSource(t *testing.T) {
 		t.Fatal("moving to a source that does not exist must fail")
 	}
 }
+
+func TestEditingAndDeletingReviewComments(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	add := func(body string) *plan.Comment {
+		t.Helper()
+		c, err := h.svc.AddComment(ctx, AddCommentInput{PlanID: p.ID, AuthorID: "u-human", Body: body})
+		if err != nil {
+			t.Fatalf("adding comment: %v", err)
+		}
+		return c
+	}
+
+	edited, err := h.svc.EditComment(ctx, add("Cambiar esto").ID, "Renombrar el campo a approved_by")
+	if err != nil {
+		t.Fatalf("EditComment: %v", err)
+	}
+	if edited.Body != "Renombrar el campo a approved_by" || edited.EditedAt == nil {
+		t.Errorf("comment = %+v, want the new body and an edit stamp", edited)
+	}
+
+	removed := add("Un despiste")
+	if err := h.svc.DeleteComment(ctx, removed.ID); err != nil {
+		t.Fatalf("DeleteComment: %v", err)
+	}
+	comments, err := h.svc.ListComments(ctx, p.ID)
+	if err != nil {
+		t.Fatalf("ListComments: %v", err)
+	}
+	for _, c := range comments {
+		if c.ID == removed.ID {
+			t.Fatal("deleted comment is still listed")
+		}
+	}
+
+	closed := add("Ya contestado")
+	if _, err := h.svc.ResolveComment(ctx, closed.ID, "Hecho"); err != nil {
+		t.Fatalf("ResolveComment: %v", err)
+	}
+	if err := h.svc.DeleteComment(ctx, closed.ID); !errors.Is(err, plan.ErrCommentResolved) {
+		t.Errorf("DeleteComment on a resolved comment = %v, want ErrCommentResolved", err)
+	}
+
+	if _, err := h.svc.EditComment(ctx, "nope", "x"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("EditComment on a missing comment = %v, want ErrNotFound", err)
+	}
+}

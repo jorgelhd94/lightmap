@@ -20,6 +20,7 @@ type Comment struct {
 	Resolved   bool
 	CreatedAt  time.Time
 	ResolvedAt *time.Time
+	EditedAt   *time.Time
 }
 
 type NewCommentParams struct {
@@ -77,6 +78,29 @@ func (c *Comment) Resolve(reply string, now time.Time) error {
 	c.Reply = reply
 	c.Resolved = true
 	c.ResolvedAt = &now
+	return nil
+}
+
+// CanEdit reports whether the thread is still open. A reply answers the exact
+// words it was written against, so resolving freezes both.
+func (c *Comment) CanEdit() bool { return !c.Resolved }
+
+func (c *Comment) Edit(body string, now time.Time) error {
+	if !c.CanEdit() {
+		return ErrCommentResolved
+	}
+	body = strings.TrimSpace(body)
+	switch {
+	case body == "":
+		return newFieldError("body", "must not be empty", nil)
+	case len(body) > MaxCommentLen:
+		return newFieldError("body", fmt.Sprintf("must be at most %d characters", MaxCommentLen), nil)
+	case body == c.Body:
+		return nil
+	}
+	c.Body = body
+	editedAt := now
+	c.EditedAt = &editedAt
 	return nil
 }
 

@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS comments (
     reply       TEXT NOT NULL DEFAULT '',
     resolved    INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL,
-    resolved_at TEXT
+    resolved_at TEXT,
+    edited_at   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_comments_plan ON comments(plan_id, resolved, created_at);
