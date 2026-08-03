@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ARCHIVED_HREF, planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
+import { relativeTime } from '@/lib/time'
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -133,10 +134,17 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
                   className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-2"
                 >
                   <Plug className="size-4 shrink-0 text-ink-3" />
-                  <span className="min-w-0 flex-1 truncate" title={source.location}>
+                  <span className="min-w-0 flex-1 truncate" title={source.location || source.name}>
                     {source.name}
                   </span>
-                  <span className="shrink-0 text-2xs text-ink-3">{source.kind}</span>
+                  {source.lastIndexedAt && (
+                    <span
+                      className="shrink-0 text-2xs text-ink-3"
+                      title={`Code map indexed ${relativeTime(source.lastIndexedAt)}`}
+                    >
+                      {relativeTime(source.lastIndexedAt)}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
