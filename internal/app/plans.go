@@ -208,10 +208,7 @@ func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, pat
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.plans.Save(ctx, p); err != nil {
-		return nil, nil, err
-	}
-	if err := s.changes.Append(ctx, plan.Diff(before, p, s.clock.Now(), s.ids.NewID)); err != nil {
+	if err := s.saveWithChanges(ctx, before, p); err != nil {
 		return nil, nil, err
 	}
 	return p, step, nil
@@ -259,14 +256,38 @@ func (s *PlanService) UpdateBlockPayload(ctx context.Context, planID, blockID st
 	if err != nil {
 		return nil, nil, err
 	}
+	before := p.Clone()
 	block, err := p.ReplaceBlockPayload(blockID, payload, s.clock.Now())
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.plans.Save(ctx, p); err != nil {
+	if err := s.saveWithChanges(ctx, before, p); err != nil {
 		return nil, nil, err
 	}
 	return p, block, nil
+}
+
+// UpdateBlocks revises the blocks that hang off the plan rather than off a step.
+func (s *PlanService) UpdateBlocks(ctx context.Context, planID string, patch plan.BlockPatch) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	before := p.Clone()
+	if err := p.UpdateBlocks(patch, s.ids.NewID, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.saveWithChanges(ctx, before, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *PlanService) saveWithChanges(ctx context.Context, before, after *plan.Plan) error {
+	if err := s.plans.Save(ctx, after); err != nil {
+		return err
+	}
+	return s.changes.Append(ctx, plan.Diff(before, after, s.clock.Now(), s.ids.NewID))
 }
 
 type AddCommentInput struct {

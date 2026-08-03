@@ -96,7 +96,6 @@ func (d *differ) steps(before, after *Plan) {
 	}
 }
 
-// Rewriting a step mints fresh block ids, so blocks are matched by position within their owner.
 func (d *differ) blocks(before, after *Plan) {
 	owners := map[string]bool{}
 	old, current := blocksByOwner(before), blocksByOwner(after)
@@ -116,7 +115,47 @@ func (d *differ) blocks(before, after *Plan) {
 	}
 }
 
+// Rewriting a step mints fresh block ids, so an owner with none in common is matched by
+// position; anything that kept its ids is matched by id, or one removal reads as a cascade.
 func (d *differ) blocksOf(stepID, stepTitle string, before, after []Block) {
+	if sharesBlockIDs(before, after) {
+		d.blocksByID(stepID, stepTitle, before, after)
+		return
+	}
+	d.blocksByPosition(stepID, stepTitle, before, after)
+}
+
+func (d *differ) blocksByID(stepID, stepTitle string, before, after []Block) {
+	old := make(map[string]Block, len(before))
+	for _, block := range before {
+		old[block.ID] = block
+	}
+
+	for _, block := range after {
+		was, existed := old[block.ID]
+		switch {
+		case !existed:
+			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+		case was.Type != block.Type:
+			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: was.ID, BlockType: was.Type})
+			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+		case !bytes.Equal(was.Payload, block.Payload):
+			d.push(Change{Kind: ChangeBlockEdited, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+		}
+	}
+
+	live := make(map[string]bool, len(after))
+	for _, block := range after {
+		live[block.ID] = true
+	}
+	for _, block := range before {
+		if !live[block.ID] {
+			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+		}
+	}
+}
+
+func (d *differ) blocksByPosition(stepID, stepTitle string, before, after []Block) {
 	for i := 0; i < len(before) || i < len(after); i++ {
 		switch {
 		case i >= len(before):
@@ -132,6 +171,19 @@ func (d *differ) blocksOf(stepID, stepTitle string, before, after []Block) {
 			d.push(Change{Kind: ChangeBlockEdited, StepID: stepID, StepTitle: stepTitle, BlockID: after[i].ID, BlockType: after[i].Type})
 		}
 	}
+}
+
+func sharesBlockIDs(before, after []Block) bool {
+	seen := make(map[string]bool, len(before))
+	for _, block := range before {
+		seen[block.ID] = true
+	}
+	for _, block := range after {
+		if seen[block.ID] {
+			return true
+		}
+	}
+	return false
 }
 
 func blocksByOwner(p *Plan) map[string][]Block {

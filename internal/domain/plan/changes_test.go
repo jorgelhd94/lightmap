@@ -107,10 +107,13 @@ func TestDiffReportsAddedAndRemovedSteps(t *testing.T) {
 	}
 }
 
-func TestDiffMatchesBlocksByPositionSoRewritesReadAsEdits(t *testing.T) {
+// update_plan_step mints a fresh id for every block of the step, so none of them can be
+// matched by id and the whole owner falls back to position.
+func TestDiffMatchesRewrittenBlocksByPositionSoTheyReadAsEdits(t *testing.T) {
 	change := onlyChange(t, diffOf(t, func(p *Plan) {
 		p.Blocks[0].ID = "minted-fresh"
 		p.Blocks[0].Payload = json.RawMessage(`{"text":"rewritten"}`)
+		p.Blocks[1].ID = "minted-too"
 	}))
 
 	if change.Kind != ChangeBlockEdited {

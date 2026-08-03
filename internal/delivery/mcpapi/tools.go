@@ -67,6 +67,18 @@ type updateStepInput struct {
 	Blocks    *[]blockInput `json:"blocks,omitempty" jsonschema:"replaces every block anchored to this step"`
 }
 
+type blockEditInput struct {
+	BlockID string         `json:"block_id" jsonschema:"id of the block, shown in square brackets by get_plan"`
+	Payload map[string]any `json:"payload" jsonschema:"the complete new payload for this block, in the shape its type requires; it replaces the old one, so send every field you want to keep"`
+}
+
+type updateBlocksInput struct {
+	PlanID string           `json:"plan_id" jsonschema:"id of the plan to revise"`
+	Edit   []blockEditInput `json:"edit,omitempty" jsonschema:"rewrite blocks that already exist; each keeps its id and its place in the document"`
+	Add    []blockInput     `json:"add,omitempty" jsonschema:"new plan-level blocks, appended after the existing ones; the step field is ignored here"`
+	Remove []string         `json:"remove,omitempty" jsonschema:"ids of plan-level blocks that no longer belong in the plan"`
+}
+
 type resolveCommentInput struct {
 	CommentID string `json:"comment_id" jsonschema:"id of the comment, as reported by get_plan_feedback"`
 	Reply     string `json:"reply" jsonschema:"what you changed in response; it is shown to the reviewer"`
@@ -268,6 +280,37 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		}
 
 		updated, _, err := s.plans.UpdateStep(ctx, in.PlanID, in.StepID, patch)
+		if err != nil {
+			return nil, nil, err
+		}
+		return s.renderPlanResult(ctx, updated)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "update_plan_blocks",
+		Description: "Revise the blocks that hang off the whole plan — the diagram, the data model, the API " +
+			"contract, the file map. Send only the ones you are changing. Blocks anchored to a step belong " +
+			"to update_plan_step, and this tool refuses them. Approved plans are frozen and cannot be edited. " +
+			"After renaming anything the steps mention, check these too: leaving them on the old name is the " +
+			"most common way a revised plan ends up contradicting itself.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateBlocksInput) (*mcp.CallToolResult, any, error) {
+		patch := plan.BlockPatch{Remove: in.Remove}
+		for i, edit := range in.Edit {
+			payload, err := json.Marshal(edit.Payload)
+			if err != nil {
+				return nil, nil, fmt.Errorf("edit[%d].payload: %w", i, err)
+			}
+			patch.Edit = append(patch.Edit, plan.BlockEdit{BlockID: edit.BlockID, Payload: payload})
+		}
+		if len(in.Add) > 0 {
+			added, err := toBlockDrafts(in.Add)
+			if err != nil {
+				return nil, nil, err
+			}
+			patch.Add = added
+		}
+
+		updated, err := s.plans.UpdateBlocks(ctx, in.PlanID, patch)
 		if err != nil {
 			return nil, nil, err
 		}

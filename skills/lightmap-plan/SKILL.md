@@ -36,7 +36,8 @@ ensure_source  →  create_plan(publish: true)  →  hand over the URL and stop
                   changes_requested
                         │
                         ▼
-              get_plan_feedback  →  update_plan_step  →  resolve_comment  →  publish_plan
+              get_plan_feedback  →  update_plan_step   →  resolve_comment  →  publish_plan
+                                    update_plan_blocks
 ```
 
 ### 1. Identify the project yourself
@@ -175,15 +176,23 @@ questions again in chat — they are in the plan, which is the whole point.
 `get_plan_status` tells you where it stands. On `changes_requested`:
 
 1. `get_plan_feedback` — every comment, anchored to the step or block it is about.
-2. Fix the plan with `update_plan_step`. Only the fields you send change.
+2. Fix the plan. `update_plan_step` for a step and the blocks inside it; `update_plan_blocks`
+   for the plan-level ones. Only what you send changes.
 3. `resolve_comment` on each one, with a reply saying **what you changed**. Do this after
    fixing, not before.
 4. `publish_plan` to send it back.
 
+**A rename is never only in the steps.** If the reviewer makes you change a field name, a
+route or a table, the `data_model`, the `api_contract`, the `diagram` and the `file_map` are
+all still on the old name. `get_plan` prints every block id in square brackets; pass them to
+`update_plan_blocks` with `edit`, and use `add` / `remove` when the revision needs a section
+that was not there or drops one that no longer applies. A plan that contradicts itself is
+worse than one that was never revised.
+
 Answer the comment that was made. If you disagree, say so in the reply and leave it
 unresolved for them — do not silently do it your way.
 
-**Edit, do not rewrite.** Every `update_plan_step` is recorded and the reviewer opens the
+**Edit, do not rewrite.** Every revision is recorded and the reviewer opens the
 plan on a *What changed* list: field-by-field before → after, plus a Changed mark on each
 step and block you touched. That list is how they avoid re-reading the plan, so it is only
 worth anything if it is small. Send the fields that actually change — resending `blocks`
@@ -196,7 +205,7 @@ Now implement it. Follow the plan; if reality forces a change of shape, go back 
 the plan rather than quietly diverging — the approved plan is the record of what was
 agreed.
 
-An approved plan is **frozen**: `update_plan_step` will refuse it. That is deliberate.
+An approved plan is **frozen**: both update tools will refuse it. That is deliberate.
 
 ## Things that will bite you
 

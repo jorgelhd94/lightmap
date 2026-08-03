@@ -274,3 +274,78 @@ func TestEditingAndDeletingReviewComments(t *testing.T) {
 		t.Errorf("EditComment on a missing comment = %v, want ErrNotFound", err)
 	}
 }
+
+func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+
+	p, err := h.svc.CreatePlan(ctx, CreatePlanInput{
+		SourceID: h.sourceID,
+		Title:    "Freeze part of the balance",
+		Steps:    []plan.StepDraft{{ID: "s1", Title: "Add the column", Risk: plan.RiskLow}},
+		Blocks: []plan.BlockDraft{
+			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"the field is frozen_balance"}`)},
+			{Type: plan.BlockRisk, Payload: json.RawMessage(`{"level":"med","text":"concurrent payouts"}`)},
+			{StepID: "s1", Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"on the step"}`)},
+		},
+		CreatedBy: "u-agent",
+		Publish:   true,
+	})
+	if err != nil {
+		t.Fatalf("creating plan: %v", err)
+	}
+
+	planLevel := func(p *plan.Plan) []plan.Block {
+		var out []plan.Block
+		for _, b := range p.Blocks {
+			if b.StepID == "" {
+				out = append(out, b)
+			}
+		}
+		return out
+	}
+	first := planLevel(p)[0]
+
+	updated, err := h.svc.UpdateBlocks(ctx, p.ID, plan.BlockPatch{
+		Edit: []plan.BlockEdit{{BlockID: first.ID, Payload: json.RawMessage(`{"text":"the field is frozen_amount"}`)}},
+		Add:  []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"renamed after review"}`)}},
+	})
+	if err != nil {
+		t.Fatalf("UpdateBlocks: %v", err)
+	}
+	if blocks := planLevel(updated); len(blocks) != 3 || blocks[0].ID != first.ID {
+		t.Fatalf("plan-level blocks = %+v, want the edited one kept and one appended", blocks)
+	}
+
+	changes, err := h.svc.ChangesSinceReview(ctx, updated)
+	if err != nil {
+		t.Fatalf("ChangesSinceReview: %v", err)
+	}
+	kinds := map[plan.ChangeKind]int{}
+	for _, c := range changes {
+		kinds[c.Kind]++
+	}
+	if kinds[plan.ChangeBlockEdited] != 1 || kinds[plan.ChangeBlockAdded] != 1 || len(changes) != 2 {
+		t.Errorf("changes = %+v, want exactly one edit and one addition", changes)
+	}
+}
+
+func TestEditingABlockFromTheUIIsAlsoRecorded(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	updated, _, err := h.svc.UpdateBlockPayload(ctx, p.ID, p.Blocks[0].ID,
+		json.RawMessage(`{"q":"Key TTL: 24h, configurable, or per client?"}`))
+	if err != nil {
+		t.Fatalf("UpdateBlockPayload: %v", err)
+	}
+
+	changes, err := h.svc.ChangesSinceReview(ctx, updated)
+	if err != nil {
+		t.Fatalf("ChangesSinceReview: %v", err)
+	}
+	if len(changes) != 1 || changes[0].Kind != plan.ChangeBlockEdited {
+		t.Errorf("changes = %+v, want one block_edited", changes)
+	}
+}

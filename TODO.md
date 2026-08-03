@@ -5,27 +5,7 @@ already exists, so picking one up does not mean re-deriving the context.
 
 ---
 
-## 1. The agent cannot edit a plan-level block
-
-`update_plan_step` replaces the blocks of a **step**. Nothing in the MCP surface touches a
-block that hangs off the plan — the diagram, the data model, the API contract, the file map.
-An agent asked to rename a field therefore updates the steps and leaves the four plan-level
-blocks contradicting them, which is exactly what happened on CORE-1493.
-
-The use case already exists and is already exposed over HTTP:
-`PlanService.UpdateBlockPayload` behind `PATCH /plans/{planID}/blocks/{blockID}`, which is what
-the UI's block editor calls. This is a missing adapter, not missing behaviour — hours, not days,
-which is why it sits above the rest.
-
-Two things to decide while wiring it:
-
-- **Add and remove, not just replace.** `ReplaceBlockPayload` cannot introduce a new
-  plan-level block or drop a stale one. A revision often needs both.
-- **It must record a change.** `UpdateStep` clones, diffs and appends to `plan_changes`;
-  `UpdateBlockPayload` does none of that, so a plan-level edit is invisible in *What changed* —
-  including the ones made from the UI today. Route it through `plan.Diff` like the step path.
-
-## 2. GitHub App login
+## 1. GitHub App login
 
 The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
 The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
@@ -40,7 +20,7 @@ The UI is already shaped for it: [UserMenu.tsx](web/src/components/layout/UserMe
 the avatar and says out loud that the identity is local, and `CurrentUser.avatarUrl` is already
 on the wire and rendered through `AvatarImage`.
 
-## 3. The code map — the other half of the product
+## 2. The code map — the other half of the product
 
 Everything in idea.md §6 and the graph MCP tool family. This is the deliberate v2:
 
@@ -56,7 +36,7 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
   `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
   There is a comment marking the spot in the [Dockerfile](Dockerfile).
 
-## 4. Enforcement hook
+## 3. Enforcement hook
 
 Design doc §12, roadmap P3. `PreToolUse` on `Edit|Write|MultiEdit` asking the server whether
 the session has an approved plan.
@@ -67,7 +47,7 @@ Needs a server endpoint that answers "does agent session X have an approved plan
 Ship the **threshold** with it, not after: small diffs and whitelisted paths pass without a
 plan. Without that, process fatigue kills the tool (§15).
 
-## 5. Per-type forms for the remaining block types
+## 4. Per-type forms for the remaining block types
 
 The block editor works for every type, but only four have a hand-written form
 (`note`, `risk`, `callout`, `open_question`); the rest fall back to the JSON tab.
@@ -77,7 +57,7 @@ Adding one is a single file plus one arm in the switch in
 what keeps each form typed to its own payload without a cast. Worth doing for `api_contract`
 and `data_model` first, which are the fiddliest to hand-edit as JSON.
 
-## 6. The plan as a document you can edit — markdown / MDX
+## 5. The plan as a document you can edit — markdown / MDX
 
 **Requested by the owner (Aug 2026), and it reopens a closed decision.** idea.md §15 says plans
 are typed JSON blocks, *never* MDX. Read this whole entry before touching anything: the rule
@@ -147,7 +127,7 @@ cost for plugin control. Constraints that narrow this more than the feature list
 under `strict`, bundled into `embed.FS` with **no CDN**, and styled against the tokens in
 [index.css](web/src/index.css).
 
-## 7. Diagrams: full screen, editable, exportable
+## 6. Diagrams: full screen, editable, exportable
 
 Asked for alongside the editor, but independent of it and shippable first.
 
@@ -175,7 +155,7 @@ sanely), and a *Text Elements* section that mirrors the drawing's text so search
 That last part is the interesting idea for LightMap: the drawing carries a plain-text shadow of
 itself, which is exactly what an agent would need to read.
 
-## 8. A comments rail
+## 7. A comments rail
 
 All comments on the plan in a right-hand sidebar — anchor, state, jump to the target — so they
 can be worked through without hunting for them in the document.
@@ -187,7 +167,7 @@ right-hand column is currently the TOC ([PlanTOC.tsx](web/src/components/plan/Pl
 this is a tab or a second panel there, not a new layout.
 
 The owner's note that *"if it were a markdown file it would be easier to see the line number"*
-is the real dependency: line numbers need a text projection of the plan, which is item 6.
+is the real dependency: line numbers need a text projection of the plan, which is item 5.
 Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
 
 ---
@@ -208,11 +188,11 @@ Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
   the *same validated Mermaid source*, so the sketch look costs nothing in trust — keep it
   that way.
 
-- ~~**Excalidraw as an authoring surface.**~~ **Reopened by the owner, Aug 2026 — see item 7.**
+- ~~**Excalidraw as an authoring surface.**~~ **Reopened by the owner, Aug 2026 — see item 6.**
   The original reasoning still describes the cost, so it is kept here rather than deleted:
   letting a reviewer redraw a diagram by hand means storing Excalidraw scene JSON, which is the
   executable-content door the rule above closes, and it leaves the agent unable to read back
-  what changed. What changed is the priority, not the trade-off; item 7 lists the three ways
+  what changed. What changed is the priority, not the trade-off; item 6 lists the three ways
   out and none of them is free.
 
 - **An MCP tool to archive, restore or delete a plan.** Those are the reviewer's controls. An
