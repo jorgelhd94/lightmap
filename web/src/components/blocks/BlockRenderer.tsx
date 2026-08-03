@@ -22,6 +22,7 @@ interface BlockRendererProps {
   block: PlanBlock
   commentCount?: number
   selected?: boolean
+  changed?: boolean
   canAnswer?: boolean
   pending?: boolean
   onComment?: (blockId: string) => void
@@ -33,6 +34,7 @@ export function BlockRenderer({
   block,
   commentCount = 0,
   selected = false,
+  changed = false,
   canAnswer = false,
   pending = false,
   onComment,
@@ -50,6 +52,7 @@ export function BlockRenderer({
       actions={copyable(block)}
       commentCount={commentCount}
       selected={selected}
+      changed={changed}
       onComment={onComment ? () => onComment(block.id) : undefined}
       onEdit={onEdit ? () => onEdit(block) : undefined}
     >

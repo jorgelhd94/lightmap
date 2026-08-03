@@ -59,6 +59,11 @@ type PlanRepository interface {
 	Delete(ctx context.Context, id string) error
 }
 
+type ChangeRepository interface {
+	Append(ctx context.Context, changes []plan.Change) error
+	Since(ctx context.Context, planID string, since *time.Time) ([]plan.Change, error)
+}
+
 type CommentRepository interface {
 	Add(ctx context.Context, c *plan.Comment) error
 	Get(ctx context.Context, id string) (*plan.Comment, error)

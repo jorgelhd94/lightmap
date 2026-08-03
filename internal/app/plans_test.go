@@ -27,7 +27,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatalf("seeding source: %v", err)
 	}
 	return &harness{
-		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, clock, &seqIDs{}, "http://lighten.internal:8080"),
+		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, newMemChanges(), clock, &seqIDs{}, "http://lighten.internal:8080"),
 		sourceID: src.ID,
 	}
 }

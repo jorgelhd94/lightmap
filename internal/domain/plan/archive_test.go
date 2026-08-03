@@ -51,7 +51,7 @@ func TestArchiveMarksThePlanAndIsIdempotent(t *testing.T) {
 	}
 }
 
-// Archiving is orthogonal to the review lifecycle: it must not rewrite the
+// Archiving is orthogonal to the review lifecycle: it must not rewrite the status.
 // status, or an approved plan would silently lose the approval it records.
 func TestArchiveKeepsTheStatus(t *testing.T) {
 	p := archivablePlan(t)

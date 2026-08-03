@@ -92,7 +92,21 @@ type planResponse struct {
 	Steps         []stepResponse    `json:"steps"`
 	Blocks        []blockResponse   `json:"blocks"`
 	Comments      []commentResponse `json:"comments"`
+	Changes       []changeResponse  `json:"changes"`
 	Actions       availableActions  `json:"actions"`
+}
+
+type changeResponse struct {
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind"`
+	StepID    string    `json:"stepId,omitempty"`
+	StepTitle string    `json:"stepTitle,omitempty"`
+	BlockID   string    `json:"blockId,omitempty"`
+	BlockType string    `json:"blockType,omitempty"`
+	Field     string    `json:"field,omitempty"`
+	Before    string    `json:"before,omitempty"`
+	After     string    `json:"after,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type sourceResponse struct {
@@ -144,7 +158,7 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 	return out
 }
 
-func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, names nameLookup) planResponse {
+func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, changes []plan.Change, names nameLookup) planResponse {
 	steps := make([]stepResponse, 0, len(p.Steps))
 	for _, s := range p.Steps {
 		steps = append(steps, stepResponse{
@@ -169,6 +183,22 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, na
 		})
 	}
 
+	edits := make([]changeResponse, 0, len(changes))
+	for _, c := range changes {
+		edits = append(edits, changeResponse{
+			ID:        c.ID,
+			Kind:      string(c.Kind),
+			StepID:    c.StepID,
+			StepTitle: c.StepTitle,
+			BlockID:   c.BlockID,
+			BlockType: string(c.BlockType),
+			Field:     c.Field,
+			Before:    c.Before,
+			After:     c.After,
+			CreatedAt: c.CreatedAt,
+		})
+	}
+
 	return planResponse{
 		ID:            p.ID,
 		SourceID:      p.SourceID,
@@ -189,6 +219,7 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, na
 		Steps:         steps,
 		Blocks:        blocks,
 		Comments:      toComments(comments, names),
+		Changes:       edits,
 		Actions:       actionsFor(p),
 	}
 }

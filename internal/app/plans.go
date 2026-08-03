@@ -16,6 +16,7 @@ type PlanService struct {
 	plans    PlanRepository
 	comments CommentRepository
 	sources  SourceRepository
+	changes  ChangeRepository
 	clock    Clock
 	ids      IDGenerator
 	baseURL  string
@@ -25,6 +26,7 @@ func NewPlanService(
 	plans PlanRepository,
 	comments CommentRepository,
 	sources SourceRepository,
+	changes ChangeRepository,
 	clock Clock,
 	ids IDGenerator,
 	baseURL string,
@@ -33,6 +35,7 @@ func NewPlanService(
 		plans:    plans,
 		comments: comments,
 		sources:  sources,
+		changes:  changes,
 		clock:    clock,
 		ids:      ids,
 		baseURL:  strings.TrimRight(baseURL, "/"),
@@ -200,6 +203,7 @@ func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, pat
 	if err != nil {
 		return nil, nil, err
 	}
+	before := p.Clone()
 	step, err := p.UpdateStep(stepID, patch, s.ids.NewID, s.clock.Now())
 	if err != nil {
 		return nil, nil, err
@@ -207,7 +211,15 @@ func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, pat
 	if err := s.plans.Save(ctx, p); err != nil {
 		return nil, nil, err
 	}
+	if err := s.changes.Append(ctx, plan.Diff(before, p, s.clock.Now(), s.ids.NewID)); err != nil {
+		return nil, nil, err
+	}
 	return p, step, nil
+}
+
+// ChangesSinceReview reports what the agent did after the reviewer last decided on the plan.
+func (s *PlanService) ChangesSinceReview(ctx context.Context, p *plan.Plan) ([]plan.Change, error) {
+	return s.changes.Since(ctx, p.ID, p.DecidedAt)
 }
 
 func (s *PlanService) AnswerQuestion(ctx context.Context, planID, blockID, answer string) (*plan.Plan, *plan.Block, error) {

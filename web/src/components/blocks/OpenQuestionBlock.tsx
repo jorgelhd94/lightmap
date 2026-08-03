@@ -1,5 +1,5 @@
 import { CircleCheckBig, Circle, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 
 import type { OpenQuestionPayload } from '@/api/types'
 import { Markdown } from '@/components/common/Markdown'
@@ -32,6 +32,12 @@ export function OpenQuestionBlock({
 
   const submit = () => {
     if (blockId && onAnswer && chosen) onAnswer(blockId, chosen)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || pending || !changed) return
+    event.preventDefault()
+    submit()
   }
 
   return (
@@ -84,6 +90,7 @@ export function OpenQuestionBlock({
           <Input
             value={writeIn}
             onChange={(event) => setWriteIn(event.target.value)}
+            onKeyDown={onKeyDown}
             placeholder={options.length > 0 ? 'Or type your own answer' : 'Type your answer'}
             className="h-8 bg-sunken text-sm"
           />

@@ -21,7 +21,7 @@ type DB struct {
 	*sql.DB
 }
 
-// Open applies the pragmas the design doc fixes (WAL, foreign keys) through the
+// Open applies the pragmas the design doc fixes (WAL, foreign keys) through the DSN.
 func Open(path string) (*DB, error) {
 	dsn := path
 	if path != ":memory:" {

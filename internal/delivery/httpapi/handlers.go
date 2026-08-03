@@ -302,6 +302,11 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 		writeError(w, err)
 		return
 	}
+	changes, err := h.plans.ChangesSinceReview(ctx, p)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	names, err := h.userNames(ctx)
 	if err != nil {
 		writeError(w, err)
@@ -316,7 +321,7 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toPlanResponse(p, sourceName, comments, names))
+	writeJSON(w, http.StatusOK, toPlanResponse(p, sourceName, comments, changes, names))
 }
 
 func (h *Handler) userNames(ctx context.Context) (nameLookup, error) {

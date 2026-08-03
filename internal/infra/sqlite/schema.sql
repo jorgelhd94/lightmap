@@ -78,3 +78,20 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 
 CREATE INDEX IF NOT EXISTS idx_comments_plan ON comments(plan_id, resolved, created_at);
+
+-- A plan keeps no history of its own, so each agent edit is recorded as it happens.
+CREATE TABLE IF NOT EXISTS plan_changes (
+    id         TEXT PRIMARY KEY,
+    plan_id    TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    step_id    TEXT NOT NULL DEFAULT '',
+    step_title TEXT NOT NULL DEFAULT '',
+    block_id   TEXT NOT NULL DEFAULT '',
+    block_type TEXT NOT NULL DEFAULT '',
+    field      TEXT NOT NULL DEFAULT '',
+    prev_value TEXT NOT NULL DEFAULT '',
+    next_value TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_changes_plan ON plan_changes(plan_id, created_at);

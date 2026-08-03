@@ -1,18 +1,23 @@
-import { ClampedProse } from '@/components/common/ClampedProse'
-import { FileText } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 
 import type { Plan, PlanBlock } from '@/api/types'
 import type { CommentAnchor } from '@/components/comments/anchor'
+import { ClampedProse } from '@/components/common/ClampedProse'
 import { BlockWithComments } from '@/components/plan/BlockWithComments'
+import { ChangesPanel } from '@/components/plan/ChangesPanel'
 import { CommentThread } from '@/components/plan/CommentThread'
 import { OpenQuestionsSection } from '@/components/plan/OpenQuestionsSection'
 import { PlanMetrics } from '@/components/plan/PlanMetrics'
+import { PlanSection } from '@/components/plan/PlanSection'
 import { PlanTOC, type TocEntry } from '@/components/plan/PlanTOC'
 import { StepOverview } from '@/components/plan/StepOverview'
 import { StepSection } from '@/components/plan/StepSection'
+import { Button } from '@/components/ui/button'
 import { useActiveSection } from '@/hooks/useActiveSection'
+import { changedBlockIds, changedStepIds } from '@/lib/changes'
 import { languageOverride } from '@/lib/language'
+import { planSections } from '@/lib/planSections'
 
 interface PlanDocumentProps {
   plan: Plan
@@ -32,14 +37,28 @@ export function PlanDocument({
   onEditBlock,
 }: PlanDocumentProps) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
 
-  const planBlocks = plan.blocks.filter((block) => !block.stepId)
   const planComments = plan.comments.filter((comment) => !comment.stepId && !comment.blockId)
   const questions = unansweredQuestions(plan.blocks)
+  const sections = useMemo(
+    () => planSections(plan.blocks.filter((block) => !block.stepId)),
+    [plan.blocks],
+  )
+
+  const changes = plan.changes ?? []
+  const touchedSteps = useMemo(() => changedStepIds(changes), [changes])
+  const touchedBlocks = useMemo(() => changedBlockIds(changes), [changes])
 
   const sectionIds = useMemo(
-    () => ['overview', ...plan.steps.map((step) => `step-${step.id}`), 'open-questions'],
-    [plan.steps],
+    () => [
+      'overview',
+      ...(changes.length > 0 ? ['changes'] : []),
+      ...sections.map((section) => section.id),
+      ...plan.steps.map((step) => `step-${step.id}`),
+      'open-questions',
+    ],
+    [changes.length, sections, plan.steps],
   )
   const activeId = useActiveSection(sectionIds, scroller)
   const activeStepId = activeId?.startsWith('step-') ? activeId.slice(5) : null
@@ -47,6 +66,10 @@ export function PlanDocument({
   const tocEntries = useMemo<TocEntry[]>(
     () => [
       { id: 'overview', label: 'Overview' },
+      ...(changes.length > 0
+        ? [{ id: 'changes', label: 'What changed', badge: changes.length, tone: 'brand' as const }]
+        : []),
+      ...sections.map((section) => ({ id: section.id, label: section.label })),
       ...plan.steps.map((step, index) => ({
         id: `step-${step.id}`,
         label: step.title,
@@ -61,57 +84,47 @@ export function PlanDocument({
         tone: 'question' as const,
       },
     ],
-    [plan, questions.length],
+    [plan, sections, changes.length, questions.length],
   )
 
-  const jumpTo = (id: string) => {
+  const jumpTo = useCallback((id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  }, [])
+
+  const jumpToStep = useCallback(
+    (stepId: string) => jumpTo(stepId ? `step-${stepId}` : 'overview'),
+    [jumpTo],
+  )
+
+  const toggle = (id: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  const allCollapsed = collapsed.size >= plan.steps.length && plan.steps.length > 0
+  const toggleAll = () =>
+    setCollapsed(allCollapsed ? new Set() : new Set(plan.steps.map((step) => `step-${step.id}`)))
 
   return (
     <div ref={setScroller} className="h-full overflow-y-auto">
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-8 lg:grid-cols-[minmax(0,1fr)_14rem]">
-        <article className="min-w-0 space-y-8" lang={languageOverride(plan.language)}>
-          <section id="overview" className="relative scroll-mt-6 space-y-4 pl-11">
-            <span className="absolute -bottom-8 left-[0.9375rem] top-9 w-px bg-line" aria-hidden />
-            <span
-              className="absolute left-0 top-0 grid size-8 place-items-center rounded-full border border-line-strong bg-canvas text-ink-3"
-              aria-hidden
-            >
-              <FileText className="size-3.5" />
-            </span>
-
-            <header className="min-h-8">
-              <h2 className="text-base font-semibold tracking-tight text-ink">Overview</h2>
-              {plan.summary && (
-                <ClampedProse lines={4} className="mt-2 max-w-prose text-sm text-ink-2">
-                  {plan.summary}
-                </ClampedProse>
-              )}
-            </header>
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-6 lg:grid-cols-[minmax(0,1fr)_14rem]">
+        <article className="min-w-0 space-y-4" lang={languageOverride(plan.language)}>
+          <PlanSection id="overview" title="Overview">
+            {plan.summary && (
+              <ClampedProse lines={4} className="max-w-prose text-sm text-ink-2">
+                {plan.summary}
+              </ClampedProse>
+            )}
 
             <PlanMetrics plan={plan} onJumpToQuestions={() => jumpTo('open-questions')} />
 
             <StepOverview
               steps={plan.steps}
               activeStepId={activeStepId}
-              onJumpToStep={(stepId) => jumpTo(`step-${stepId}`)}
+              onJumpToStep={jumpToStep}
             />
-
-            {planBlocks.map((block) => (
-              <BlockWithComments
-                key={block.id}
-                block={block}
-                comments={plan.comments.filter((comment) => comment.blockId === block.id)}
-                canComment={plan.actions.canComment}
-                canEdit={plan.actions.canEditBlocks}
-                pending={pending}
-                onComment={(blockId) => onComment({ kind: 'block', blockId })}
-                onResolveComment={onResolveComment}
-                onAnswer={onAnswer}
-                onEdit={onEditBlock}
-              />
-            ))}
 
             <CommentThread
               title="On the plan as a whole"
@@ -122,14 +135,62 @@ export function PlanDocument({
               onComment={() => onComment({ kind: 'plan' })}
               onResolve={onResolveComment}
             />
-          </section>
+          </PlanSection>
+
+          <ChangesPanel changes={changes} onJumpToStep={jumpToStep} />
+
+          {sections.map((section) => (
+            <PlanSection
+              key={section.id}
+              id={section.id}
+              title={section.label}
+              collapsed={collapsed.has(section.id)}
+              onToggle={() => toggle(section.id)}
+            >
+              {section.blocks.map((block) => (
+                <BlockWithComments
+                  key={block.id}
+                  block={block}
+                  comments={plan.comments.filter((comment) => comment.blockId === block.id)}
+                  canComment={plan.actions.canComment}
+                  canEdit={plan.actions.canEditBlocks}
+                  pending={pending}
+                  changed={touchedBlocks.has(block.id)}
+                  onComment={(blockId) => onComment({ kind: 'block', blockId })}
+                  onResolveComment={onResolveComment}
+                  onAnswer={onAnswer}
+                  onEdit={onEditBlock}
+                />
+              ))}
+            </PlanSection>
+          ))}
+
+          {plan.steps.length > 0 && (
+            <div className="flex items-center justify-between px-1 pt-2">
+              <h2 className="text-2xs font-medium uppercase tracking-wider text-ink-3">
+                Implementation steps
+              </h2>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleAll}
+                className="h-6 gap-1 px-1.5 text-2xs text-ink-3 hover:text-ink"
+              >
+                {allCollapsed ? (
+                  <ChevronsUpDown className="size-3" />
+                ) : (
+                  <ChevronsDownUp className="size-3" />
+                )}
+                {allCollapsed ? 'Expand all' : 'Collapse all'}
+              </Button>
+            </div>
+          )}
 
           {plan.steps.map((step, index) => (
             <StepSection
               key={step.id}
               step={step}
               index={index}
-              isLast={index === plan.steps.length - 1}
               parents={plan.steps.filter((candidate) => step.parentIds.includes(candidate.id))}
               children={plan.steps.filter((candidate) => candidate.parentIds.includes(step.id))}
               blocks={plan.blocks.filter((block) => block.stepId === step.id)}
@@ -137,6 +198,10 @@ export function PlanDocument({
               canComment={plan.actions.canComment}
               canEdit={plan.actions.canEditBlocks}
               pending={pending}
+              changed={touchedSteps.has(step.id)}
+              changedBlockIds={touchedBlocks}
+              collapsed={collapsed.has(`step-${step.id}`)}
+              onToggle={() => toggle(`step-${step.id}`)}
               onComment={onComment}
               onResolveComment={onResolveComment}
               onAnswer={onAnswer}
@@ -151,7 +216,7 @@ export function PlanDocument({
             pending={pending}
             onJumpToBlock={(blockId) => {
               const owner = plan.blocks.find((block) => block.id === blockId)
-              jumpTo(owner?.stepId ? `step-${owner.stepId}` : 'overview')
+              jumpToStep(owner?.stepId ?? '')
             }}
             onResolveComment={onResolveComment}
           />

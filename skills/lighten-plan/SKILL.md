@@ -78,6 +78,19 @@ Three rules that do most of the compressing:
 Step ids (`s1`, `s2`) are your handle for `update_plan_step` and for comment anchors. **The
 reviewer never sees them**, so never write one into prose — name the step instead.
 
+**Two homes for blocks, and the difference is structural.** The UI renders plan-level blocks
+as named sections — Decisions, Context, Architecture, Data model, API, Files, Reference —
+and step blocks inside the step they belong to. So:
+
+- **Plan level** (omit `step`): the shared reference a reviewer reads once and refers back
+  to. The architecture `diagram`, the `data_model`, the `api_contract`, the `file_map`, the
+  decisions you need answered.
+- **Step level** (set `step`): evidence for *this* step only. The `diff` it produces, the
+  `code` it writes, the `risk` it carries.
+
+Putting everything on steps is what turns a plan into one long column. Putting everything at
+plan level loses which work does what.
+
 **Steps are the order of the work.** Each is one reviewable decision, not one commit. Use
 `parents` to say what blocks what — the UI draws it as a graph, so a step with no parents
 reads as "can start now". Set `risk` honestly; `high` on the one step that touches money,
@@ -140,6 +153,13 @@ questions again in chat — they are in the plan, which is the whole point.
 
 Answer the comment that was made. If you disagree, say so in the reply and leave it
 unresolved for them — do not silently do it your way.
+
+**Edit, do not rewrite.** Every `update_plan_step` is recorded and the reviewer opens the
+plan on a *What changed* list: field-by-field before → after, plus a Changed mark on each
+step and block you touched. That list is how they avoid re-reading the plan, so it is only
+worth anything if it is small. Send the fields that actually change — resending `blocks`
+unchanged still reads as a rewrite, and a step you retitle for style costs them a line of
+attention they wanted to spend on the fix they asked for.
 
 ### 7. Once approved
 

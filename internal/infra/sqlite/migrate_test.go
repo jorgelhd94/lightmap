@@ -12,7 +12,7 @@ import (
 )
 
 // schema.sql only creates tables that do not exist, so the only thing standing
-// between an existing database and a new column is migrate(). This walks that
+// between an existing database and a new column is migrate(). This walks that path.
 // path for real: build a database, take the column away, reopen it.
 func TestMigrateAddsLanguageToAnExistingDatabase(t *testing.T) {
 	ctx := context.Background()

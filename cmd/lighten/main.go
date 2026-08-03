@@ -121,11 +121,12 @@ func wire(cfg config) (*services, error) {
 	planRepo := sqlite.NewPlanRepo(db)
 	commentRepo := sqlite.NewCommentRepo(db)
 	sourceRepo := sqlite.NewSourceRepo(db)
+	changeRepo := sqlite.NewChangeRepo(db)
 	userRepo := sqlite.NewUserRepo(db)
 
 	return &services{
 		db:       db,
-		plans:    app.NewPlanService(planRepo, commentRepo, sourceRepo, clock, ids, cfg.baseURL),
+		plans:    app.NewPlanService(planRepo, commentRepo, sourceRepo, changeRepo, clock, ids, cfg.baseURL),
 		users:    app.NewUserService(userRepo, clock, ids),
 		sources:  sourceRepo,
 		userRepo: userRepo,

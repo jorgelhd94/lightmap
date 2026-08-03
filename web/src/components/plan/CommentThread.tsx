@@ -1,4 +1,4 @@
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, Plus } from 'lucide-react'
 
 import type { PlanComment } from '@/api/types'
 import { CommentList } from '@/components/comments/CommentList'
@@ -48,8 +48,9 @@ export function CommentThread({
             variant="ghost"
             size="sm"
             onClick={onComment}
-            className="h-6 px-1.5 text-2xs text-ink-3 hover:text-ink"
+            className="h-6 gap-1 rounded-md border border-line px-2 text-2xs text-ink-3 hover:border-line-strong hover:bg-raised hover:text-ink"
           >
+            <Plus className="size-3" aria-hidden />
             Add
           </Button>
         )}

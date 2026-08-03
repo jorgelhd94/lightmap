@@ -21,6 +21,7 @@
     "dagre": "^0.8.5",
     "lucide-react": "^1.28.0",
     "mermaid": "^11.16.0",
+    "prism-react-renderer": "^2.4.1",
     "radix-ui": "^1.6.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

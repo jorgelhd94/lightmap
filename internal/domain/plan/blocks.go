@@ -177,7 +177,7 @@ type fileTreePayload struct {
 	Entries []fileTreeEntry `json:"entries"`
 }
 
-// ValidateBlockPayload rejects anything the UI could not render and returns the
+// ValidateBlockPayload rejects anything the UI could not render and returns the normalised payload.
 func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage, error) {
 	switch kind {
 	case BlockOpenQuestion:

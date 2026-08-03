@@ -204,3 +204,30 @@ func (r *memSources) List(_ context.Context) ([]source.Source, error) {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
+
+type memChanges struct {
+	mu      sync.Mutex
+	records []plan.Change
+}
+
+func newMemChanges() *memChanges { return &memChanges{} }
+
+func (m *memChanges) Append(_ context.Context, changes []plan.Change) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.records = append(m.records, changes...)
+	return nil
+}
+
+func (m *memChanges) Since(_ context.Context, planID string, since *time.Time) ([]plan.Change, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []plan.Change{}
+	for _, c := range m.records {
+		if c.PlanID != planID || (since != nil && !c.CreatedAt.After(*since)) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}

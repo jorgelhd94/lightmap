@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import { CodeFence } from '@/components/common/CodeFence'
 import { cn } from '@/lib/utils'
 
 export function Markdown({
@@ -21,11 +22,15 @@ export function Markdown({
             inline ? <span>{children}</span> : <p className="leading-relaxed">{children}</p>,
           strong: ({ children }) => <strong className="font-semibold text-ink">{children}</strong>,
           em: ({ children }) => <em className="italic">{children}</em>,
-          code: ({ children }) => (
-            <code className="rounded border border-line bg-sunken px-1 py-0.5 font-mono text-[0.85em] text-ink">
-              {children}
-            </code>
-          ),
+          code: ({ children, className: fence }) => {
+            const language = /language-(\w+)/.exec(fence ?? '')?.[1]
+            if (language) return <CodeFence code={String(children)} language={language} />
+            return (
+              <code className="rounded border border-line bg-sunken px-1 py-0.5 font-mono text-[0.85em] text-ink">
+                {children}
+              </code>
+            )
+          },
           pre: ({ children }) => (
             <pre className="overflow-auto rounded-md border border-line bg-sunken p-2.5 font-mono text-xs leading-relaxed [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0">
               {children}

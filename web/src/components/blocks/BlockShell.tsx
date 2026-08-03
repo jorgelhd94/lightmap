@@ -2,6 +2,7 @@ import { MessageSquare, Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { BlockType } from '@/api/types'
+import { ChangedBadge } from '@/components/plan/ChangedBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ACCENT, BLOCK_META } from '@/lib/blockMeta'
 import { cn } from '@/lib/utils'
@@ -17,6 +18,7 @@ interface BlockShellProps {
   actions?: ReactNode
   commentCount?: number
   selected?: boolean
+  changed?: boolean
   onComment?: () => void
   onEdit?: () => void
   children: ReactNode
@@ -28,6 +30,7 @@ export function BlockShell({
   actions,
   commentCount = 0,
   selected = false,
+  changed = false,
   onComment,
   onEdit,
   children,
@@ -63,6 +66,8 @@ export function BlockShell({
           <span className="min-w-0 flex-1 truncate text-xs text-ink-3">{meta}</span>
         )}
         {!meta && <span className="flex-1" aria-hidden />}
+
+        {changed && <ChangedBadge />}
 
         <div className="flex shrink-0 items-center gap-0.5">
           {actions}

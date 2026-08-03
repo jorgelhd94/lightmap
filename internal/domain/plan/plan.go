@@ -25,7 +25,7 @@ func (r Risk) Validate() error {
 	}
 }
 
-// IDMinter keeps identifier generation out of the domain while letting the
+// IDMinter keeps identifier generation out of the domain while letting it mint block ids.
 type IDMinter func() string
 
 type Plan struct {
@@ -236,7 +236,11 @@ func (p *Plan) UpdateStep(stepID string, patch StepPatch, mintBlockID IDMinter, 
 				draft.Blocks = append(draft.Blocks, BlockDraft{StepID: b.StepID, Type: b.Type, Payload: b.Payload, id: b.ID})
 			}
 		}
-		draft.Blocks = append(draft.Blocks, *patch.Blocks...)
+		// A patch replaces the blocks of this step, so it owns them whatever the draft says.
+		for _, b := range *patch.Blocks {
+			b.StepID = stepID
+			draft.Blocks = append(draft.Blocks, b)
+		}
 	}
 	if err := draft.Validate(); err != nil {
 		return nil, err

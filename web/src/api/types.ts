@@ -184,6 +184,29 @@ export interface PlanComment {
   resolvedAt?: string
 }
 
+export type ChangeKind =
+  | 'plan_edited'
+  | 'step_added'
+  | 'step_edited'
+  | 'step_removed'
+  | 'block_added'
+  | 'block_edited'
+  | 'block_removed'
+
+/** One edit the agent made after the reviewer last decided; the server scopes the list. */
+export interface PlanChange {
+  id: string
+  kind: ChangeKind
+  stepId?: string
+  stepTitle?: string
+  blockId?: string
+  blockType?: BlockType
+  field?: string
+  before?: string
+  after?: string
+  createdAt: string
+}
+
 export interface PlanActions {
   canPublish: boolean
   canApprove: boolean
@@ -218,6 +241,7 @@ export interface Plan {
   steps: PlanStep[]
   blocks: PlanBlock[]
   comments: PlanComment[]
+  changes: PlanChange[]
   actions: PlanActions
 }
 

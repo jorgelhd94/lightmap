@@ -8,6 +8,7 @@ interface BlockWithCommentsProps {
   canComment: boolean
   canEdit: boolean
   pending: boolean
+  changed?: boolean
   onComment: (blockId: string) => void
   onResolveComment: (commentId: string, reply: string) => void
   onAnswer: (blockId: string, answer: string) => void
@@ -20,6 +21,7 @@ export function BlockWithComments({
   canComment,
   canEdit,
   pending,
+  changed = false,
   onComment,
   onResolveComment,
   onAnswer,
@@ -30,6 +32,7 @@ export function BlockWithComments({
       <BlockRenderer
         block={block}
         commentCount={comments.length}
+        changed={changed}
         canAnswer={canComment}
         pending={pending}
         onComment={canComment ? onComment : undefined}
