@@ -12,6 +12,7 @@ import { PlanTOC, type TocEntry } from '@/components/plan/PlanTOC'
 import { StepOverview } from '@/components/plan/StepOverview'
 import { StepSection } from '@/components/plan/StepSection'
 import { useActiveSection } from '@/hooks/useActiveSection'
+import { languageOverride } from '@/lib/language'
 
 interface PlanDocumentProps {
   plan: Plan
@@ -70,9 +71,9 @@ export function PlanDocument({
   return (
     <div ref={setScroller} className="h-full overflow-y-auto">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-8 lg:grid-cols-[minmax(0,1fr)_14rem]">
-        {/* The plan is written in the language the reviewer asked for, so the
-            document carries its own lang for hyphenation and screen readers. */}
-        <article className="min-w-0 space-y-8" lang={plan.language || undefined}>
+        {/* The prose is in whatever language the reviewer asked for, so it
+            carries its own lang for hyphenation and screen readers. */}
+        <article className="min-w-0 space-y-8" lang={languageOverride(plan.language)}>
           <section id="overview" className="relative scroll-mt-6 space-y-4 pl-11">
             <span className="absolute -bottom-8 left-[0.9375rem] top-9 w-px bg-line" aria-hidden />
             <span

@@ -10,8 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
 interface DeletePlanDialogProps {
   plan: Plan
@@ -58,6 +56,7 @@ export function DeletePlanDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Keep it archived</AlertDialogCancel>
           <AlertDialogAction
+            variant="destructive"
             disabled={pending}
             onClick={(event) => {
               // Deleting is a request: the dialog closes when it succeeds, not
@@ -65,7 +64,6 @@ export function DeletePlanDialog({
               event.preventDefault()
               onConfirm()
             }}
-            className={cn(buttonVariants({ variant: 'destructive' }))}
           >
             {pending ? 'Deleting…' : 'Delete permanently'}
           </AlertDialogAction>
