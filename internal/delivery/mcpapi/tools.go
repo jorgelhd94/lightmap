@@ -18,8 +18,8 @@ import (
 type stepInput struct {
 	ID        string   `json:"id" jsonschema:"short id unique inside this plan, for example s1. It is a handle for update_plan_step and for anchoring comments; the reviewer never sees it, so never write it into prose — refer to a step by its title"`
 	Parents   []string `json:"parents,omitempty" jsonschema:"ids of steps that must happen first; they must exist in this same plan"`
-	Title     string   `json:"title" jsonschema:"one line describing what this step does; under 60 characters, no trailing period"`
-	Rationale string   `json:"rationale,omitempty" jsonschema:"why this step is needed, in one or two sentences and at most 250 characters. Not a summary of what the blocks already show. If it needs a paragraph, it needs a block instead"`
+	Title     string   `json:"title" jsonschema:"one line describing what this step does; a label, not a sentence; 80 characters is a hard limit the server enforces, aim well under it, no trailing period"`
+	Rationale string   `json:"rationale,omitempty" jsonschema:"why this step is needed, in one or two sentences. 280 characters is a hard limit the server enforces. Not a summary of what the blocks already show: if it needs a paragraph, it needs a block instead"`
 	Risk      string   `json:"risk,omitempty" jsonschema:"low, med or high; defaults to low"`
 	Refs      []string `json:"refs,omitempty" jsonschema:"files or symbols this step touches"`
 }
@@ -33,7 +33,7 @@ type blockInput struct {
 type createPlanInput struct {
 	SourceID     string       `json:"source_id" jsonschema:"id of the repository this plan is about, as returned by ensure_source; work it out from the repository you are in rather than asking the human"`
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
-	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences and at most 400 characters. Not a table of contents for the steps below"`
+	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences. 500 characters is a hard limit the server enforces. Not a table of contents for the steps below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
 	Steps        []stepInput  `json:"steps" jsonschema:"the steps as a DAG; at least one is required"`
 	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`

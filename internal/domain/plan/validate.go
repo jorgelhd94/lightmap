@@ -7,11 +7,16 @@ import (
 )
 
 const (
-	MaxSteps     = 200
-	MaxBlocks    = 500
-	MaxRefs      = 50
-	MaxTitleLen  = 200
-	MaxSummaryLn = 2000
+	MaxSteps    = 200
+	MaxBlocks   = 500
+	MaxRefs     = 50
+	MaxTitleLen = 200
+
+	// Budgets, not safety limits: a plan is skimmed in the time it takes to decide whether to
+	// trust it, and prose is the first thing a reviewer skips.
+	MaxSummaryLn    = 500
+	MaxStepTitleLen = 80
+	MaxRationaleLen = 280
 )
 
 type Draft struct {
@@ -58,7 +63,7 @@ func (d *Draft) Validate() error {
 
 	d.Summary = strings.TrimSpace(d.Summary)
 	if len(d.Summary) > MaxSummaryLn {
-		c.add("summary", fmt.Sprintf("must be at most %d characters", MaxSummaryLn))
+		c.add("summary", fmt.Sprintf("must be at most %d characters and this is %d; state the problem and the outcome, the steps carry the rest", MaxSummaryLn, len(d.Summary)))
 	}
 
 	if language, err := NormalizeLanguage(d.Language); err != nil {
@@ -120,13 +125,13 @@ func (d *Draft) validateStep(c *validationCollector, i int, known map[string]boo
 	s.Title = strings.TrimSpace(s.Title)
 	if s.Title == "" {
 		c.add(field+".title", "must not be empty")
-	} else if len(s.Title) > MaxTitleLen {
-		c.add(field+".title", fmt.Sprintf("must be at most %d characters", MaxTitleLen))
+	} else if len(s.Title) > MaxStepTitleLen {
+		c.add(field+".title", fmt.Sprintf("must be at most %d characters and this is %d; a step title is a label, not a sentence", MaxStepTitleLen, len(s.Title)))
 	}
 
 	s.Rationale = strings.TrimSpace(s.Rationale)
-	if len(s.Rationale) > MaxTextLen {
-		c.add(field+".rationale", fmt.Sprintf("must be at most %d characters", MaxTextLen))
+	if len(s.Rationale) > MaxRationaleLen {
+		c.add(field+".rationale", fmt.Sprintf("must be at most %d characters and this is %d; the rationale says why the step exists, and what it does belongs in a block", MaxRationaleLen, len(s.Rationale)))
 	}
 
 	if s.Risk == "" {

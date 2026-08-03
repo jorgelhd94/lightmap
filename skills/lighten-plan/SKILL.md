@@ -81,12 +81,19 @@ plan worth someone's time.
 **Write it to be scanned.** A reviewer gives a plan ninety seconds before deciding whether
 to trust it. Prose is the most expensive thing on the page and the first thing they skip.
 
-| Field | Budget |
-|---|---|
-| `summary` | 3 sentences. The problem, then the outcome. |
-| step `title` | Under 60 characters, no trailing period. |
-| step `rationale` | One sentence. Two if the *why* genuinely needs it. |
-| block prose | One or two sentences, then let the block do the work. |
+**Prose is capped. Structure is not.** The server rejects prose over budget with a field error;
+`diagram`, `data_model`, `api_contract`, `code`, `diff` and `file_tree` have no such limit. That
+asymmetry is the whole design: saying more is allowed, saying it as paragraphs is not.
+
+| Field | Budget | Enforced |
+|---|---|---|
+| `summary` | 2–3 sentences: the problem, then the outcome | 500 characters |
+| step `title` | A label, not a sentence | 80 characters |
+| step `rationale` | One sentence. Two if the *why* needs it | 280 characters |
+| `note`, `risk`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
+
+Do not write to the limit. The limit is where `create_plan` starts refusing you, not a target —
+a plan that hits every ceiling is exactly the wall of text nobody reads.
 
 Three rules that do most of the compressing:
 
@@ -195,8 +202,9 @@ An approved plan is **frozen**: `update_plan_step` will refuse it. That is delib
 
 - **Archived plans are dead.** They are hidden from `list_plans`, and `get_plan` says so.
   A human archived it on purpose; do not plan against it or try to revive it.
-- **`create_plan` validates at the edge.** A malformed block comes back as a field error
-  and never reaches the UI. Read the error, fix that field.
+- **`create_plan` validates at the edge.** A malformed or over-budget block comes back as a
+  field error and never reaches the UI. Read the error, fix that field — and when it tells you
+  to move detail into a block, move it rather than trimming adjectives until it fits.
 - **Diagrams are Mermaid only.** Raw HTML or SVG is rejected. Prose renders as markdown
   and embedded HTML is dropped — use bold, inline `code` and short lists.
 - **Quote every Mermaid label:** `A["do (x)"] -->|"call()"| B`. A bare `(` in a label is a

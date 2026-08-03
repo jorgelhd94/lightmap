@@ -38,10 +38,13 @@ const (
 	DefaultFlowDepth = 3
 	MaxFlowDepth     = 10
 	MaxTextLen       = 4000
-	MaxSourceLen     = 20000
-	MaxFields        = 100
-	MaxTreeEntries   = 200
-	MaxAnnotations   = 50
+
+	// A reviewer scans rather than reads, so prose carries a budget and structure does not.
+	MaxProseLen    = 900
+	MaxSourceLen   = 20000
+	MaxFields      = 100
+	MaxTreeEntries = 200
+	MaxAnnotations = 50
 )
 
 func AllBlockTypes() []BlockType {
@@ -186,7 +189,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, err
 		}
 		p.Question = strings.TrimSpace(p.Question)
-		if err := requireText("q", p.Question); err != nil {
+		if err := requireProse("q", p.Question); err != nil {
 			return nil, err
 		}
 		p.Options = trimList(p.Options)
@@ -289,7 +292,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		}
 		p.Title = strings.TrimSpace(p.Title)
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireText("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -314,7 +317,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, newFieldError("level", err.Error(), err)
 		}
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireText("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -325,7 +328,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, err
 		}
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireText("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -509,6 +512,20 @@ func encodePayload[T any](p T) (json.RawMessage, error) {
 		return nil, newFieldError("payload", "cannot be encoded: "+err.Error(), nil)
 	}
 	return encoded, nil
+}
+
+// requireProse budgets the fields a reviewer reads as sentences. Code, diffs and schemas are
+// exempt on purpose: saying more has to mean saying it in a form that can be scanned.
+func requireProse(field, value string) error {
+	if err := requireText(field, value); err != nil {
+		return err
+	}
+	if len(value) > MaxProseLen {
+		return newFieldError(field, fmt.Sprintf(
+			"must be at most %d characters and this is %d; move the detail into a diagram, data_model, api_contract, code or diff block, which are not capped",
+			MaxProseLen, len(value)), nil)
+	}
+	return nil
 }
 
 func requireText(field, value string) error {

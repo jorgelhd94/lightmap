@@ -91,12 +91,22 @@ export function PlanListPage() {
 
         {plans && plans.length === 0 && !filtered && (
           <EmptyState
-            icon={archived ? Archive : SquareTerminal}
-            title={archived ? 'Nothing archived' : 'No plans yet'}
+            icon={archived ? Archive : scope ? Plug : SquareTerminal}
+            title={
+              archived
+                ? scope
+                  ? `Nothing archived in ${scope.name}`
+                  : 'Nothing archived'
+                : scope
+                  ? `No plans in ${scope.name} yet`
+                  : 'No plans yet'
+            }
             hint={
               archived
                 ? 'Archiving a plan puts it here, out of the list and out of the agent’s reach.'
-                : 'Plans appear here the moment an agent calls create_plan over MCP.'
+                : scope
+                  ? `You are looking at ${scope.name} only. Clear the project chip above to see every plan.`
+                  : 'Plans appear here the moment an agent calls create_plan over MCP.'
             }
           />
         )}

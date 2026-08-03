@@ -8,7 +8,7 @@ import { BlockWithComments } from '@/components/plan/BlockWithComments'
 import { ChangesPanel } from '@/components/plan/ChangesPanel'
 import { CommentThread } from '@/components/plan/CommentThread'
 import { OpenQuestionsSection } from '@/components/plan/OpenQuestionsSection'
-import { PlanMetrics } from '@/components/plan/PlanMetrics'
+import { ReviewBrief } from '@/components/plan/ReviewBrief'
 import { PlanSection } from '@/components/plan/PlanSection'
 import { PlanTOC, type TocEntry } from '@/components/plan/PlanTOC'
 import { StepOverview } from '@/components/plan/StepOverview'
@@ -112,13 +112,17 @@ export function PlanDocument({
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-6 lg:grid-cols-[minmax(0,1fr)_14rem]">
         <article className="min-w-0 space-y-4" lang={languageOverride(plan.language)}>
           <PlanSection id="overview" title="Overview">
+            <ReviewBrief
+              plan={plan}
+              onJumpToQuestions={() => jumpTo('open-questions')}
+              onJumpToStep={jumpToStep}
+            />
+
             {plan.summary && (
               <ClampedProse lines={4} className="max-w-prose text-sm text-ink-2">
                 {plan.summary}
               </ClampedProse>
             )}
-
-            <PlanMetrics plan={plan} onJumpToQuestions={() => jumpTo('open-questions')} />
 
             <StepOverview
               steps={plan.steps}
