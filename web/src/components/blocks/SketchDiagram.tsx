@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { normalizeMermaid, repairMermaid } from '@/lib/mermaid'
+
 declare global {
   interface Window {
     EXCALIDRAW_ASSET_PATH?: string | string[]
@@ -23,6 +25,16 @@ function loadToolkit() {
   return toolkit
 }
 
+async function parse(mermaid: MermaidToExcalidraw, source: string) {
+  try {
+    return await mermaid.parseMermaidToExcalidraw(normalizeMermaid(source))
+  } catch (error) {
+    const repaired = repairMermaid(source)
+    if (!repaired) throw error
+    return mermaid.parseMermaidToExcalidraw(repaired)
+  }
+}
+
 export function SketchDiagram({
   source,
   onFailure,
@@ -38,7 +50,7 @@ export function SketchDiagram({
 
     const render = async () => {
       const [excalidraw, mermaid] = await loadToolkit()
-      const { elements, files } = await mermaid.parseMermaidToExcalidraw(source)
+      const { elements, files } = await parse(mermaid, source)
       const svg = await excalidraw.exportToSvg({
         elements: excalidraw.convertToExcalidrawElements(elements),
         files: files ?? null,

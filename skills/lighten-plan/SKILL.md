@@ -157,6 +157,10 @@ An approved plan is **frozen**: `update_plan_step` will refuse it. That is delib
   and never reaches the UI. Read the error, fix that field.
 - **Diagrams are Mermaid only.** Raw HTML or SVG is rejected. Prose renders as markdown
   and embedded HTML is dropped — use bold, inline `code` and short lists.
+- **Quote every Mermaid label:** `A["do (x)"] -->|"call()"| B`. A bare `(` in a label is a
+  parse error, and writing function names into labels is exactly how you hit it. For a line
+  break put a real newline inside the quotes, not `\n` or `<br>`. Leave colours to the
+  theme — a `style` or `classDef` line picks light-mode hex on a dark page.
 - **Do not create a second plan** because the first got feedback. Revise the one you have.
 
 ## When not to use this

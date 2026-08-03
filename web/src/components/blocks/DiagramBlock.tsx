@@ -8,20 +8,25 @@ import { SketchDiagram } from '@/components/blocks/SketchDiagram'
 export function DiagramBlock({ payload }: { payload: DiagramPayload }) {
   const [style] = useDiagramStyle()
   const [sketchFailed, setSketchFailed] = useState(false)
+  const [crispFailed, setCrispFailed] = useState(false)
 
-  useEffect(() => setSketchFailed(false), [payload.source, style])
+  useEffect(() => {
+    setSketchFailed(false)
+    setCrispFailed(false)
+  }, [payload.source, style])
 
   const onSketchFailure = useCallback(() => setSketchFailed(true), [])
+  const onCrispFailure = useCallback(() => setCrispFailed(true), [])
 
   return (
     <figure className="space-y-2">
       {style === 'sketch' && !sketchFailed ? (
         <SketchDiagram source={payload.source} onFailure={onSketchFailure} />
       ) : (
-        <MermaidDiagram source={payload.source} />
+        <MermaidDiagram source={payload.source} onFailure={onCrispFailure} />
       )}
 
-      {sketchFailed && style === 'sketch' && (
+      {sketchFailed && !crispFailed && style === 'sketch' && (
         <p className="text-2xs text-ink-3">
           The hand-drawn renderer could not handle this diagram, so it is shown crisp.
         </p>
