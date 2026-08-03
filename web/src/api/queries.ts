@@ -14,6 +14,7 @@ import {
   fetchSources,
   publishPlan,
   resolveComment,
+  savePlanMarkdown,
   unarchivePlan,
   updateBlock,
   type NewComment,
@@ -133,6 +134,14 @@ export function useResolveComment(planId: string) {
   return useMutation({
     mutationFn: ({ commentId, reply }: { commentId: string; reply: string }) =>
       resolveComment(commentId, reply),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSavePlanMarkdown(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: (markdown: string) => savePlanMarkdown(planId, markdown),
     onSuccess: invalidate,
   })
 }

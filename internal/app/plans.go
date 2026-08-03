@@ -283,6 +283,31 @@ func (s *PlanService) UpdateBlocks(ctx context.Context, planID string, patch pla
 	return p, nil
 }
 
+// UpdatePlanFromMarkdown applies the document a reviewer edited by hand.
+func (s *PlanService) UpdatePlanFromMarkdown(ctx context.Context, planID, markdown string) (*plan.Plan, error) {
+	doc, err := plan.ParseMarkdown(markdown)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	// The frontmatter id is what stops one plan's document from overwriting another.
+	if doc.PlanID != p.ID {
+		return nil, fmt.Errorf("%w: this document belongs to plan %s", ErrValidation, doc.PlanID)
+	}
+
+	before := p.Clone()
+	if err := p.ApplyDocument(doc, s.ids.NewID, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.saveWithChanges(ctx, before, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 func (s *PlanService) saveWithChanges(ctx context.Context, before, after *plan.Plan) error {
 	if err := s.plans.Save(ctx, after); err != nil {
 		return err

@@ -146,6 +146,13 @@ export function deleteComment(commentId: string): Promise<void> {
   return request<void>(`/comments/${commentId}`, { method: 'DELETE' })
 }
 
+export function savePlanMarkdown(planId: string, markdown: string): Promise<Plan> {
+  return request<Plan>(`/plans/${planId}/markdown`, {
+    method: 'PUT',
+    body: JSON.stringify({ markdown }),
+  })
+}
+
 export async function fetchPlanMarkdown(planId: string): Promise<string> {
   const response = await fetch(`/api/plans/${planId}/markdown`)
   if (!response.ok) {

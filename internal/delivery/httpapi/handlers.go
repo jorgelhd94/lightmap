@@ -159,6 +159,23 @@ func (h *Handler) getPlanMarkdown(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type updateMarkdownRequest struct {
+	Markdown string `json:"markdown"`
+}
+
+func (h *Handler) updatePlanMarkdown(w http.ResponseWriter, r *http.Request) {
+	var body updateMarkdownRequest
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	p, err := h.plans.UpdatePlanFromMarkdown(r.Context(), chi.URLParam(r, "planID"), body.Markdown)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	h.respondWithPlan(w, r, p)
+}
+
 // markdownFilename keeps the title recognisable while staying safe on every filesystem.
 func markdownFilename(p *plan.Plan) string {
 	var b strings.Builder

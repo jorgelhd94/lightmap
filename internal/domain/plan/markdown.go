@@ -39,7 +39,13 @@ func (p *Plan) Markdown(sourceName string) string {
 		b.WriteString("## Steps\n\n")
 	}
 	for i, step := range p.Steps {
-		fmt.Fprintf(&b, "<!-- lightmap step=%s -->\n", step.ID)
+		// The visible meta line below is for reading; dependencies live here so an edit to the
+		// prose cannot silently rewire the graph.
+		fmt.Fprintf(&b, "<!-- lightmap step=%s", step.ID)
+		if len(step.ParentIDs) > 0 {
+			fmt.Fprintf(&b, " after=%s", strings.Join(step.ParentIDs, ","))
+		}
+		b.WriteString(" -->\n")
 		fmt.Fprintf(&b, "### %d. %s\n\n", i+1, step.Title)
 		if meta := stepMeta(p, step); meta != "" {
 			fmt.Fprintf(&b, "%s\n\n", meta)

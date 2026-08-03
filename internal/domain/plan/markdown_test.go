@@ -77,7 +77,7 @@ func TestMarkdownRendersAWholePlan(t *testing.T) {
 		"<!-- lightmap block=b3 type=note -->",
 		"Migración aditiva, sin backfill.",
 		"",
-		"<!-- lightmap step=s2 -->",
+		"<!-- lightmap step=s2 after=s1 -->",
 		"### 2. Guard en WithdrawToPendingOut",
 		"",
 		"`risk: low` · after step 1",

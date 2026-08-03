@@ -25,6 +25,7 @@ import { ErrorState, Spinner } from '@/components/common/States'
 import { DeletePlanDialog } from '@/components/plan/DeletePlanDialog'
 import { PlanDocument } from '@/components/plan/PlanDocument'
 import { PlanHeader } from '@/components/plan/PlanHeader'
+import { PlanMarkdownEditor } from '@/components/plan/PlanMarkdownEditor'
 import { ARCHIVED_HREF } from '@/hooks/usePlanFilters'
 
 export function PlanDetailPage() {
@@ -35,6 +36,7 @@ export function PlanDetailPage() {
   const [commenting, setCommenting] = useState<CommentAnchor | null>(null)
   const [editing, setEditing] = useState<PlanBlock | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [editingMarkdown, setEditingMarkdown] = useState(false)
 
   const decide = useDecidePlan(planId)
   const publish = usePublishPlan(planId)
@@ -123,6 +125,7 @@ export function PlanDetailPage() {
           unarchive.mutate(undefined, { onSuccess: () => toast.success('Plan restored') })
         }
         onDelete={() => setConfirmingDelete(true)}
+        onEditMarkdown={() => setEditingMarkdown(true)}
       />
 
       {mutationError && (
@@ -178,6 +181,12 @@ export function PlanDetailPage() {
           updateBlock.reset()
           setEditing(null)
         }}
+      />
+
+      <PlanMarkdownEditor
+        planId={plan.id}
+        open={editingMarkdown}
+        onOpenChange={setEditingMarkdown}
       />
 
       <DeletePlanDialog

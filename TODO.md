@@ -45,15 +45,21 @@ canonical markdown serialization and a parser back. Then:
   canonical document, `GET /api/plans/{id}/markdown` serves it, and the plan header copies or
   downloads it. Every block carries a `<!-- lightmap block=… -->` anchor so the parser has ids
   to match on; the format is fixed now, and the parser is what remains.
-- The editor edits the projection and parses it back into blocks on save. Anything that does
-  not round-trip is **rejected at the edge with the offending line**, the same rule
-  `create_plan` already follows. The budgets, the brief and the change list all survive.
+- ~~The editor edits the projection and parses it back into blocks on save~~ **done**:
+  `ParseMarkdown` + `(*Plan).ApplyDocument`, behind `PUT /api/plans/{id}/markdown` and the
+  *Edit as markdown* dialog. Blocks keep their id when their anchor survives, so an edit reads
+  as an edit; prose typed outside a block becomes one note per paragraph, which is why nothing
+  a reviewer writes has to be rejected. The budgets, the brief and the change list all survive.
+  What remains is the editing **surface** — today a monospace textarea over the source, and the
+  contract underneath it is now proven, so swapping in MDXEditor or BlockNote is UI-only work.
 - A reviewer edit becomes a `plan_changes` row like any other, so the changelog in (1) is the
   mechanism that already exists, with an author that is a human instead of the agent.
 
-The honest cost: one serializer plus one parser per block type, and an editor that must refuse
-constructs it cannot map. That refusal is the whole design — the moment it accepts arbitrary
-markdown, everything in the section above is gone.
+What it cost, now that it is built: one serializer plus one parser per block type, and two
+small losses to know about. A multi-line note inside a markdown table becomes one line, because
+that is what a table cell is; and `after step 2` on the visible meta line is read-only — the
+dependency lives in the step anchor so editing the prose cannot silently rewire the graph.
+Risk and *touches* on that line **are** parsed.
 
 **The fork in the road, to be decided deliberately and not by drift:** if markdown becomes the
 source of truth and blocks are parsed out of it, the brief and the budgets become best-effort
