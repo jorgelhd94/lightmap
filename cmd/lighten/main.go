@@ -37,6 +37,8 @@ func main() {
 		err = runServe(os.Args[2:])
 	case "source":
 		err = runSource(os.Args[2:])
+	case "plan":
+		err = runPlan(os.Args[2:])
 	case "seed":
 		err = runSeed(os.Args[2:])
 	case "version":
@@ -60,6 +62,7 @@ Usage:
   lighten source add --name <name>  Register a source for plans to hang off
   lighten source list               Show the registered sources
   lighten source rm --name <name>   Remove a source that has no plans
+  lighten plan move --to <name>     Refile plans under another source (--from or --plan)
   lighten seed                      Insert a demo source and four demo plans
   lighten version
 

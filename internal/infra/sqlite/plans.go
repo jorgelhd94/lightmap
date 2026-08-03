@@ -37,10 +37,10 @@ func (r *PlanRepo) Create(ctx context.Context, p *plan.Plan) error {
 func (r *PlanRepo) Save(ctx context.Context, p *plan.Plan) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `
-			UPDATE plans SET title = ?, summary = ?, language = ?, status = ?, decided_by = ?,
+			UPDATE plans SET source_id = ?, title = ?, summary = ?, language = ?, status = ?, decided_by = ?,
 			                 decided_at = ?, archived_at = ?, updated_at = ?
 			WHERE id = ?`,
-			p.Title, p.Summary, p.Language, string(p.Status), p.DecidedBy, formatNullableTime(p.DecidedAt),
+			p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.DecidedBy, formatNullableTime(p.DecidedAt),
 			formatNullableTime(p.ArchivedAt), formatTime(p.UpdatedAt), p.ID)
 		if err != nil {
 			return fmt.Errorf("updating plan: %w", err)

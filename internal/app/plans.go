@@ -217,6 +217,23 @@ func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, pat
 	return p, step, nil
 }
 
+func (s *PlanService) MovePlan(ctx context.Context, planID, sourceID string) (*plan.Plan, error) {
+	if _, err := s.resolveSource(ctx, sourceID); err != nil {
+		return nil, err
+	}
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.MoveTo(sourceID, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 // ChangesSinceReview reports what the agent did after the reviewer last decided on the plan.
 func (s *PlanService) ChangesSinceReview(ctx context.Context, p *plan.Plan) ([]plan.Change, error) {
 	return s.changes.Since(ctx, p.ID, p.DecidedAt)

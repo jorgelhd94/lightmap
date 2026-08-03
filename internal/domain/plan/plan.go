@@ -3,6 +3,7 @@ package plan
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -367,4 +368,19 @@ func sortStepsByPosition(steps []Step) {
 			steps[j], steps[j-1] = steps[j-1], steps[j]
 		}
 	}
+}
+
+// MoveTo refiles a plan under another source. Filing is not content, so a decided or
+// archived plan still moves — a plan under the wrong project is exactly what needs fixing.
+func (p *Plan) MoveTo(sourceID string, now time.Time) error {
+	id := strings.TrimSpace(sourceID)
+	if id == "" {
+		return newFieldError("source_id", "must not be empty", nil)
+	}
+	if id == p.SourceID {
+		return nil
+	}
+	p.SourceID = id
+	p.UpdatedAt = now
+	return nil
 }

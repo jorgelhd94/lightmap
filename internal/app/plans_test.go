@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jorgelhd94/lighten/internal/domain/plan"
 	"github.com/jorgelhd94/lighten/internal/domain/source"
@@ -12,6 +13,7 @@ import (
 
 type harness struct {
 	svc      *PlanService
+	sources  *memSources
 	sourceID string
 }
 
@@ -28,6 +30,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	return &harness{
 		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, newMemChanges(), clock, &seqIDs{}, "http://lighten.internal:8080"),
+		sources:  sources,
 		sourceID: src.ID,
 	}
 }
@@ -177,5 +180,48 @@ func TestPlanURLIsAbsoluteForTheAgent(t *testing.T) {
 	h := newHarness(t)
 	if got := h.svc.PlanURL("p-1"); got != "http://lighten.internal:8080/plans/p-1" {
 		t.Fatalf("unexpected plan url: %q", got)
+	}
+}
+
+func TestMovePlanRefilesEvenWhenTheStatusIsFrozen(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	p := h.createPublished(t)
+
+	if _, err := h.svc.Decide(ctx, p.ID, DecisionApprove, "reviewer"); err != nil {
+		t.Fatalf("approving: %v", err)
+	}
+
+	other, err := source.New(source.NewParams{ID: "src-2", Kind: source.KindPlaceholder, Name: "orders", Now: time.Now()})
+	if err != nil {
+		t.Fatalf("building source: %v", err)
+	}
+	if err := h.sources.Create(ctx, other); err != nil {
+		t.Fatalf("seeding source: %v", err)
+	}
+
+	moved, err := h.svc.MovePlan(ctx, p.ID, other.ID)
+	if err != nil {
+		t.Fatalf("moving an approved plan must be allowed: %v", err)
+	}
+	if moved.SourceID != other.ID {
+		t.Fatalf("plan still filed under %q", moved.SourceID)
+	}
+
+	reloaded, err := h.svc.GetPlan(ctx, p.ID)
+	if err != nil {
+		t.Fatalf("reloading: %v", err)
+	}
+	if reloaded.SourceID != other.ID {
+		t.Fatalf("the move was not persisted: %q", reloaded.SourceID)
+	}
+}
+
+func TestMovePlanRejectsAnUnknownSource(t *testing.T) {
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	if _, err := h.svc.MovePlan(context.Background(), p.ID, "src-nope"); err == nil {
+		t.Fatal("moving to a source that does not exist must fail")
 	}
 }

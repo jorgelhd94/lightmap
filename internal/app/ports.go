@@ -26,7 +26,7 @@ type PlanFilter struct {
 	Offset   int
 }
 
-// PlanSummary is what the list view needs; loading whole plans to render a list
+// PlanSummary is what the list view needs; loading whole plans to render a list is wasteful.
 type PlanSummary struct {
 	ID                 string
 	SourceID           string
