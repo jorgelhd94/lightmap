@@ -7,6 +7,7 @@ interface NavItemProps {
   to: string
   icon?: LucideIcon
   label: string
+  title?: string
   count?: number
   /** Colour for the count pill when it is worth pulling the eye. */
   countClassName?: string
@@ -18,6 +19,7 @@ export function NavItem({
   to,
   icon: Icon,
   label,
+  title,
   count,
   countClassName,
   active,
@@ -27,6 +29,7 @@ export function NavItem({
     <NavLink
       to={to}
       end
+      title={title}
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(

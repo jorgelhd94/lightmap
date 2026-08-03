@@ -1,7 +1,7 @@
-import { Archive, Inbox, SquareTerminal } from 'lucide-react'
+import { Archive, Inbox, Plug, SquareTerminal, X } from 'lucide-react'
 import { useMemo } from 'react'
 
-import { usePlans } from '@/api/queries'
+import { usePlans, useSources } from '@/api/queries'
 import type { PlanListParams } from '@/api/client'
 import type { PlanStatus, PlanSummary } from '@/api/types'
 import { EmptyState, ErrorState } from '@/components/common/States'
@@ -13,19 +13,26 @@ import { usePlanFilters } from '@/hooks/usePlanFilters'
 import { STATUS_META, STATUS_ORDER } from '@/lib/status'
 
 export function PlanListPage() {
-  const { statuses, query, archived, setStatuses, setQuery, toggleStatus } = usePlanFilters()
+  const { statuses, query, archived, source, setStatuses, setQuery, setSource, toggleStatus } =
+    usePlanFilters()
+  const { data: sources } = useSources()
+  const scope = sources?.find((candidate) => candidate.id === source)
 
   const params = useMemo<PlanListParams>(
     () => ({
       ...(statuses.length ? { status: statuses } : {}),
       ...(query.trim() ? { q: query.trim() } : {}),
       ...(archived ? { archived: true } : {}),
+      ...(source ? { source } : {}),
     }),
-    [statuses, query, archived],
+    [statuses, query, archived, source],
   )
 
   const { data: plans, isPending, error } = usePlans(params)
-  const { data: allPlans } = usePlans(archived ? { archived: true } : {})
+  const { data: allPlans } = usePlans({
+    ...(archived ? { archived: true } : {}),
+    ...(source ? { source } : {}),
+  })
 
   const counts = useMemo(() => countByStatus(allPlans), [allPlans])
   const grouped = useMemo(() => groupByStatus(plans), [plans])
@@ -43,6 +50,19 @@ export function PlanListPage() {
               ? 'Out of circulation and hidden from the agent. Restore one to bring it back, or delete it for good.'
               : 'Review what the agent intends to do before it writes any code.'}
           </p>
+
+          {scope && (
+            <button
+              type="button"
+              onClick={() => setSource('')}
+              className="group mt-3 inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plug className="size-3.5 text-ink-3" aria-hidden />
+              {scope.name}
+              <X className="size-3.5 text-ink-3 group-hover:text-ink" aria-hidden />
+              <span className="sr-only">Show every project</span>
+            </button>
+          )}
         </div>
       </div>
 

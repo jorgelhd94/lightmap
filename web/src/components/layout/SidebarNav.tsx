@@ -8,9 +8,8 @@ import { NavItem } from '@/components/layout/NavItem'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ARCHIVED_HREF, planListHref } from '@/hooks/usePlanFilters'
+import { archivedHref, planListHref, usePlanFilters } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
-import { relativeTime } from '@/lib/time'
 
 function SectionLabel({ children }: { children: string }) {
   return (
@@ -27,12 +26,16 @@ interface SidebarNavProps {
 }
 
 export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavProps) {
-  const { data: plans, isPending } = usePlans({})
-  const { data: archived } = usePlans({ archived: true })
+  const { source } = usePlanFilters()
+  const scope = source ? { source } : {}
+  const { data: plans, isPending } = usePlans(scope)
+  const { data: archived } = usePlans({ ...scope, archived: true })
+  const { data: allPlans } = usePlans({})
   const { data: sources } = useSources()
   const { pathname, search } = useLocation()
 
   const counts = countByStatus(plans)
+  const perSource = countBySource(allPlans)
   const inbox = NEEDS_REVIEW.reduce((total, status) => total + (counts[status] ?? 0), 0)
   const activeHref = `${pathname}${search}`
 
@@ -74,29 +77,29 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
       <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Main">
         <div className="space-y-0.5">
           <NavItem
-            to={planListHref(NEEDS_REVIEW)}
+            to={planListHref(NEEDS_REVIEW, source)}
             icon={Inbox}
             label="Review queue"
             count={inbox}
             countClassName={inbox > 0 ? 'bg-brand-soft text-brand-hi' : undefined}
-            active={activeHref === planListHref(NEEDS_REVIEW)}
+            active={activeHref === planListHref(NEEDS_REVIEW, source)}
             onNavigate={onNavigate}
           />
           <NavItem
-            to="/plans"
+            to={planListHref([], source)}
             icon={Layers}
             label="All plans"
             count={plans?.length}
-            active={activeHref === '/plans'}
+            active={activeHref === planListHref([], source)}
             onNavigate={onNavigate}
           />
           {archived && archived.length > 0 && (
             <NavItem
-              to={ARCHIVED_HREF}
+              to={archivedHref(source)}
               icon={Archive}
               label="Archived"
               count={archived.length}
-              active={activeHref === ARCHIVED_HREF}
+              active={activeHref === archivedHref(source)}
               onNavigate={onNavigate}
             />
           )}
@@ -109,7 +112,7 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
                 <Skeleton key={index} className="h-8 w-full rounded-md" />
               ))
             : STATUS_ORDER.filter((status) => (counts[status] ?? 0) > 0).map((status) => {
-                const href = planListHref([status])
+                const href = planListHref([status], source)
                 return (
                   <NavItem
                     key={status}
@@ -127,27 +130,24 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
         {sources && sources.length > 0 && (
           <>
             <SectionLabel>Sources</SectionLabel>
-            <ul className="space-y-0.5">
-              {sources.map((source) => (
-                <li
-                  key={source.id}
-                  className="flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-ink-2"
-                >
-                  <Plug className="size-4 shrink-0 text-ink-3" />
-                  <span className="min-w-0 flex-1 truncate" title={source.location || source.name}>
-                    {source.name}
-                  </span>
-                  {source.lastIndexedAt && (
-                    <span
-                      className="shrink-0 text-2xs text-ink-3"
-                      title={`Code map indexed ${relativeTime(source.lastIndexedAt)}`}
-                    >
-                      {relativeTime(source.lastIndexedAt)}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-0.5">
+              {sources.map((candidate) => {
+                const selected = candidate.id === source
+                return (
+                  <NavItem
+                    key={candidate.id}
+                    // Clicking the scope you are already in is how you get back out of it.
+                    to={planListHref([], selected ? '' : candidate.id)}
+                    icon={Plug}
+                    label={candidate.name}
+                    title={candidate.location || candidate.name}
+                    count={perSource[candidate.id]}
+                    active={selected}
+                    onNavigate={onNavigate}
+                  />
+                )
+              })}
+            </div>
           </>
         )}
       </nav>
@@ -157,6 +157,14 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
       </div>
     </div>
   )
+}
+
+function countBySource(plans?: { sourceId: string }[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const plan of plans ?? []) {
+    counts[plan.sourceId] = (counts[plan.sourceId] ?? 0) + 1
+  }
+  return counts
 }
 
 function countByStatus(plans?: { status: PlanStatus }[]): Partial<Record<PlanStatus, number>> {

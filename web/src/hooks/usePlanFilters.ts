@@ -19,6 +19,22 @@ export function usePlanFilters() {
   )
   const query = params.get('q') ?? ''
   const archived = params.get('archived') === 'true'
+  const source = params.get('source') ?? ''
+
+  const setSource = useCallback(
+    (next: string) => {
+      setParams(
+        (current) => {
+          const updated = new URLSearchParams(current)
+          if (next) updated.set('source', next)
+          else updated.delete('source')
+          return updated
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
 
   const setStatuses = useCallback(
     (next: PlanStatus[]) => {
@@ -61,11 +77,21 @@ export function usePlanFilters() {
     [statuses, setStatuses],
   )
 
-  return { statuses, query, archived, setStatuses, setQuery, toggleStatus }
+  return { statuses, query, archived, source, setStatuses, setQuery, setSource, toggleStatus }
 }
 
 export const ARCHIVED_HREF = '/plans?archived=true'
 
-export function planListHref(statuses: PlanStatus[]): string {
-  return statuses.length ? `/plans?status=${statuses.join(',')}` : '/plans'
+/** The source survives every other navigation: it scopes the queue, it is not a filter within it. */
+export function planListHref(statuses: PlanStatus[], source = ''): string {
+  const params = new URLSearchParams()
+  if (statuses.length) params.set('status', statuses.join(','))
+  if (source) params.set('source', source)
+
+  const query = params.toString()
+  return query ? `/plans?${query}` : '/plans'
+}
+
+export function archivedHref(source = ''): string {
+  return source ? `${ARCHIVED_HREF}&source=${source}` : ARCHIVED_HREF
 }
