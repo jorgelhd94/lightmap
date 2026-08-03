@@ -5,59 +5,7 @@ already exists, so picking one up does not mean re-deriving the context.
 
 ---
 
-## 1. GitHub App login
-
-The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
-The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
-
-Until this lands, do not expose the UI beyond a trusted network. Setting `--local-user ""`
-forces token auth on the UI too, which is a stopgap, not a login.
-
-Design doc §11: GitHub App (not OAuth App), user-to-server flow, configurable base URL so
-GitHub Enterprise works with the same code.
-
-The UI is already shaped for it: [UserMenu.tsx](web/src/components/layout/UserMenu.tsx) renders
-the avatar and says out loud that the identity is local, and `CurrentUser.avatarUrl` is already
-on the wire and rendered through `AvatarImage`.
-
-## 2. The code map — the other half of the product
-
-Everything in idea.md §6 and the graph MCP tool family. This is the deliberate v2:
-
-- Indexer: `go/packages` + SSA + `callgraph/vta`, per-package incremental
-- Tools: `trace_flow`, `get_callers` / `get_callees`, `impact_of`, `find_dead_code`,
-  `search_symbols`, `get_conventions`
-- Real sources: `github` (App clone + push webhook), `local_mount` (fsnotify),
-  `local_push` (`lightmap watch`). Today `sources` only holds placeholder rows.
-- `plan_steps.refs` currently stores plain path strings. It becomes the `step_refs` join onto
-  indexed symbols — that table is what lets the UI paint a plan onto the map.
-- `flow_ref` blocks already store and render the intent; they light up when this exists.
-- When the indexer lands, the final Docker stage must move from `alpine` back to
-  `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
-  There is a comment marking the spot in the [Dockerfile](Dockerfile).
-
-## 3. Enforcement hook
-
-Design doc §12, roadmap P3. `PreToolUse` on `Edit|Write|MultiEdit` asking the server whether
-the session has an approved plan.
-
-Needs a server endpoint that answers "does agent session X have an approved plan?" —
-`plans.agent_session` is already stored for exactly this.
-
-Ship the **threshold** with it, not after: small diffs and whitelisted paths pass without a
-plan. Without that, process fatigue kills the tool (§15).
-
-## 4. Per-type forms for the remaining block types
-
-The block editor works for every type, but only four have a hand-written form
-(`note`, `risk`, `callout`, `open_question`); the rest fall back to the JSON tab.
-
-Adding one is a single file plus one arm in the switch in
-[BlockEditorDialog.tsx](web/src/components/blocks/editor/BlockEditorDialog.tsx) — the switch is
-what keeps each form typed to its own payload without a cast. Worth doing for `api_contract`
-and `data_model` first, which are the fiddliest to hand-edit as JSON.
-
-## 5. The plan as a document you can edit — markdown / MDX
+## 1. The plan as a document you can edit — markdown / MDX
 
 **Requested by the owner (Aug 2026), and it reopens a closed decision.** idea.md §15 says plans
 are typed JSON blocks, *never* MDX. Read this whole entry before touching anything: the rule
@@ -127,7 +75,7 @@ cost for plugin control. Constraints that narrow this more than the feature list
 under `strict`, bundled into `embed.FS` with **no CDN**, and styled against the tokens in
 [index.css](web/src/index.css).
 
-## 6. Diagrams: full screen, editable, exportable
+## 2. Diagrams: full screen, editable, exportable
 
 Asked for alongside the editor, but independent of it and shippable first.
 
@@ -155,7 +103,7 @@ sanely), and a *Text Elements* section that mirrors the drawing's text so search
 That last part is the interesting idea for LightMap: the drawing carries a plain-text shadow of
 itself, which is exactly what an agent would need to read.
 
-## 7. A comments rail
+## 3. A comments rail
 
 All comments on the plan in a right-hand sidebar — anchor, state, jump to the target — so they
 can be worked through without hunting for them in the document.
@@ -167,8 +115,60 @@ right-hand column is currently the TOC ([PlanTOC.tsx](web/src/components/plan/Pl
 this is a tab or a second panel there, not a new layout.
 
 The owner's note that *"if it were a markdown file it would be easier to see the line number"*
-is the real dependency: line numbers need a text projection of the plan, which is item 5.
+is the real dependency: line numbers need a text projection of the plan, which is item 1.
 Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
+## 4. The code map — the other half of the product
+
+Everything in idea.md §6 and the graph MCP tool family. This is the deliberate v2:
+
+- Indexer: `go/packages` + SSA + `callgraph/vta`, per-package incremental
+- Tools: `trace_flow`, `get_callers` / `get_callees`, `impact_of`, `find_dead_code`,
+  `search_symbols`, `get_conventions`
+- Real sources: `github` (App clone + push webhook), `local_mount` (fsnotify),
+  `local_push` (`lightmap watch`). Today `sources` only holds placeholder rows.
+- `plan_steps.refs` currently stores plain path strings. It becomes the `step_refs` join onto
+  indexed symbols — that table is what lets the UI paint a plan onto the map.
+- `flow_ref` blocks already store and render the intent; they light up when this exists.
+- When the indexer lands, the final Docker stage must move from `alpine` back to
+  `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
+  There is a comment marking the spot in the [Dockerfile](Dockerfile).
+
+## 5. Enforcement hook
+
+Design doc §12, roadmap P3. `PreToolUse` on `Edit|Write|MultiEdit` asking the server whether
+the session has an approved plan.
+
+Needs a server endpoint that answers "does agent session X have an approved plan?" —
+`plans.agent_session` is already stored for exactly this.
+
+Ship the **threshold** with it, not after: small diffs and whitelisted paths pass without a
+plan. Without that, process fatigue kills the tool (§15).
+
+## 6. Per-type forms for the remaining block types
+
+The block editor works for every type, but only four have a hand-written form
+(`note`, `risk`, `callout`, `open_question`); the rest fall back to the JSON tab.
+
+Adding one is a single file plus one arm in the switch in
+[BlockEditorDialog.tsx](web/src/components/blocks/editor/BlockEditorDialog.tsx) — the switch is
+what keeps each form typed to its own payload without a cast. Worth doing for `api_contract`
+and `data_model` first, which are the fiddliest to hand-edit as JSON.
+
+## 7. GitHub App login
+
+The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
+The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
+
+Until this lands, do not expose the UI beyond a trusted network. Setting `--local-user ""`
+forces token auth on the UI too, which is a stopgap, not a login.
+
+Design doc §11: GitHub App (not OAuth App), user-to-server flow, configurable base URL so
+GitHub Enterprise works with the same code.
+
+The UI is already shaped for it: [UserMenu.tsx](web/src/components/layout/UserMenu.tsx) renders
+the avatar and says out loud that the identity is local, and `CurrentUser.avatarUrl` is already
+on the wire and rendered through `AvatarImage`.
+
 
 ---
 
@@ -188,11 +188,11 @@ Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
   the *same validated Mermaid source*, so the sketch look costs nothing in trust — keep it
   that way.
 
-- ~~**Excalidraw as an authoring surface.**~~ **Reopened by the owner, Aug 2026 — see item 6.**
+- ~~**Excalidraw as an authoring surface.**~~ **Reopened by the owner, Aug 2026 — see item 2.**
   The original reasoning still describes the cost, so it is kept here rather than deleted:
   letting a reviewer redraw a diagram by hand means storing Excalidraw scene JSON, which is the
   executable-content door the rule above closes, and it leaves the agent unable to read back
-  what changed. What changed is the priority, not the trade-off; item 6 lists the three ways
+  what changed. What changed is the priority, not the trade-off; item 2 lists the three ways
   out and none of them is free.
 
 - **An MCP tool to archive, restore or delete a plan.** Those are the reviewer's controls. An
@@ -215,6 +215,14 @@ Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
 ---
 
 ## Smaller things
+
+- **The change list is noise when a step's blocks are rewritten.** A real revision reported
+  *15 changes*: `Removed Code`, `Added Callout`, `Removed Callout`, `Added Code`… because
+  `update_plan_step` mints a fresh id for every block of the step, so `plan.Diff` falls back to
+  position matching and any insertion or removal shifts everything after it. The plan-level path
+  no longer has this (it keeps ids), and the step path should stop minting ids for blocks that
+  came back unchanged — match the incoming drafts against the existing blocks by type and
+  payload before assigning ids, so only what actually moved reads as a change.
 
 - `plan_steps` has no `status` column, though `plan_steps.status` appears in idea.md §7.
   Steps are currently derived-state only. Decide whether per-step progress is worth it.
