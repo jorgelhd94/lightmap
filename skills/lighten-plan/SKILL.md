@@ -18,19 +18,13 @@ gets an actual answer.
 Check the `lighten` MCP server is connected. If its tools are missing, stop and tell the
 user how to wire it up rather than guessing:
 
-```json
-{
-  "mcpServers": {
-    "lighten": {
-      "type": "http",
-      "url": "http://localhost:8080/mcp",
-      "headers": { "Authorization": "Bearer ${LIGHTEN_TOKEN}" }
-    }
-  }
-}
+```bash
+claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
 ```
 
-They issue the token with `lighten token --login <them> --scope mcp --label "claude code"`.
+That works against a local server, which serves `/mcp` without a token. A shared server
+needs one: `lighten token --login <them> --scope mcp --label "claude code"`, passed as
+`--header "Authorization: Bearer ..."`.
 
 ## The loop
 

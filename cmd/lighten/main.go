@@ -74,6 +74,7 @@ type config struct {
 	addr       string
 	baseURL    string
 	localLogin string
+	openMCP    bool
 }
 
 func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
@@ -82,11 +83,13 @@ func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 		addr:       ":" + envOr("LIGHTEN_PORT", "8080"),
 		baseURL:    envOr("LIGHTEN_BASE_URL", "http://localhost:8080"),
 		localLogin: envOr("LIGHTEN_LOCAL_USER", "local"),
+		openMCP:    envOr("LIGHTEN_MCP_OPEN", "") == "true",
 	}
 	fs.StringVar(&cfg.dbPath, "db", cfg.dbPath, "path to the SQLite database")
 	fs.StringVar(&cfg.addr, "addr", cfg.addr, "address to listen on")
 	fs.StringVar(&cfg.baseURL, "base-url", cfg.baseURL, "public base URL, used in links handed to the agent")
 	fs.StringVar(&cfg.localLogin, "local-user", cfg.localLogin, "identity used by the web UI until GitHub login exists; empty disables it")
+	fs.BoolVar(&cfg.openMCP, "open-mcp", cfg.openMCP, "serve /mcp without a token; only safe when nothing but this machine can reach the port")
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -158,6 +161,15 @@ func runServe(args []string) error {
 
 	handler := httpapi.NewHandler(svc.plans, svc.auth, svc.sources, svc.users, cfg.localLogin)
 	mcpServer := mcpapi.New(svc.plans, svc.auth, svc.sources, svc.users, svc.clock, version)
+	if cfg.openMCP {
+		login := cfg.localLogin
+		if login == "" {
+			return errors.New("--open-mcp needs a --local-user to attribute plans to")
+		}
+		mcpServer.OpenTo(login)
+		slog.Warn("MCP is open: any client that can reach this port can write plans",
+			"attributed_to", login, "addr", cfg.addr)
+	}
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Handler:    handler,
 		MCPHandler: mcpServer.Handler(),

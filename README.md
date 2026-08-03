@@ -98,6 +98,17 @@ Register a source for plans to hang off, then issue a token:
 
 Issue one token per person rather than sharing one — the plan records who created it.
 
+`docker-compose.yml` ships with `LIGHTEN_MCP_OPEN=true` and the port bound to `127.0.0.1`,
+so on your own machine you can skip the token entirely and register the server once for
+every project:
+
+```bash
+claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
+```
+
+A token is still honoured when sent, and an invalid one is still rejected. The moment the
+port stops being loopback-only, drop `LIGHTEN_MCP_OPEN` and go back to tokens.
+
 `.mcp.json` in the project you are working on:
 
 ```json
@@ -188,6 +199,7 @@ cd web && pnpm run typecheck
 | `LIGHTEN_DB` | `data/lighten.db` | SQLite file |
 | `LIGHTEN_BASE_URL` | `http://localhost:8080` | Used for the plan links handed to the agent |
 | `LIGHTEN_LOCAL_USER` | `local` | Identity the web UI acts as until GitHub login exists |
+| `LIGHTEN_MCP_OPEN` | unset | `true` serves `/mcp` without a token, attributing calls to `LIGHTEN_LOCAL_USER`. Only set this while the port is bound to loopback |
 
 ## Not implemented yet
 
