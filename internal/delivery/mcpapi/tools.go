@@ -9,10 +9,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 type stepInput struct {
@@ -81,14 +81,14 @@ type listPlansInput struct {
 
 func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "lighten",
-		Title:   "lighten plans",
+		Name:    "lightmap",
+		Title:   "LightMap plans",
 		Version: s.version,
 	}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "ensure_source",
-		Description: "Resolve the source id for the repository you are working in, creating it the first time lighten sees it. " +
+		Description: "Resolve the source id for the repository you are working in, creating it the first time lightmap sees it. " +
 			"Work it out yourself, never ask the human: name is the repository name and location is its clone URL " +
 			"(git remote get-url origin), or the absolute path of the repository root when there is no remote. " +
 			"The same repository always resolves to the same id however the URL is spelled, so call this before every create_plan.",

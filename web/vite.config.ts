@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const backend = process.env.LIGHTEN_BACKEND ?? 'http://localhost:8080'
+const backend = process.env.LIGHTMAP_BACKEND ?? 'http://localhost:8080'
 
 const EXCALIDRAW_FONTS = 'node_modules/@excalidraw/excalidraw/dist/prod/fonts'
 
@@ -16,7 +16,7 @@ const EXCALIDRAW_FONTS = 'node_modules/@excalidraw/excalidraw/dist/prod/fonts'
  */
 function copyExcalidrawFonts(outDir: string): Plugin {
   return {
-    name: 'lighten:excalidraw-fonts',
+    name: 'lightmap:excalidraw-fonts',
     apply: 'build',
     async closeBundle() {
       await cp(

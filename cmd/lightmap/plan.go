@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 func runPlan(args []string) error {
@@ -50,7 +50,7 @@ func runPlanMove(args []string) error {
 	target, err := svc.sources.GetByName(ctx, *to)
 	if err != nil {
 		if errors.Is(err, source.ErrNotFound) {
-			return fmt.Errorf("no source named %q; create it with: lighten source add --name %s", *to, *to)
+			return fmt.Errorf("no source named %q; create it with: lightmap source add --name %s", *to, *to)
 		}
 		return err
 	}

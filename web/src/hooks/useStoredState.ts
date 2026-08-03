@@ -15,15 +15,15 @@ export function useStoredState<T extends string>(
       const detail = (event as CustomEvent<{ key: string; value: string }>).detail
       if (detail.key === key && isValid(detail.value)) setValue(detail.value)
     }
-    window.addEventListener('lighten:preference', onChange)
-    return () => window.removeEventListener('lighten:preference', onChange)
+    window.addEventListener('lightmap:preference', onChange)
+    return () => window.removeEventListener('lightmap:preference', onChange)
   }, [key, isValid])
 
   const update = useCallback(
     (next: T) => {
       window.localStorage.setItem(key, next)
       window.dispatchEvent(
-        new CustomEvent('lighten:preference', { detail: { key, value: next } }),
+        new CustomEvent('lightmap:preference', { detail: { key, value: next } }),
       )
     },
     [key],

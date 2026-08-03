@@ -10,9 +10,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 type Handler struct {

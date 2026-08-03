@@ -1,11 +1,11 @@
 ---
-name: lighten-plan
-description: Write an implementation plan into lighten and get it reviewed by a human before writing any code. Use before starting anything non-trivial — a feature, a refactor, a migration, a schema change, anything touching more than a couple of files or carrying real risk. Also use when a plan comes back with feedback, when checking whether a plan was approved, or when the user asks to "plan this first", "send this for review", "check the plan", or mentions lighten.
+name: lightmap-plan
+description: Write an implementation plan into LightMap and get it reviewed by a human before writing any code. Use before starting anything non-trivial — a feature, a refactor, a migration, a schema change, anything touching more than a couple of files or carrying real risk. Also use when a plan comes back with feedback, when checking whether a plan was approved, or when the user asks to "plan this first", "send this for review", "check the plan", or mentions lightmap.
 ---
 
-# lighten: plans a human actually reviews
+# LightMap: plans a human actually reviews
 
-You write the plan into lighten over MCP. A human reads it as a document, comments on
+You write the plan into LightMap over MCP. A human reads it as a document, comments on
 the exact step or block that is wrong, and approves. **Only an approved plan unlocks
 writing code.**
 
@@ -15,14 +15,14 @@ gets an actual answer.
 
 ## Before anything else
 
-Check the `lighten` MCP server is connected. If its tools are missing, stop and tell the
+Check the `lightmap` MCP server is connected. If its tools are missing, stop and tell the
 user how to wire it up rather than guessing:
 
 ```bash
-claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
+claude mcp add --scope user --transport http lightmap http://localhost:8080/mcp
 ```
 
-There are no credentials to configure — lighten runs on the user's own machine.
+There are no credentials to configure — LightMap runs on the user's own machine.
 
 ## The loop
 

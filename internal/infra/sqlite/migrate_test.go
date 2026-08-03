@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 // schema.sql only creates tables that do not exist, so the only thing standing
@@ -16,7 +16,7 @@ import (
 // path for real: build a database, take the column away, reopen it.
 func TestMigrateAddsLanguageToAnExistingDatabase(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "lighten.db")
+	path := filepath.Join(t.TempDir(), "lightmap.db")
 
 	old, err := Open(path)
 	if err != nil {

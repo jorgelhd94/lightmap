@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 func sourceHarness() *SourceService {
@@ -33,11 +33,11 @@ func TestEnsureFallsBackToTheNameWhenThereIsNoRemote(t *testing.T) {
 	svc := sourceHarness()
 	ctx := context.Background()
 
-	first, _, err := svc.Ensure(ctx, EnsureSourceInput{Name: "lighten"})
+	first, _, err := svc.Ensure(ctx, EnsureSourceInput{Name: "lightmap"})
 	if err != nil {
 		t.Fatalf("ensure: %v", err)
 	}
-	again, created, err := svc.Ensure(ctx, EnsureSourceInput{Name: "Lighten"})
+	again, created, err := svc.Ensure(ctx, EnsureSourceInput{Name: "LightMap"})
 	if err != nil {
 		t.Fatalf("ensure: %v", err)
 	}

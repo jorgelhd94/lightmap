@@ -1,4 +1,4 @@
-# lighten — Code map and reviewable plans for AI agents
+# LightMap — Code map and reviewable plans for AI agents
 
 Design document · v0.2 · August 2026
 
@@ -33,16 +33,16 @@ Acknowledged inspiration: Builder.io's `visual-plan` skill (typed blocks, first-
 
 ## 3. Architecture overview
 
-A single Go binary, `lighten`, with two modes:
+A single Go binary, `lightmap`, with two modes:
 
-- **`lighten serve`** — the server: embedded web UI (`embed.FS`), MCP API over Streamable HTTP, internal REST API for the UI, webhook receiver, and the indexer for remote sources. Runs in Docker.
-- **`lighten index` / `lighten watch`** — CLI mode: indexes a local folder on the developer's machine and pushes the resulting graph to the server over authenticated HTTP.
+- **`lightmap serve`** — the server: embedded web UI (`embed.FS`), MCP API over Streamable HTTP, internal REST API for the UI, webhook receiver, and the indexer for remote sources. Runs in Docker.
+- **`lightmap index` / `lightmap watch`** — CLI mode: indexes a local folder on the developer's machine and pushes the resulting graph to the server over authenticated HTTP.
 
 ```
    You (browser) ─────────────┐
-   Claude Code (MCP HTTP) ────┤──▶  [ Docker container: lighten serve ]
+   Claude Code (MCP HTTP) ────┤──▶  [ Docker container: lightmap serve ]
    GitHub (OAuth + webhooks) ─┘        Web UI · MCP API · Indexer · SQLite (/data)
-   Your PC (lighten watch) ── graph push ──▶
+   Your PC (lightmap watch) ── graph push ──▶
 ```
 
 Storage: SQLite on the `/data` volume (WAL mode, foreign keys on). Backups = copy the volume.
@@ -71,7 +71,7 @@ The system does not connect "repos": it connects **sources**. A source is any in
 |---|---|---|
 | `github` | GitHub App clones with an installation token | Push webhook (fallback: configurable polling) |
 | `local_mount` | Folder bind-mounted into the container (`-v ~/code/x:/sources/x:ro`) | fsnotify watcher with debounce |
-| `local_push` | `lighten watch <dir> --server URL --token T` on the dev machine | Incremental on save/commit |
+| `local_push` | `lightmap watch <dir> --server URL --token T` on the dev machine | Incremental on save/commit |
 
 **Distinct roles, both needed:**
 - The `github` source is the **team's shared truth**: it reflects main, feeds the map, dead-code reports and weekly drift.
@@ -83,7 +83,7 @@ The system does not connect "repos": it connects **sources**. A source is any in
 
 - **Loading and types:** `golang.org/x/tools/go/packages` with `LoadAllSyntax` (full type-checking, not just parsing).
 - **Call graph:** SSA construction + **VTA** analysis (`go/callgraph/vta`), which resolves calls through interfaces — critical in idiomatic Go. This is the decisive advantage over generic tree-sitter-based indexers.
-- **Entry points:** detection of `main`, HTTP handlers (net/http, chi, gin, echo), gRPC services and Kafka consumers, via configurable patterns in `lighten.yaml` per source. Flows are defined as paths from entry points.
+- **Entry points:** detection of `main`, HTTP handlers (net/http, chi, gin, echo), gRPC services and Kafka consumers, via configurable patterns in `lightmap.yaml` per source. Flows are defined as paths from entry points.
 - **Dead code:** reachability from entry points (same approach as `x/tools/cmd/deadcode`), nearly free from the same pipeline.
 - **Incremental:** per-package hash; on change, only affected packages and their reverse dependents are re-indexed.
 - **Conventions:** each source may have a `CONVENTIONS.md`; the `get_conventions` tool serves it verbatim to the agent.
@@ -191,7 +191,7 @@ Stack: light SPA embedded in the binary. DAG rendering with dagre; the map with 
 
 - **GitHub App** (not a plain OAuth App): `contents:read` + `metadata:read` permissions, `push` webhook. Short-lived installation tokens for cloning. Configurable base URL → supports GitHub Enterprise Server with the same code.
 - **User login** via the same App's user-to-server flow. Every action (comment, approval) is tied to a real GitHub identity — traceability of who approved what.
-- The server issues its **own tokens** (hashed in DB, expirable) with scopes: `mcp` (each dev's Claude Code), `cli` (`lighten watch`), `ui` (web session).
+- The server issues its **own tokens** (hashed in DB, expirable) with scopes: `mcp` (each dev's Claude Code), `cli` (`lightmap watch`), `ui` (web session).
 
 ## 12. Claude Code integration
 
@@ -200,10 +200,10 @@ Project `.mcp.json`:
 ```json
 {
   "mcpServers": {
-    "lighten": {
+    "lightmap": {
       "type": "http",
-      "url": "http://lighten.internal:8080/mcp",
-      "headers": {"Authorization": "Bearer ${LIGHTEN_TOKEN}"}
+      "url": "http://lightmap.internal:8080/mcp",
+      "headers": {"Authorization": "Bearer ${LIGHTMAP_TOKEN}"}
     }
   }
 }
@@ -215,9 +215,9 @@ Project `.mcp.json`:
 
 ## 13. Deployment
 
-- **Multi-stage Dockerfile**: build stage compiles `lighten`; the final image is based on `golang:1.x-alpine` because the indexer needs the toolchain (`go/packages` type-checks, it does not just parse) — it cannot be `FROM scratch`.
+- **Multi-stage Dockerfile**: build stage compiles `lightmap`; the final image is based on `golang:1.x-alpine` because the indexer needs the toolchain (`go/packages` type-checks, it does not just parse) — it cannot be `FROM scratch`.
 - **`/data` volume**: SQLite, clones of github sources, `GOMODCACHE`.
-- **Env vars**: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_BASE_URL` (GHES), `GOPRIVATE`, `LIGHTEN_BASE_URL`, `LIGHTEN_PORT`.
+- **Env vars**: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_BASE_URL` (GHES), `GOPRIVATE`, `LIGHTMAP_BASE_URL`, `LIGHTMAP_PORT`.
 - Single-service `docker compose` with a healthcheck. Nothing multi-platform to maintain: the platform is Docker.
 
 ## 14. Roadmap

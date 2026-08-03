@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 func openTestDB(t *testing.T) *DB {
 	t.Helper()
-	db, err := Open(filepath.Join(t.TempDir(), "lighten.db"))
+	db, err := Open(filepath.Join(t.TempDir(), "lightmap.db"))
 	if err != nil {
 		t.Fatalf("opening database: %v", err)
 	}

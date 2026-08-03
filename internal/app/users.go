@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 // UserService resolves who is acting.

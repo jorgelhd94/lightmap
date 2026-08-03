@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [sidebar, setSidebar] = useStoredState<SidebarState>(
-    'lighten.sidebar',
+    'lightmap.sidebar',
     'open',
     isSidebarState,
   )

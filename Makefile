@@ -7,7 +7,7 @@ ui:
 
 # The UI has to exist before the Go build: internal/ui/dist is embedded.
 build: ui
-	go build -o lighten ./cmd/lighten
+	go build -o lightmap ./cmd/lightmap
 
 test:
 	go test ./...
@@ -17,17 +17,17 @@ lint:
 	go vet ./...
 
 run: build
-	./lighten serve
+	./lightmap serve
 
 seed: build
-	./lighten seed
+	./lightmap seed
 
 token: build
-	./lighten token --login local --scope mcp --label "claude code"
+	./lightmap token --login local --scope mcp --label "claude code"
 
 docker:
-	docker build -t lighten:dev .
+	docker build -t lightmap:dev .
 
 clean:
-	rm -f lighten lighten.exe
+	rm -f lightmap lightmap.exe
 	rm -rf internal/ui/dist/assets

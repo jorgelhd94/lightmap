@@ -1,4 +1,4 @@
-# lighten
+# LightMap
 
 Reviewable plans for AI agents. An agent writes a plan over MCP; a human reads it as a graph
 of steps with typed blocks, comments on the exact step or block that is wrong, and approves.
@@ -34,7 +34,7 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   they are in the codebase.
 - **MCP server** over Streamable HTTP at `/mcp`.
 
-There is **no authentication anywhere**. lighten runs on the machine of the person using it,
+There is **no authentication anywhere**. LightMap runs on the machine of the person using it,
 the port is bound to loopback, and the user identity exists only so a plan records who wrote
 it. Do not put this on a network. Real authentication arrives with the GitHub App.
 
@@ -64,17 +64,17 @@ difference from MDX-based plan tools: nothing the agent writes is executed by th
 
 ```bash
 make build          # builds the UI, then the Go binary that embeds it
-./lighten seed      # a demo source and four plans, one of them in Spanish
-./lighten serve     # http://localhost:8080
+./lightmap seed      # a demo source and four plans, one of them in Spanish
+./lightmap serve     # http://localhost:8080
 ```
 
 On Windows without `make`:
 
 ```powershell
 cd web; pnpm install; pnpm run build; cd ..
-go build -o lighten.exe ./cmd/lighten
-.\lighten.exe seed
-.\lighten.exe serve
+go build -o lightmap.exe ./cmd/lightmap
+.\lightmap.exe seed
+.\lightmap.exe serve
 ```
 
 With Docker:
@@ -87,8 +87,8 @@ docker compose up --build
 otherwise the demo plans sit in the queue next to yours:
 
 ```bash
-docker compose exec lighten lighten source add --name your-repo
-docker compose exec lighten lighten source list
+docker compose exec lightmap lightmap source add --name your-repo
+docker compose exec lightmap lightmap source list
 ```
 
 ## Connecting Claude Code
@@ -97,10 +97,10 @@ No credentials, no headers. Register the server once and every project on the ma
 sees it:
 
 ```bash
-claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
+claude mcp add --scope user --transport http lightmap http://localhost:8080/mcp
 ```
 
-Plans written over MCP are attributed to `LIGHTEN_AGENT_USER`, so the review trail
+Plans written over MCP are attributed to `LIGHTMAP_AGENT_USER`, so the review trail
 distinguishes what the agent wrote from what you decided.
 
 ### MCP tools
@@ -122,7 +122,7 @@ Tool output is compact text sized for an LLM context window, not JSON to re-pars
 ### The agent-side skill
 
 The tools alone do not teach an agent *when* to plan or what a reviewable plan looks like.
-[skills/lighten-plan](skills/lighten-plan/SKILL.md) does — copy it into the project the
+[skills/lightmap-plan](skills/lightmap-plan/SKILL.md) does — copy it into the project the
 agent works in, or into `~/.claude/skills/` for all of them. See
 [skills/README.md](skills/README.md) for the install and the `.mcp.json` snippet.
 
@@ -135,7 +135,7 @@ left. `get_plan` on an archived plan still works, and says out loud that it is a
 Onion, with dependencies pointing inward only:
 
 ```
-cmd/lighten          composition root: flags, wiring, serve/source/seed commands
+cmd/lightmap          composition root: flags, wiring, serve/source/seed commands
 internal/domain      plan, comment, source, user — pure, no SQL and no HTTP
 internal/app         use cases and the ports they need (repositories, clock, ids)
 internal/infra       SQLite (database/sql + modernc.org/sqlite, no CGO), system clock, ids
@@ -163,7 +163,7 @@ existing table is added by the idempotent `addColumn` steps in `migrate`.
 
 ```bash
 cd web && pnpm run dev     # Vite on :5173, proxying /api and /mcp to :8080
-go run ./cmd/lighten serve # backend on :8080
+go run ./cmd/lightmap serve # backend on :8080
 ```
 
 ```bash
@@ -175,18 +175,18 @@ cd web && pnpm run typecheck
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LIGHTEN_PORT` | `8080` | Listen port |
-| `LIGHTEN_DB` | `data/lighten.db` | SQLite file |
-| `LIGHTEN_BASE_URL` | `http://localhost:8080` | Used for the plan links handed to the agent |
-| `LIGHTEN_LOCAL_USER` | `local` | Identity the web UI acts as until GitHub login exists |
-| `LIGHTEN_AGENT_USER` | `agent` | Identity plans written over MCP are attributed to |
+| `LIGHTMAP_PORT` | `8080` | Listen port |
+| `LIGHTMAP_DB` | `data/lightmap.db` | SQLite file |
+| `LIGHTMAP_BASE_URL` | `http://localhost:8080` | Used for the plan links handed to the agent |
+| `LIGHTMAP_LOCAL_USER` | `local` | Identity the web UI acts as until GitHub login exists |
+| `LIGHTMAP_AGENT_USER` | `agent` | Identity plans written over MCP are attributed to |
 
 ## Not implemented yet
 
 See [TODO.md](TODO.md) for the full list with context. The headlines:
 
 - **Any authentication at all.** There is none, by design for a single-user local tool: the UI
-  acts as `LIGHTEN_LOCAL_USER` and MCP as `LIGHTEN_AGENT_USER`. Keep the port on loopback.
+  acts as `LIGHTMAP_LOCAL_USER` and MCP as `LIGHTMAP_AGENT_USER`. Keep the port on loopback.
   The GitHub App is what makes this multi-user.
 - **The code map**: indexer, call graph, dead code, `trace_flow`/`impact_of` and the rest of the
   graph tool family. `flow_ref` blocks record the intent and will light up when it arrives.

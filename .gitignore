@@ -19,8 +19,8 @@ secrets/
 *.sqlite3
 
 # --- Go build output ----------------------------------------------------------
-/lighten
-/lighten.exe
+/lightmap
+/lightmap.exe
 /out/
 /bin/
 *.exe

@@ -2,6 +2,7 @@ import { CircleHelp, GitBranch, ListChecks, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
+import { PlanRowActions } from '@/components/plans/PlanRowActions'
 import { RiskBadge } from '@/components/plans/RiskBadge'
 import { SignalPill } from '@/components/plans/SignalPill'
 import { StatusBadge } from '@/components/plans/StatusBadge'
@@ -14,10 +15,15 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
   const waiting = NEEDS_REVIEW.includes(plan.status)
 
   return (
-    <Link
-      to={`/plans/${plan.id}`}
-      className="group relative flex items-center gap-4 px-4 py-3 outline-none transition-colors hover:bg-raised/45 focus-visible:bg-raised/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-    >
+    <div className="group relative flex items-center gap-4 px-4 py-3 transition-colors hover:bg-raised/45 focus-within:bg-raised/45">
+      {/* An overlay link keeps the row one click target without nesting the menu button inside an anchor. */}
+      <Link
+        to={`/plans/${plan.id}`}
+        className="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="sr-only">{plan.title}</span>
+      </Link>
+
       <span
         className={cn(
           'absolute inset-y-0 left-0 w-0.5 transition-opacity',
@@ -27,7 +33,7 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
         aria-hidden
       />
 
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="pointer-events-none relative min-w-0 flex-1 space-y-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-medium text-ink group-hover:text-white">
             {plan.title}
@@ -53,7 +59,7 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
         <SignalPill
           icon={CircleHelp}
           count={plan.openQuestions}
@@ -68,6 +74,10 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
         />
         <RiskBadge risk={plan.highestRisk} compact className="hidden md:inline-flex" />
       </div>
-    </Link>
+
+      <div className="relative shrink-0">
+        <PlanRowActions plan={plan} />
+      </div>
+    </div>
   )
 }

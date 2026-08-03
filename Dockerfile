@@ -14,27 +14,27 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=ui /src/internal/ui/dist ./internal/ui/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/lighten ./cmd/lighten
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/lightmap ./cmd/lightmap
 
 # The design doc specifies golang:alpine for the final stage because the code
 # indexer type-checks with go/packages and needs the toolchain at runtime. That
 # indexer is not part of this scope, so the plan viewer ships on plain alpine;
 # switch the base image when the indexer lands.
 FROM alpine:3.21
-RUN adduser -D -u 10001 lighten
+RUN adduser -D -u 10001 lightmap
 WORKDIR /app
-COPY --from=build /out/lighten /usr/local/bin/lighten
+COPY --from=build /out/lightmap /usr/local/bin/lightmap
 
-RUN mkdir -p /data && chown lighten:lighten /data
+RUN mkdir -p /data && chown lightmap:lightmap /data
 VOLUME /data
-USER lighten
+USER lightmap
 
-ENV LIGHTEN_DB=/data/lighten.db \
-    LIGHTEN_PORT=8080
+ENV LIGHTMAP_DB=/data/lightmap.db \
+    LIGHTMAP_PORT=8080
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
   CMD wget -qO- http://127.0.0.1:8080/api/health || exit 1
 
-ENTRYPOINT ["lighten"]
+ENTRYPOINT ["lightmap"]
 CMD ["serve"]

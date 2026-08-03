@@ -1,4 +1,3 @@
-import type { Plan } from '@/api/types'
 import { ErrorState } from '@/components/common/States'
 import {
   AlertDialog,
@@ -12,7 +11,9 @@ import {
 } from '@/components/ui/alert-dialog'
 
 interface DeletePlanDialogProps {
-  plan: Plan
+  title: string
+  /** What goes with it, already pluralised: "7 steps", "23 blocks". */
+  parts: string[]
   open: boolean
   pending: boolean
   error: unknown
@@ -21,15 +22,14 @@ interface DeletePlanDialogProps {
 }
 
 export function DeletePlanDialog({
-  plan,
+  title,
+  parts,
   open,
   pending,
   error,
   onConfirm,
   onOpenChange,
 }: DeletePlanDialogProps) {
-  const comments = plan.comments.length
-
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="border-line bg-surface">
@@ -37,10 +37,8 @@ export function DeletePlanDialog({
           <AlertDialogTitle className="text-base">Delete this plan for good?</AlertDialogTitle>
           <AlertDialogDescription className="space-y-2 text-sm">
             <span className="block">
-              <span className="font-medium text-ink">{plan.title}</span> and everything anchored to
-              it goes: {plan.steps.length} step{plan.steps.length === 1 ? '' : 's'},{' '}
-              {plan.blocks.length} block{plan.blocks.length === 1 ? '' : 's'}
-              {comments > 0 && <> and {comments} comment{comments === 1 ? '' : 's'}</>}.
+              <span className="font-medium text-ink">{title}</span> and everything anchored to it
+              goes{parts.length > 0 && <>: {parts.join(', ')}</>}.
             </span>
             <span className="block">
               This cannot be undone. Leaving it archived keeps the record without it being in the

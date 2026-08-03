@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
 )
 
 type PlanRepo struct {

@@ -7,9 +7,9 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 func runSeed(args []string) error {

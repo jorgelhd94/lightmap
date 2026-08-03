@@ -24,10 +24,10 @@ func TestIdentityCollapsesTheWaysAcloneURLIsWritten(t *testing.T) {
 }
 
 func TestIdentityNormalisesLocalPaths(t *testing.T) {
-	if got := Identity(`C:\Users\jorge\Projects\lighten\`); got != "c:/users/jorge/projects/lighten" {
+	if got := Identity(`C:\Users\jorge\Projects\lightmap\`); got != "c:/users/jorge/projects/lightmap" {
 		t.Fatalf("windows path resolved to %q", got)
 	}
-	if !SameRepository(`C:\Users\jorge\Projects\lighten`, "c:/Users/jorge/Projects/lighten/") {
+	if !SameRepository(`C:\Users\jorge\Projects\lightmap`, "c:/Users/jorge/Projects/lightmap/") {
 		t.Fatal("the same path spelled two ways must match")
 	}
 }

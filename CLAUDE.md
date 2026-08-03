@@ -8,7 +8,7 @@ Pre-implementation. The repository contains **only** [idea.md](idea.md) — the 
 
 [idea.md](idea.md) is the source of truth for scope and architecture. Read it before starting any implementation task. Its closing paragraph (§15) lists decisions that are **closed**: do not re-litigate them, re-open them only if the user asks.
 
-## What lighten is
+## What LightMap is
 
 An internal, fully self-hosted tool built on one thesis: **one graph, two consumers**. A deterministic index of Go code feeds simultaneously (a) a visual UI for humans and (b) MCP tools for agents. Plans written by an agent are anchored to nodes of that same graph.
 
@@ -20,7 +20,7 @@ The table that joins both worlds is `step_refs` (§7): it anchors plan steps to 
 
 ## Closed decisions (do not deviate without being asked)
 
-- Single Go binary named `lighten` with two modes: `lighten serve` (server: web UI + MCP + indexer + webhooks, runs in Docker) and `lighten index` / `lighten watch` (CLI on the dev machine, pushes graph to the server over authenticated HTTP).
+- Single Go binary named `lightmap` with two modes: `lightmap serve` (server: web UI + MCP + indexer + webhooks, runs in Docker) and `lightmap index` / `lightmap watch` (CLI on the dev machine, pushes graph to the server over authenticated HTTP).
 - SQLite via `modernc.org/sqlite` — pure Go, no CGO, so cross-compilation and Docker stay trivial. Do not introduce a CGO-dependent driver.
 - Precision over breadth: `go/packages` + SSA + `callgraph/vta`. VTA resolves calls through interfaces; that is the whole point versus tree-sitter indexers. Go-only in v1; SCIP consumption is the multi-language path, behind an indexer interface.
 - Plans are **typed JSON blocks validated against a schema**, never MDX and never executable content. The UI renders them with its own fixed components.
@@ -51,7 +51,7 @@ The gate that blocks writing code arrives in P3, deliberately not on day one —
 - **`create_plan` validates at the edge.** A malformed plan is rejected by JSON Schema before it ever reaches the UI.
 - **The Docker image cannot be `FROM scratch`.** The indexer type-checks with `go/packages`, so it needs the Go toolchain at runtime; the final stage is based on `golang:1.x-alpine`. `/data` holds SQLite, github clones, and `GOMODCACHE`.
 - **`local_push` uploads structure only by default** — symbols, edges, signatures, positions — never code bodies, unless `--include-source` is passed. Zero code egress is a hard requirement of the project.
-- **Entry points drive everything.** Flows are paths from entry points, and dead code is unreachability from entry points — the same reachability pass produces both. Entry point detection (`main`, HTTP handlers, gRPC, Kafka) is configurable per source in `lighten.yaml`.
+- **Entry points drive everything.** Flows are paths from entry points, and dead code is unreachability from entry points — the same reachability pass produces both. Entry point detection (`main`, HTTP handlers, gRPC, Kafka) is configurable per source in `lightmap.yaml`.
 
 ## Go architecture: onion + dependency injection
 
@@ -67,7 +67,7 @@ Consequences worth stating because they are easy to violate here:
 - SSA/VTA and `go/packages` are an infrastructure detail behind an indexer port. The design doc already anticipates SCIP as a second implementation of that same port (§6) — if swapping the indexer requires touching the domain, the layering is wrong.
 - MCP and REST are two delivery adapters over the *same* use cases. A tool handler and an HTTP handler must not each contain their own copy of the logic.
 
-**Dependency injection by constructor.** Every component receives its dependencies as interfaces through its constructor; no package-level singletons, no `init()` wiring, no globals for the DB handle, config, clock or logger. All concrete types are chosen and wired in one composition root (`main` / a `cmd` wiring function), which is the only place that knows which implementation is used. This is what makes the use cases testable with fakes and what keeps `lighten serve` and `lighten index` sharing the same core with different wiring.
+**Dependency injection by constructor.** Every component receives its dependencies as interfaces through its constructor; no package-level singletons, no `init()` wiring, no globals for the DB handle, config, clock or logger. All concrete types are chosen and wired in one composition root (`main` / a `cmd` wiring function), which is the only place that knows which implementation is used. This is what makes the use cases testable with fakes and what keeps `lightmap serve` and `lightmap index` sharing the same core with different wiring.
 
 ## Testing: TDD on the core, demo first overall
 
@@ -86,7 +86,7 @@ Everything else gets a test when it breaks or when the behaviour is non-obvious,
 
 §4 already states the criterion — *boring, proven technology; this is an internal tool, not a playground* — and it is a standing rule, not just a rationale for the initial stack picks.
 
-Before implementing anything non-trivial, look for an established library with real mileage (mature, maintained, widely adopted) and use it. Write custom code only for what is genuinely specific to lighten: the SSA/VTA indexing pipeline, the plan schema and its semantics, the MCP tool surface, the graph↔plan anchoring. Everything around that — routing, DAG layout, JSON Schema validation, GitHub App auth, file watching, SQLite access, UI primitives — is solved-problem territory; take the known-good dependency.
+Before implementing anything non-trivial, look for an established library with real mileage (mature, maintained, widely adopted) and use it. Write custom code only for what is genuinely specific to LightMap: the SSA/VTA indexing pipeline, the plan schema and its semantics, the MCP tool surface, the graph↔plan anchoring. Everything around that — routing, DAG layout, JSON Schema validation, GitHub App auth, file watching, SQLite access, UI primitives — is solved-problem territory; take the known-good dependency.
 
 When a choice is not already fixed by §4, prefer the option the ecosystem has converged on over the newer or cleverer one, and say which library you picked and why. Do not hand-roll a partial reimplementation of something that exists.
 

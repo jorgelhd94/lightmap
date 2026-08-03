@@ -13,12 +13,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/delivery/httpapi"
-	"github.com/jorgelhd94/lighten/internal/delivery/mcpapi"
-	"github.com/jorgelhd94/lighten/internal/infra/sqlite"
-	"github.com/jorgelhd94/lighten/internal/infra/system"
-	"github.com/jorgelhd94/lighten/internal/ui"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/delivery/httpapi"
+	"github.com/jorgelhd94/lightmap/internal/delivery/mcpapi"
+	"github.com/jorgelhd94/lightmap/internal/infra/sqlite"
+	"github.com/jorgelhd94/lightmap/internal/infra/system"
+	"github.com/jorgelhd94/lightmap/internal/ui"
 )
 
 const version = "0.1.0"
@@ -42,7 +42,7 @@ func main() {
 	case "seed":
 		err = runSeed(os.Args[2:])
 	case "version":
-		fmt.Println("lighten", version)
+		fmt.Println("lightmap", version)
 	default:
 		usage()
 		os.Exit(2)
@@ -55,16 +55,16 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `lighten — code map and reviewable plans for AI agents
+	fmt.Fprint(os.Stderr, `lightmap — code map and reviewable plans for AI agents
 
 Usage:
-  lighten serve                     Run the server (web UI + REST API + MCP, no auth)
-  lighten source add --name <name>  Register a source for plans to hang off
-  lighten source list               Show the registered sources
-  lighten source rm --name <name>   Remove a source that has no plans
-  lighten plan move --to <name>     Refile plans under another source (--from or --plan)
-  lighten seed                      Insert a demo source and four demo plans
-  lighten version
+  lightmap serve                     Run the server (web UI + REST API + MCP, no auth)
+  lightmap source add --name <name>  Register a source for plans to hang off
+  lightmap source list               Show the registered sources
+  lightmap source rm --name <name>   Remove a source that has no plans
+  lightmap plan move --to <name>     Refile plans under another source (--from or --plan)
+  lightmap seed                      Insert a demo source and four demo plans
+  lightmap version
 
 `)
 }
@@ -79,11 +79,11 @@ type config struct {
 
 func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 	cfg := config{
-		dbPath:     envOr("LIGHTEN_DB", filepath.Join("data", "lighten.db")),
-		addr:       ":" + envOr("LIGHTEN_PORT", "8080"),
-		baseURL:    envOr("LIGHTEN_BASE_URL", "http://localhost:8080"),
-		localLogin: envOr("LIGHTEN_LOCAL_USER", "local"),
-		agentLogin: envOr("LIGHTEN_AGENT_USER", "agent"),
+		dbPath:     envOr("LIGHTMAP_DB", filepath.Join("data", "lightmap.db")),
+		addr:       ":" + envOr("LIGHTMAP_PORT", "8080"),
+		baseURL:    envOr("LIGHTMAP_BASE_URL", "http://localhost:8080"),
+		localLogin: envOr("LIGHTMAP_LOCAL_USER", "local"),
+		agentLogin: envOr("LIGHTMAP_AGENT_USER", "agent"),
 	}
 	fs.StringVar(&cfg.dbPath, "db", cfg.dbPath, "path to the SQLite database")
 	fs.StringVar(&cfg.addr, "addr", cfg.addr, "address to listen on")
@@ -176,7 +176,7 @@ func runServe(args []string) error {
 	defer stop()
 
 	go func() {
-		slog.Info("lighten is listening", "addr", cfg.addr, "base_url", cfg.baseURL, "db", cfg.dbPath)
+		slog.Info("lightmap is listening", "addr", cfg.addr, "base_url", cfg.baseURL, "db", cfg.dbPath)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server stopped", "error", err)
 			stop()

@@ -8,7 +8,7 @@ already exists, so picking one up does not mean re-deriving the context.
 ## 1. GitHub App login
 
 The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
-The **web UI is not**: it attributes every action to `LIGHTEN_LOCAL_USER`.
+The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
 
 Until this lands, do not expose the UI beyond a trusted network. Setting `--local-user ""`
 forces token auth on the UI too, which is a stopgap, not a login.
@@ -28,7 +28,7 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
 - Tools: `trace_flow`, `get_callers` / `get_callees`, `impact_of`, `find_dead_code`,
   `search_symbols`, `get_conventions`
 - Real sources: `github` (App clone + push webhook), `local_mount` (fsnotify),
-  `local_push` (`lighten watch`). Today `sources` only holds placeholder rows.
+  `local_push` (`lightmap watch`). Today `sources` only holds placeholder rows.
 - `plan_steps.refs` currently stores plain path strings. It becomes the `step_refs` join onto
   indexed symbols — that table is what lets the UI paint a plan onto the map.
 - `flow_ref` blocks already store and render the intent; they light up when this exists.
@@ -62,12 +62,12 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
 ## Considered and deliberately not done
 
 - **Checklist block.** The reference tool has interactive checkboxes for implementation steps.
-  lighten's `steps` already are the ordered work; a second checklist would duplicate them.
+  LightMap's `steps` already are the ordered work; a second checklist would duplicate them.
   Revisit only if steps turn out to be too coarse.
 
 - **Wireframe / canvas surface.** Their canvas holds artboards of product screens for UI-heavy
   plans. Their own `exemplar.md` says backend-architecture plans get **no canvas**, which is
-  the shape lighten handles. Worth building only when lighten starts reviewing UI work.
+  the shape LightMap handles. Worth building only when LightMap starts reviewing UI work.
 
 - **Agent-authored HTML/SVG in diagrams.** The reference tool accepts raw HTML + CSS in its
   diagram block. idea.md rules this out ("no MDX and no executable content"), and
@@ -92,7 +92,7 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
 - **Adapting BuilderIO/agent-native.** Investigated: the repo has **no LICENSE file** and
   `templates/plan` is `private: true`, so the plan app is source-available, not reusable.
   Separately, it is a React Router 7 SSR app on Node with Drizzle + libsql, TipTap and their
-  `@agent-native/*` framework — adopting it would replace lighten's architecture (single Go
+  `@agent-native/*` framework — adopting it would replace LightMap's architecture (single Go
   binary, embedded SPA, modernc SQLite, no Node at runtime). The npm packages
   `@agent-native/core` / `toolkit` / `skills` are MIT but are an app framework, not plan
   components. No need to re-investigate this.

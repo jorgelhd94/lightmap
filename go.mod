@@ -1,4 +1,4 @@
-module github.com/jorgelhd94/lighten
+module github.com/jorgelhd94/lightmap
 
 go 1.26.3
 

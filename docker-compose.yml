@@ -1,17 +1,17 @@
 services:
-  lighten:
+  lightmap:
     build: .
     ports:
       # Loopback only, and not negotiable: there is no authentication anywhere
-      # in lighten, so anything that reaches this port can read and write plans.
+      # in lightmap, so anything that reaches this port can read and write plans.
       - '127.0.0.1:8080:8080'
     volumes:
-      - lighten-data:/data
+      - lightmap-data:/data
     environment:
-      LIGHTEN_BASE_URL: ${LIGHTEN_BASE_URL:-http://localhost:8080}
-      LIGHTEN_LOCAL_USER: ${LIGHTEN_LOCAL_USER:-local}
-      LIGHTEN_AGENT_USER: ${LIGHTEN_AGENT_USER:-agent}
+      LIGHTMAP_BASE_URL: ${LIGHTMAP_BASE_URL:-http://localhost:8080}
+      LIGHTMAP_LOCAL_USER: ${LIGHTMAP_LOCAL_USER:-local}
+      LIGHTMAP_AGENT_USER: ${LIGHTMAP_AGENT_USER:-agent}
     restart: unless-stopped
 
 volumes:
-  lighten-data:
+  lightmap-data:

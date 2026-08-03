@@ -17,7 +17,7 @@ const OPTIONS: { value: DiagramStyle; label: string; icon: LucideIcon }[] = [
 
 /** Shared across every diagram on the page, and remembered between visits. */
 export function useDiagramStyle() {
-  return useStoredState<DiagramStyle>('lighten.diagramStyle', 'sketch', isDiagramStyle)
+  return useStoredState<DiagramStyle>('lightmap.diagramStyle', 'sketch', isDiagramStyle)
 }
 
 export function DiagramStyleToggle() {

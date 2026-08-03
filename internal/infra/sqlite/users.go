@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 type UserRepo struct {

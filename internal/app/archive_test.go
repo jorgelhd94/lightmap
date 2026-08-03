@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
 )
 
 func TestDeleteRefusesAPlanThatIsNotArchived(t *testing.T) {

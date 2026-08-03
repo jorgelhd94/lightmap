@@ -9,12 +9,12 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 func runSource(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: lighten source <add|list>")
+		return errors.New("usage: lightmap source <add|list>")
 	}
 	switch args[0] {
 	case "add":
@@ -95,7 +95,7 @@ func runSourceList(args []string) error {
 		return err
 	}
 	if len(sources) == 0 {
-		fmt.Println("No sources yet. Add one with: lighten source add --name <name>")
+		fmt.Println("No sources yet. Add one with: lightmap source add --name <name>")
 		return nil
 	}
 

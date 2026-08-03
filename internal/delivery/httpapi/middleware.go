@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 type contextKey string
 
-const identityKey contextKey = "lighten.identity"
+const identityKey contextKey = "lightmap.identity"
 
 func withIdentity(ctx context.Context, u *user.User) context.Context {
 	return context.WithValue(ctx, identityKey, u)

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
-	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/source"
 )
 
 type harness struct {
@@ -29,7 +29,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatalf("seeding source: %v", err)
 	}
 	return &harness{
-		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, newMemChanges(), clock, &seqIDs{}, "http://lighten.internal:8080"),
+		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, newMemChanges(), clock, &seqIDs{}, "http://lightmap.internal:8080"),
 		sources:  sources,
 		sourceID: src.ID,
 	}
@@ -178,7 +178,7 @@ func TestResolvingTwiceIsRefused(t *testing.T) {
 
 func TestPlanURLIsAbsoluteForTheAgent(t *testing.T) {
 	h := newHarness(t)
-	if got := h.svc.PlanURL("p-1"); got != "http://lighten.internal:8080/plans/p-1" {
+	if got := h.svc.PlanURL("p-1"); got != "http://lightmap.internal:8080/plans/p-1" {
 		t.Fatalf("unexpected plan url: %q", got)
 	}
 }

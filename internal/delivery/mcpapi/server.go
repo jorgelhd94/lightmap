@@ -7,8 +7,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/user"
+	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 type Server struct {
@@ -65,7 +65,7 @@ func (s *Server) withCaller(next http.Handler) http.Handler {
 
 type contextKey string
 
-const callerKey contextKey = "lighten.mcp.caller"
+const callerKey contextKey = "lightmap.mcp.caller"
 
 func withCaller(ctx context.Context, u *user.User) context.Context {
 	return context.WithValue(ctx, callerKey, u)

@@ -157,7 +157,14 @@ export function PlanDetailPage() {
       />
 
       <DeletePlanDialog
-        plan={plan}
+        title={plan.title}
+        parts={[
+          `${plan.steps.length} step${plan.steps.length === 1 ? '' : 's'}`,
+          `${plan.blocks.length} block${plan.blocks.length === 1 ? '' : 's'}`,
+          ...(plan.comments.length > 0
+            ? [`${plan.comments.length} comment${plan.comments.length === 1 ? '' : 's'}`]
+            : []),
+        ]}
         open={confirmingDelete}
         pending={remove.isPending}
         error={remove.error}

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/plan"
 )
 
 type ChangeRepo struct {
