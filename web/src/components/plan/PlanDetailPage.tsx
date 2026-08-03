@@ -1,0 +1,172 @@
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+
+import {
+  useAddComment,
+  useAnswerQuestion,
+  useArchivePlan,
+  useDecidePlan,
+  useDeletePlan,
+  usePlan,
+  usePublishPlan,
+  useResolveComment,
+  useUnarchivePlan,
+  useUpdateBlock,
+} from '@/api/queries'
+import type { Decision, PlanBlock } from '@/api/types'
+import { BlockEditorDialog } from '@/components/blocks/editor/BlockEditorDialog'
+import { anchorToComment, type CommentAnchor } from '@/components/comments/anchor'
+import { CommentDialog } from '@/components/comments/CommentDialog'
+import { ErrorState, Spinner } from '@/components/common/States'
+import { DeletePlanDialog } from '@/components/plan/DeletePlanDialog'
+import { PlanDocument } from '@/components/plan/PlanDocument'
+import { PlanHeader } from '@/components/plan/PlanHeader'
+import { ARCHIVED_HREF } from '@/hooks/usePlanFilters'
+
+export function PlanDetailPage() {
+  const { planId = '' } = useParams()
+  const navigate = useNavigate()
+  const { data: plan, isPending, error } = usePlan(planId)
+
+  const [commenting, setCommenting] = useState<CommentAnchor | null>(null)
+  const [editing, setEditing] = useState<PlanBlock | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+
+  const decide = useDecidePlan(planId)
+  const publish = usePublishPlan(planId)
+  const addComment = useAddComment(planId)
+  const resolveComment = useResolveComment(planId)
+  const answerQuestion = useAnswerQuestion(planId)
+  const updateBlock = useUpdateBlock(planId)
+  const archive = useArchivePlan(planId)
+  const unarchive = useUnarchivePlan(planId)
+  const remove = useDeletePlan(planId)
+
+  if (isPending) return <Spinner label="Loading plan…" />
+  if (error) return <ErrorState error={error} />
+  if (!plan) return <ErrorState error={new Error('Plan not found')} />
+
+  const mutating =
+    decide.isPending ||
+    publish.isPending ||
+    addComment.isPending ||
+    resolveComment.isPending ||
+    answerQuestion.isPending ||
+    updateBlock.isPending ||
+    archive.isPending ||
+    unarchive.isPending
+
+  // The three dialogs surface their own failures inline, next to the field that
+  // caused them; everything else is a banner above the document.
+  const mutationError =
+    decide.error ??
+    publish.error ??
+    resolveComment.error ??
+    answerQuestion.error ??
+    archive.error ??
+    unarchive.error
+
+  const submitComment = (body: string) => {
+    if (!commenting) return
+
+    addComment.mutate(anchorToComment(plan, commenting, body), {
+      onSuccess: () => {
+        setCommenting(null)
+        toast.success('Comment added')
+      },
+    })
+  }
+
+  const saveBlock = (blockId: string, payload: unknown) => {
+    updateBlock.mutate(
+      { blockId, payload },
+      {
+        onSuccess: () => {
+          setEditing(null)
+          toast.success('Block updated')
+        },
+      },
+    )
+  }
+
+  const confirmDelete = () => {
+    remove.mutate(undefined, {
+      onSuccess: () => {
+        setConfirmingDelete(false)
+        navigate(ARCHIVED_HREF, { replace: true })
+        toast.success('Plan deleted')
+      },
+    })
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <PlanHeader
+        plan={plan}
+        pending={mutating}
+        onPublish={() => publish.mutate()}
+        onDecide={(decision: Decision) => decide.mutate(decision)}
+        onArchive={() =>
+          archive.mutate(undefined, { onSuccess: () => toast.success('Plan archived') })
+        }
+        onUnarchive={() =>
+          unarchive.mutate(undefined, { onSuccess: () => toast.success('Plan restored') })
+        }
+        onDelete={() => setConfirmingDelete(true)}
+      />
+
+      {mutationError && (
+        <div className="shrink-0 px-6 py-2">
+          <ErrorState error={mutationError} />
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1">
+        <PlanDocument
+          plan={plan}
+          pending={mutating}
+          onComment={setCommenting}
+          onResolveComment={(commentId, reply) => resolveComment.mutate({ commentId, reply })}
+          onAnswer={(blockId, answer) => answerQuestion.mutate({ blockId, answer })}
+          onEditBlock={setEditing}
+        />
+      </div>
+
+      <CommentDialog
+        plan={plan}
+        anchor={commenting}
+        pending={addComment.isPending}
+        error={addComment.error}
+        onSubmit={submitComment}
+        onClose={() => {
+          addComment.reset()
+          setCommenting(null)
+        }}
+      />
+
+      <BlockEditorDialog
+        block={editing}
+        pending={updateBlock.isPending}
+        error={updateBlock.error}
+        onSave={saveBlock}
+        onClose={() => {
+          updateBlock.reset()
+          setEditing(null)
+        }}
+      />
+
+      <DeletePlanDialog
+        plan={plan}
+        open={confirmingDelete}
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={confirmDelete}
+        onOpenChange={(open) => {
+          if (!open) remove.reset()
+          setConfirmingDelete(open)
+        }}
+      />
+    </div>
+  )
+}

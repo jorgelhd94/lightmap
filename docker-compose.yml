@@ -1,0 +1,14 @@
+services:
+  lighten:
+    build: .
+    ports:
+      - '8080:8080'
+    volumes:
+      - lighten-data:/data
+    environment:
+      LIGHTEN_BASE_URL: ${LIGHTEN_BASE_URL:-http://localhost:8080}
+      LIGHTEN_LOCAL_USER: ${LIGHTEN_LOCAL_USER:-local}
+    restart: unless-stopped
+
+volumes:
+  lighten-data:

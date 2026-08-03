@@ -1,0 +1,343 @@
+package mcpapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jorgelhd94/lighten/internal/app"
+	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lighten/internal/domain/source"
+)
+
+type stepInput struct {
+	ID        string   `json:"id" jsonschema:"short id unique inside this plan, for example s1"`
+	Parents   []string `json:"parents,omitempty" jsonschema:"ids of steps that must happen first; they must exist in this same plan"`
+	Title     string   `json:"title" jsonschema:"one line describing what this step does"`
+	Rationale string   `json:"rationale,omitempty" jsonschema:"one line on why this step is needed"`
+	Risk      string   `json:"risk,omitempty" jsonschema:"low, med or high; defaults to low"`
+	Refs      []string `json:"refs,omitempty" jsonschema:"files or symbols this step touches"`
+}
+
+type blockInput struct {
+	Step    string         `json:"step,omitempty" jsonschema:"id of the step this block belongs to; omit to attach it to the whole plan"`
+	Type    string         `json:"type" jsonschema:"one of: open_question, callout, risk, note, diagram, api_contract, data_model, code, diff, file_tree, file_map, flow_ref"`
+	Payload map[string]any `json:"payload" jsonschema:"fields for this block type. open_question{q,options?,recommended?,answer?} where recommended must be one of options; callout{tone,title?,text} where tone is info, decision, warning, danger or success; risk{level,text} where level is low, med or high; note{text}; diagram{source,kind?,caption?} where source is Mermaid syntax and kind must be mermaid, raw HTML or SVG is rejected; api_contract{method,route,summary?,status?,auth?,parameters?,responses?,request?,response?} where status is the success code such as 201, auth is a boolean, parameters is [{name,in?,type?,required?,description?}] with in one of body, query, path, header or cookie, and responses is [{status,description?,example?}]; data_model{name,fields,relations?,notes?} where fields is [{name,type,required?,pk?,fk?,notes?}] with fk pointing at the referenced column such as posts.id and pk implying required, and relations is [{from,to,cardinality,notes?}]; code{content,language?,filename?,annotations?:[{line,note}]}; diff{filename,patch} with patch in unified diff format; file_tree{entries:[{path,kind?,note?}],root?}; file_map{create?,modify?,delete?}; flow_ref{entry,depth?}"`
+}
+
+type createPlanInput struct {
+	SourceID     string       `json:"source_id" jsonschema:"id of the code source; call list_sources first"`
+	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
+	Summary      string       `json:"summary,omitempty" jsonschema:"optional context for the human reviewer"`
+	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
+	Steps        []stepInput  `json:"steps" jsonschema:"the steps as a DAG; at least one is required"`
+	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`
+	Publish      bool         `json:"publish,omitempty" jsonschema:"true sends it straight to review; false leaves it as a draft"`
+	AgentSession string       `json:"agent_session,omitempty" jsonschema:"identifier of your session, used to trace which run produced the plan"`
+}
+
+type planIDInput struct {
+	PlanID string `json:"plan_id" jsonschema:"id returned by create_plan"`
+}
+
+type feedbackInput struct {
+	PlanID string `json:"plan_id" jsonschema:"id returned by create_plan"`
+	Since  string `json:"since,omitempty" jsonschema:"RFC3339 timestamp; only comments created after it are returned"`
+}
+
+type updateStepInput struct {
+	PlanID    string        `json:"plan_id" jsonschema:"id of the plan to revise"`
+	StepID    string        `json:"step_id" jsonschema:"id of the step inside that plan"`
+	Title     *string       `json:"title,omitempty" jsonschema:"replaces the step title"`
+	Rationale *string       `json:"rationale,omitempty" jsonschema:"replaces the step rationale"`
+	Risk      *string       `json:"risk,omitempty" jsonschema:"replaces the risk: low, med or high"`
+	Refs      *[]string     `json:"refs,omitempty" jsonschema:"replaces the whole list of references"`
+	Parents   *[]string     `json:"parents,omitempty" jsonschema:"replaces the whole list of parent steps"`
+	Blocks    *[]blockInput `json:"blocks,omitempty" jsonschema:"replaces every block anchored to this step"`
+}
+
+type resolveCommentInput struct {
+	CommentID string `json:"comment_id" jsonschema:"id of the comment, as reported by get_plan_feedback"`
+	Reply     string `json:"reply" jsonschema:"what you changed in response; it is shown to the reviewer"`
+}
+
+type listPlansInput struct {
+	SourceID string `json:"source_id,omitempty" jsonschema:"restrict to one code source"`
+	Status   string `json:"status,omitempty" jsonschema:"comma separated: draft, in_review, changes_requested, approved, done, rejected"`
+	Query    string `json:"query,omitempty" jsonschema:"substring match on the title"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"maximum number of plans to return; defaults to 20"`
+}
+
+func (s *Server) serverFor(identity *app.Identity) *mcp.Server {
+	server := mcp.NewServer(&mcp.Implementation{
+		Name:    "lighten",
+		Title:   "lighten plans",
+		Version: s.version,
+	}, nil)
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "list_sources",
+		Description: "List the code sources plans can be attached to. Call this before create_plan to get a source_id.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+		sources, err := s.sources.List(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(sources) == 0 {
+			return textResult("no sources configured yet.")
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%d source(s):\n", len(sources))
+		for _, src := range sources {
+			fmt.Fprintf(&b, "  %s  %s\n", src.ID, renderSourceLine(&src))
+		}
+		return textResult(b.String())
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "create_plan",
+		Description: "Create a reviewable plan as a DAG of steps with typed blocks, rendered as a document the human reads top to bottom. " +
+			"Use it before implementing anything non-trivial: the human approves here, and only an approved plan unlocks writing code.\n\n" +
+			"What makes a plan worth reviewing:\n" +
+			"- Standalone. It reads without the chat that produced it. No \"as discussed\" and no \"this revision changes\".\n" +
+			"- Concrete. Real file names, real symbols, real data shapes taken from the codebase, never invented examples.\n" +
+			"- Outcome first. Say what changes for the user, then put the mechanics in blocks.\n" +
+			"- Committed. Resolve options down to one direction with a rationale; do not hand over a menu.\n" +
+			"- Surface the irreversible bets early: wire formats, public ids, data-model shape, auth boundaries.\n" +
+			"- Say what each step reuses before what it adds.\n\n" +
+			"Reach for the visual blocks rather than prose: diagram for architecture and flow, data_model for schemas, " +
+			"diff and annotated code for the change itself, file_tree and file_map for where it lands, api_contract for endpoints, " +
+			"callout to make one decision or warning impossible to miss. " +
+			"Put every unresolved decision in an open_question block, with options and the one you recommend; the UI collects them " +
+			"all into a single Open questions section, so never scatter asks into the chat instead.\n\n" +
+			"Prose renders as markdown: the plan summary, every step rationale, and the text of note, risk, callout, open_question " +
+			"and data_model blocks. Use bold lead-ins, inline `code` for symbols and paths, and short lists. Raw HTML is never rendered.\n\n" +
+			"Write the prose in the user's language, and set `language` to match. Infer it from the language they are speaking to " +
+			"you in, and switch if they ask you to. This covers the title, the summary, step titles and rationales, and the text " +
+			"inside blocks — the reviewer reads them. It does not cover identifiers: file paths, symbol names, step ids, HTTP " +
+			"methods and routes, field names in data_model and api_contract, and code and diff contents stay exactly as they are " +
+			"in the codebase.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createPlanInput) (*mcp.CallToolResult, any, error) {
+		blocks, err := toBlockDrafts(in.Blocks)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		created, err := s.plans.CreatePlan(ctx, app.CreatePlanInput{
+			SourceID:     in.SourceID,
+			Title:        in.Title,
+			Summary:      in.Summary,
+			Language:     in.Language,
+			Steps:        toStepDrafts(in.Steps),
+			Blocks:       blocks,
+			CreatedBy:    identity.User.ID,
+			AgentSession: in.AgentSession,
+			Publish:      in.Publish,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		return s.renderPlanResult(ctx, created)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "publish_plan",
+		Description: "Send a draft plan for human review. The plan becomes read-only for you once it is approved.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIDInput) (*mcp.CallToolResult, any, error) {
+		published, err := s.plans.PublishPlan(ctx, in.PlanID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return s.renderPlanResult(ctx, published)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_plan",
+		Description: "Read a plan back: its steps, blocks and how much feedback is still open.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIDInput) (*mcp.CallToolResult, any, error) {
+		p, err := s.plans.GetPlan(ctx, in.PlanID)
+		if err != nil {
+			return nil, nil, err
+		}
+		return s.renderPlanResult(ctx, p)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "get_plan_status",
+		Description: "Check where a plan stands in the review cycle. Poll this while waiting for approval.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIDInput) (*mcp.CallToolResult, any, error) {
+		p, err := s.plans.GetPlan(ctx, in.PlanID)
+		if err != nil {
+			return nil, nil, err
+		}
+		pending, err := s.plans.Feedback(ctx, p.ID, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResultf("plan %s [%s] %q\nurl: %s\nunresolved comments: %d\nimplementation unlocked: %t\n%s",
+			p.ID, p.Status, p.Title, s.plans.PlanURL(p.ID), len(pending),
+			p.Status.UnlocksImplementation(), nextStepHint(p.Status))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "get_plan_feedback",
+		Description: "Read the unresolved review comments, anchored to the step or block they are about. " +
+			"Call this when a plan comes back as changes_requested.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in feedbackInput) (*mcp.CallToolResult, any, error) {
+		var since *time.Time
+		if in.Since != "" {
+			parsed, err := time.Parse(time.RFC3339, in.Since)
+			if err != nil {
+				return nil, nil, fmt.Errorf("since: expected an RFC3339 timestamp: %w", err)
+			}
+			since = &parsed
+		}
+
+		p, err := s.plans.GetPlan(ctx, in.PlanID)
+		if err != nil {
+			return nil, nil, err
+		}
+		comments, err := s.plans.Feedback(ctx, in.PlanID, since)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(renderFeedback(p, comments, s.userNames(ctx), s.plans.PlanURL(p.ID)))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "update_plan_step",
+		Description: "Revise one step of a plan, and optionally replace the blocks anchored to it. " +
+			"Only fields you send are changed. Approved plans are frozen and cannot be edited.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateStepInput) (*mcp.CallToolResult, any, error) {
+		patch := plan.StepPatch{
+			Title:     in.Title,
+			Rationale: in.Rationale,
+			Refs:      in.Refs,
+			ParentIDs: in.Parents,
+		}
+		if in.Risk != nil {
+			risk := plan.Risk(*in.Risk)
+			patch.Risk = &risk
+		}
+		if in.Blocks != nil {
+			blocks, err := toBlockDrafts(*in.Blocks)
+			if err != nil {
+				return nil, nil, err
+			}
+			patch.Blocks = &blocks
+		}
+
+		updated, _, err := s.plans.UpdateStep(ctx, in.PlanID, in.StepID, patch)
+		if err != nil {
+			return nil, nil, err
+		}
+		return s.renderPlanResult(ctx, updated)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "resolve_comment",
+		Description: "Close a review comment with the reply describing what you changed. Do this after fixing the plan, not before.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in resolveCommentInput) (*mcp.CallToolResult, any, error) {
+		resolved, err := s.plans.ResolveComment(ctx, in.CommentID, in.Reply)
+		if err != nil {
+			return nil, nil, err
+		}
+		remaining, err := s.plans.Feedback(ctx, resolved.PlanID, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResultf("comment %s resolved on %s.\n%d unresolved comment(s) left.\n",
+			resolved.ID, resolved.Anchor(), len(remaining))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "list_plans",
+		Description: "Find plans by source, status or title. Plans a human has archived are left out; " +
+			"archiving is how they take a plan out of circulation, so do not plan against one.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listPlansInput) (*mcp.CallToolResult, any, error) {
+		// Archived plans stay out of the agent's context: they are the reviewer's
+		// discard pile, and there is no tool that puts one back or deletes it.
+		filter := app.PlanFilter{SourceID: in.SourceID, Query: in.Query, Limit: in.Limit}
+		if filter.Limit <= 0 {
+			filter.Limit = 20
+		}
+		for _, raw := range strings.Split(in.Status, ",") {
+			raw = strings.TrimSpace(raw)
+			if raw == "" {
+				continue
+			}
+			status, err := plan.ParseStatus(raw)
+			if err != nil {
+				return nil, nil, err
+			}
+			filter.Statuses = append(filter.Statuses, status)
+		}
+
+		summaries, err := s.plans.ListPlans(ctx, filter)
+		if err != nil {
+			return nil, nil, err
+		}
+		items := make([]planListItem, 0, len(summaries))
+		for _, summary := range summaries {
+			items = append(items, planListItem{
+				ID:            summary.ID,
+				Status:        string(summary.Status),
+				Title:         summary.Title,
+				Steps:         summary.StepCount,
+				OpenQuestions: summary.OpenQuestions,
+				Unresolved:    summary.UnresolvedComments,
+			})
+		}
+		return textResult(renderPlanList(items))
+	})
+
+	return server
+}
+
+func (s *Server) renderPlanResult(ctx context.Context, p *plan.Plan) (*mcp.CallToolResult, any, error) {
+	comments, err := s.plans.ListComments(ctx, p.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var src *source.Source
+	if found, err := s.sources.Get(ctx, p.SourceID); err == nil {
+		src = found
+	}
+	return textResult(renderPlan(p, src, comments, s.userNames(ctx), s.plans.PlanURL(p.ID), s.clock.Now()))
+}
+
+func toStepDrafts(steps []stepInput) []plan.StepDraft {
+	out := make([]plan.StepDraft, 0, len(steps))
+	for _, s := range steps {
+		out = append(out, plan.StepDraft{
+			ID:        s.ID,
+			ParentIDs: s.Parents,
+			Title:     s.Title,
+			Rationale: s.Rationale,
+			Risk:      plan.Risk(s.Risk),
+			Refs:      s.Refs,
+		})
+	}
+	return out
+}
+
+func toBlockDrafts(blocks []blockInput) ([]plan.BlockDraft, error) {
+	out := make([]plan.BlockDraft, 0, len(blocks))
+	for i, b := range blocks {
+		payload, err := json.Marshal(b.Payload)
+		if err != nil {
+			return nil, fmt.Errorf("blocks[%d].payload: %w", i, err)
+		}
+		out = append(out, plan.BlockDraft{
+			StepID:  b.Step,
+			Type:    plan.BlockType(b.Type),
+			Payload: payload,
+		})
+	}
+	return out, nil
+}

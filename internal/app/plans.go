@@ -1,0 +1,351 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lighten/internal/domain/source"
+)
+
+type PlanService struct {
+	plans    PlanRepository
+	comments CommentRepository
+	sources  SourceRepository
+	clock    Clock
+	ids      IDGenerator
+	baseURL  string
+}
+
+func NewPlanService(
+	plans PlanRepository,
+	comments CommentRepository,
+	sources SourceRepository,
+	clock Clock,
+	ids IDGenerator,
+	baseURL string,
+) *PlanService {
+	return &PlanService{
+		plans:    plans,
+		comments: comments,
+		sources:  sources,
+		clock:    clock,
+		ids:      ids,
+		baseURL:  strings.TrimRight(baseURL, "/"),
+	}
+}
+
+type CreatePlanInput struct {
+	SourceID     string
+	Title        string
+	Summary      string
+	Language     string
+	Steps        []plan.StepDraft
+	Blocks       []plan.BlockDraft
+	CreatedBy    string
+	AgentSession string
+	Publish      bool
+}
+
+func (s *PlanService) CreatePlan(ctx context.Context, in CreatePlanInput) (*plan.Plan, error) {
+	if _, err := s.resolveSource(ctx, in.SourceID); err != nil {
+		return nil, err
+	}
+
+	draft := plan.Draft{
+		SourceID: in.SourceID,
+		Title:    in.Title,
+		Summary:  in.Summary,
+		Language: in.Language,
+		Steps:    in.Steps,
+		Blocks:   in.Blocks,
+	}
+	now := s.clock.Now()
+	p, err := plan.NewPlan(draft, plan.NewPlanParams{
+		ID:           s.ids.NewID(),
+		CreatedBy:    in.CreatedBy,
+		AgentSession: in.AgentSession,
+		Now:          now,
+		MintBlockID:  s.ids.NewID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if in.Publish {
+		if err := p.Publish(now); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.plans.Create(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *PlanService) GetPlan(ctx context.Context, id string) (*plan.Plan, error) {
+	p, err := s.plans.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, plan.ErrNotFound) {
+			return nil, notFound("plan", id)
+		}
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *PlanService) ListPlans(ctx context.Context, f PlanFilter) ([]PlanSummary, error) {
+	if f.Limit <= 0 || f.Limit > 200 {
+		f.Limit = 50
+	}
+	return s.plans.List(ctx, f)
+}
+
+func (s *PlanService) PublishPlan(ctx context.Context, id string) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.Publish(s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+type Decision string
+
+const (
+	DecisionApprove        Decision = "approve"
+	DecisionRequestChanges Decision = "request_changes"
+	DecisionReject         Decision = "reject"
+	DecisionDone           Decision = "done"
+)
+
+func (s *PlanService) Decide(ctx context.Context, planID string, decision Decision, actorID string) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.clock.Now()
+
+	switch decision {
+	case DecisionApprove:
+		err = p.Approve(actorID, now)
+	case DecisionRequestChanges:
+		err = p.RequestChanges(actorID, now)
+	case DecisionReject:
+		err = p.Reject(actorID, now)
+	case DecisionDone:
+		err = p.MarkDone(actorID, now)
+	default:
+		return nil, fmt.Errorf("%w: unknown decision %q", ErrValidation, string(decision))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *PlanService) ArchivePlan(ctx context.Context, id string) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.Archive(s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *PlanService) UnarchivePlan(ctx context.Context, id string) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.Unarchive(s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// DeletePlan is the only destructive operation in the product, so it insists on
+// a prior decision to archive rather than trusting a single confirmation click.
+func (s *PlanService) DeletePlan(ctx context.Context, id string) error {
+	p, err := s.GetPlan(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !p.CanDelete() {
+		return fmt.Errorf("%w: %w", ErrValidation, plan.ErrNotArchived)
+	}
+	return s.plans.Delete(ctx, id)
+}
+
+func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, patch plan.StepPatch) (*plan.Plan, *plan.Step, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, nil, err
+	}
+	step, err := p.UpdateStep(stepID, patch, s.ids.NewID, s.clock.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, nil, err
+	}
+	return p, step, nil
+}
+
+func (s *PlanService) AnswerQuestion(ctx context.Context, planID, blockID, answer string) (*plan.Plan, *plan.Block, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, nil, err
+	}
+	block, err := p.AnswerQuestion(blockID, answer, s.clock.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, nil, err
+	}
+	return p, block, nil
+}
+
+func (s *PlanService) UpdateBlockPayload(ctx context.Context, planID, blockID string, payload json.RawMessage) (*plan.Plan, *plan.Block, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, nil, err
+	}
+	block, err := p.ReplaceBlockPayload(blockID, payload, s.clock.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.plans.Save(ctx, p); err != nil {
+		return nil, nil, err
+	}
+	return p, block, nil
+}
+
+type AddCommentInput struct {
+	PlanID   string
+	StepID   string
+	BlockID  string
+	AuthorID string
+	Body     string
+}
+
+func (s *PlanService) AddComment(ctx context.Context, in AddCommentInput) (*plan.Comment, error) {
+	p, err := s.GetPlan(ctx, in.PlanID)
+	if err != nil {
+		return nil, err
+	}
+	if err := assertAnchorExists(p, in.StepID, in.BlockID); err != nil {
+		return nil, err
+	}
+
+	c, err := plan.NewComment(plan.NewCommentParams{
+		ID:       s.ids.NewID(),
+		PlanID:   in.PlanID,
+		StepID:   in.StepID,
+		BlockID:  in.BlockID,
+		AuthorID: in.AuthorID,
+		Body:     in.Body,
+		Now:      s.clock.Now(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := s.comments.Add(ctx, c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (s *PlanService) ResolveComment(ctx context.Context, commentID, reply string) (*plan.Comment, error) {
+	c, err := s.comments.Get(ctx, commentID)
+	if err != nil {
+		if errors.Is(err, plan.ErrNotFound) {
+			return nil, notFound("comment", commentID)
+		}
+		return nil, err
+	}
+	if err := c.Resolve(reply, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.comments.Save(ctx, c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (s *PlanService) ListComments(ctx context.Context, planID string) ([]plan.Comment, error) {
+	if _, err := s.GetPlan(ctx, planID); err != nil {
+		return nil, err
+	}
+	return s.comments.List(ctx, CommentFilter{PlanID: planID})
+}
+
+// Feedback is the agent-facing read: only what still needs acting on.
+func (s *PlanService) Feedback(ctx context.Context, planID string, since *time.Time) ([]plan.Comment, error) {
+	if _, err := s.GetPlan(ctx, planID); err != nil {
+		return nil, err
+	}
+	return s.comments.List(ctx, CommentFilter{PlanID: planID, OnlyUnresolved: true, Since: since})
+}
+
+func (s *PlanService) PlanURL(planID string) string {
+	if s.baseURL == "" {
+		return "/plans/" + planID
+	}
+	return s.baseURL + "/plans/" + planID
+}
+
+func (s *PlanService) resolveSource(ctx context.Context, id string) (*source.Source, error) {
+	if strings.TrimSpace(id) == "" {
+		return nil, fmt.Errorf("%w: source_id must not be empty", ErrValidation)
+	}
+	src, err := s.sources.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, source.ErrNotFound) {
+			return nil, notFound("source", id)
+		}
+		return nil, err
+	}
+	return src, nil
+}
+
+func assertAnchorExists(p *plan.Plan, stepID, blockID string) error {
+	if stepID != "" {
+		if _, ok := p.Step(stepID); !ok {
+			return notFound("step", stepID)
+		}
+	}
+	if blockID == "" {
+		return nil
+	}
+	for _, b := range p.Blocks {
+		if b.ID == blockID {
+			if stepID != "" && b.StepID != stepID {
+				return fmt.Errorf("%w: block %q is not anchored to step %q", ErrValidation, blockID, stepID)
+			}
+			return nil
+		}
+	}
+	return notFound("block", blockID)
+}

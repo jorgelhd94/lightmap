@@ -1,0 +1,206 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lighten/internal/domain/source"
+)
+
+type fixedClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func newClock() *fixedClock {
+	return &fixedClock{now: time.Date(2026, 8, 2, 10, 0, 0, 0, time.UTC)}
+}
+
+func (c *fixedClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(time.Second)
+	return c.now
+}
+
+type seqIDs struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (g *seqIDs) NewID() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.n++
+	return fmt.Sprintf("id-%03d", g.n)
+}
+
+type memPlans struct {
+	items map[string]*plan.Plan
+}
+
+func newMemPlans() *memPlans { return &memPlans{items: map[string]*plan.Plan{}} }
+
+func (r *memPlans) Create(_ context.Context, p *plan.Plan) error {
+	if _, exists := r.items[p.ID]; exists {
+		return fmt.Errorf("plan %q already exists", p.ID)
+	}
+	r.items[p.ID] = clonePlan(p)
+	return nil
+}
+
+func (r *memPlans) Get(_ context.Context, id string) (*plan.Plan, error) {
+	p, ok := r.items[id]
+	if !ok {
+		return nil, plan.ErrNotFound
+	}
+	return clonePlan(p), nil
+}
+
+func (r *memPlans) Save(_ context.Context, p *plan.Plan) error {
+	if _, ok := r.items[p.ID]; !ok {
+		return plan.ErrNotFound
+	}
+	r.items[p.ID] = clonePlan(p)
+	return nil
+}
+
+func (r *memPlans) Delete(_ context.Context, id string) error {
+	if _, ok := r.items[id]; !ok {
+		return plan.ErrNotFound
+	}
+	delete(r.items, id)
+	return nil
+}
+
+func (r *memPlans) List(_ context.Context, f PlanFilter) ([]PlanSummary, error) {
+	var out []PlanSummary
+	for _, p := range r.items {
+		if f.SourceID != "" && p.SourceID != f.SourceID {
+			continue
+		}
+		if p.IsArchived() != f.Archived {
+			continue
+		}
+		if len(f.Statuses) > 0 && !containsStatus(f.Statuses, p.Status) {
+			continue
+		}
+		if f.Query != "" && !strings.Contains(strings.ToLower(p.Title), strings.ToLower(f.Query)) {
+			continue
+		}
+		out = append(out, PlanSummary{
+			ID:         p.ID,
+			SourceID:   p.SourceID,
+			Title:      p.Title,
+			Status:     p.Status,
+			CreatedBy:  p.CreatedBy,
+			StepCount:  len(p.Steps),
+			CreatedAt:  p.CreatedAt,
+			UpdatedAt:  p.UpdatedAt,
+			ArchivedAt: p.ArchivedAt,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
+	return out, nil
+}
+
+func containsStatus(list []plan.Status, s plan.Status) bool {
+	for _, candidate := range list {
+		if candidate == s {
+			return true
+		}
+	}
+	return false
+}
+
+func clonePlan(p *plan.Plan) *plan.Plan {
+	copied := *p
+	copied.Steps = append([]plan.Step(nil), p.Steps...)
+	copied.Blocks = append([]plan.Block(nil), p.Blocks...)
+	return &copied
+}
+
+type memComments struct {
+	items map[string]*plan.Comment
+	order []string
+}
+
+func newMemComments() *memComments { return &memComments{items: map[string]*plan.Comment{}} }
+
+func (r *memComments) Add(_ context.Context, c *plan.Comment) error {
+	copied := *c
+	r.items[c.ID] = &copied
+	r.order = append(r.order, c.ID)
+	return nil
+}
+
+func (r *memComments) Get(_ context.Context, id string) (*plan.Comment, error) {
+	c, ok := r.items[id]
+	if !ok {
+		return nil, plan.ErrNotFound
+	}
+	copied := *c
+	return &copied, nil
+}
+
+func (r *memComments) Save(_ context.Context, c *plan.Comment) error {
+	if _, ok := r.items[c.ID]; !ok {
+		return plan.ErrNotFound
+	}
+	copied := *c
+	r.items[c.ID] = &copied
+	return nil
+}
+
+func (r *memComments) List(_ context.Context, f CommentFilter) ([]plan.Comment, error) {
+	var out []plan.Comment
+	for _, id := range r.order {
+		c := r.items[id]
+		if f.PlanID != "" && c.PlanID != f.PlanID {
+			continue
+		}
+		if f.OnlyUnresolved && c.Resolved {
+			continue
+		}
+		if f.Since != nil && !c.CreatedAt.After(*f.Since) {
+			continue
+		}
+		out = append(out, *c)
+	}
+	return out, nil
+}
+
+type memSources struct {
+	items map[string]*source.Source
+}
+
+func newMemSources() *memSources { return &memSources{items: map[string]*source.Source{}} }
+
+func (r *memSources) Create(_ context.Context, s *source.Source) error {
+	copied := *s
+	r.items[s.ID] = &copied
+	return nil
+}
+
+func (r *memSources) Get(_ context.Context, id string) (*source.Source, error) {
+	s, ok := r.items[id]
+	if !ok {
+		return nil, source.ErrNotFound
+	}
+	copied := *s
+	return &copied, nil
+}
+
+func (r *memSources) List(_ context.Context) ([]source.Source, error) {
+	out := make([]source.Source, 0, len(r.items))
+	for _, s := range r.items {
+		out = append(out, *s)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}

@@ -1,0 +1,541 @@
+package plan
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+type BlockType string
+
+const (
+	BlockOpenQuestion BlockType = "open_question"
+	BlockFlowRef      BlockType = "flow_ref"
+	BlockAPIContract  BlockType = "api_contract"
+	BlockFileMap      BlockType = "file_map"
+	BlockRisk         BlockType = "risk"
+	BlockNote         BlockType = "note"
+	BlockDiagram      BlockType = "diagram"
+	BlockCode         BlockType = "code"
+	BlockDiff         BlockType = "diff"
+	BlockDataModel    BlockType = "data_model"
+	BlockFileTree     BlockType = "file_tree"
+	BlockCallout      BlockType = "callout"
+)
+
+// CalloutTone drives the colour of the rail down the side of a callout.
+var calloutTones = map[string]bool{
+	"info": true, "decision": true, "warning": true, "danger": true, "success": true,
+}
+
+var parameterLocations = map[string]bool{
+	"body": true, "query": true, "path": true, "header": true, "cookie": true,
+}
+
+const (
+	DefaultFlowDepth = 3
+	MaxFlowDepth     = 10
+	MaxTextLen       = 4000
+	MaxSourceLen     = 20000
+	MaxFields        = 100
+	MaxTreeEntries   = 200
+	MaxAnnotations   = 50
+)
+
+func AllBlockTypes() []BlockType {
+	return []BlockType{
+		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockFileMap, BlockRisk, BlockNote,
+		BlockDiagram, BlockCode, BlockDiff, BlockDataModel, BlockFileTree, BlockCallout,
+	}
+}
+
+var contractMethods = map[string]bool{
+	"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true,
+	"HEAD": true, "OPTIONS": true, "GRPC": true, "KAFKA": true,
+}
+
+type openQuestionPayload struct {
+	Question    string   `json:"q"`
+	Options     []string `json:"options,omitempty"`
+	Recommended string   `json:"recommended,omitempty"`
+	Answer      string   `json:"answer,omitempty"`
+}
+
+type flowRefPayload struct {
+	Entry string `json:"entry"`
+	Depth *int   `json:"depth,omitempty"`
+}
+
+type apiParameter struct {
+	Name        string `json:"name"`
+	In          string `json:"in,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+type apiResponse struct {
+	Status      string `json:"status"`
+	Description string `json:"description,omitempty"`
+	Example     string `json:"example,omitempty"`
+}
+
+type apiContractPayload struct {
+	Method     string         `json:"method"`
+	Route      string         `json:"route"`
+	Summary    string         `json:"summary,omitempty"`
+	Status     string         `json:"status,omitempty"`
+	Auth       bool           `json:"auth,omitempty"`
+	Parameters []apiParameter `json:"parameters,omitempty"`
+	Responses  []apiResponse  `json:"responses,omitempty"`
+	Request    string         `json:"request,omitempty"`
+	Response   string         `json:"response,omitempty"`
+}
+
+type calloutPayload struct {
+	Tone  string `json:"tone"`
+	Title string `json:"title,omitempty"`
+	Text  string `json:"text"`
+}
+
+type dataRelation struct {
+	From        string `json:"from"`
+	To          string `json:"to"`
+	Cardinality string `json:"cardinality"`
+	Notes       string `json:"notes,omitempty"`
+}
+
+type fileMapPayload struct {
+	Create []string `json:"create,omitempty"`
+	Modify []string `json:"modify,omitempty"`
+	Delete []string `json:"delete,omitempty"`
+}
+
+type riskPayload struct {
+	Level Risk   `json:"level"`
+	Text  string `json:"text"`
+}
+
+type notePayload struct {
+	Text string `json:"text"`
+}
+
+// DiagramMermaid is the only accepted diagram dialect. It is declarative text
+// rendered client-side with scripting disabled; accepting raw HTML or SVG here
+// would reintroduce the executable content the typed-block design rules out.
+const DiagramMermaid = "mermaid"
+
+type diagramPayload struct {
+	Kind    string `json:"kind"`
+	Source  string `json:"source"`
+	Caption string `json:"caption,omitempty"`
+}
+
+type codeAnnotation struct {
+	Line int    `json:"line"`
+	Note string `json:"note"`
+}
+
+type codePayload struct {
+	Language    string           `json:"language"`
+	Filename    string           `json:"filename,omitempty"`
+	Content     string           `json:"content"`
+	Annotations []codeAnnotation `json:"annotations,omitempty"`
+}
+
+type diffPayload struct {
+	Filename string `json:"filename"`
+	Patch    string `json:"patch"`
+}
+
+type dataModelField struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitempty"`
+	PK       bool   `json:"pk,omitempty"`
+	FK       string `json:"fk,omitempty"`
+	Notes    string `json:"notes,omitempty"`
+}
+
+const MaxRefLen = 120
+
+type dataModelPayload struct {
+	Name      string           `json:"name"`
+	Fields    []dataModelField `json:"fields"`
+	Relations []dataRelation   `json:"relations,omitempty"`
+	Notes     string           `json:"notes,omitempty"`
+}
+
+type fileTreeEntry struct {
+	Path string `json:"path"`
+	Kind string `json:"kind,omitempty"`
+	Note string `json:"note,omitempty"`
+}
+
+type fileTreePayload struct {
+	Root    string          `json:"root,omitempty"`
+	Entries []fileTreeEntry `json:"entries"`
+}
+
+// ValidateBlockPayload rejects anything the UI could not render and returns the
+// canonical form that gets persisted, so defaults are applied once here rather
+// than in every consumer.
+func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage, error) {
+	switch kind {
+	case BlockOpenQuestion:
+		p, err := decodePayload[openQuestionPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Question = strings.TrimSpace(p.Question)
+		if err := requireText("q", p.Question); err != nil {
+			return nil, err
+		}
+		p.Options = trimList(p.Options)
+		p.Recommended = strings.TrimSpace(p.Recommended)
+		if p.Recommended != "" && !slices.Contains(p.Options, p.Recommended) {
+			return nil, newFieldError("recommended", "must be one of the listed options", nil)
+		}
+		p.Answer = strings.TrimSpace(p.Answer)
+		return encodePayload(p)
+
+	case BlockFlowRef:
+		p, err := decodePayload[flowRefPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Entry = strings.TrimSpace(p.Entry)
+		if err := requireText("entry", p.Entry); err != nil {
+			return nil, err
+		}
+		depth := DefaultFlowDepth
+		if p.Depth != nil {
+			depth = *p.Depth
+		}
+		if depth < 1 || depth > MaxFlowDepth {
+			return nil, newFieldError("depth", fmt.Sprintf("must be between 1 and %d", MaxFlowDepth), nil)
+		}
+		p.Depth = &depth
+		return encodePayload(p)
+
+	case BlockAPIContract:
+		p, err := decodePayload[apiContractPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Method = strings.ToUpper(strings.TrimSpace(p.Method))
+		if !contractMethods[p.Method] {
+			return nil, newFieldError("method", "must be a known HTTP verb, GRPC or KAFKA", nil)
+		}
+		p.Route = strings.TrimSpace(p.Route)
+		if err := requireText("route", p.Route); err != nil {
+			return nil, err
+		}
+		p.Status = strings.TrimSpace(p.Status)
+		if len(p.Status) > 40 {
+			return nil, newFieldError("status", "must be a short status code such as 201", nil)
+		}
+		p.Summary = strings.TrimSpace(p.Summary)
+		if len(p.Summary) > MaxTextLen {
+			return nil, newFieldError("summary", fmt.Sprintf("must be at most %d characters", MaxTextLen), nil)
+		}
+		if len(p.Parameters) > MaxFields {
+			return nil, newFieldError("parameters", fmt.Sprintf("must be at most %d entries", MaxFields), nil)
+		}
+		for i := range p.Parameters {
+			p.Parameters[i].Name = strings.TrimSpace(p.Parameters[i].Name)
+			if p.Parameters[i].Name == "" {
+				return nil, newFieldError(fmt.Sprintf("parameters[%d].name", i), "must not be empty", nil)
+			}
+			p.Parameters[i].In = strings.ToLower(strings.TrimSpace(p.Parameters[i].In))
+			if p.Parameters[i].In == "" {
+				p.Parameters[i].In = "body"
+			}
+			if !parameterLocations[p.Parameters[i].In] {
+				return nil, newFieldError(fmt.Sprintf("parameters[%d].in", i),
+					"must be body, query, path, header or cookie", nil)
+			}
+			p.Parameters[i].Type = strings.TrimSpace(p.Parameters[i].Type)
+			p.Parameters[i].Description = strings.TrimSpace(p.Parameters[i].Description)
+		}
+		if len(p.Responses) > MaxFields {
+			return nil, newFieldError("responses", fmt.Sprintf("must be at most %d entries", MaxFields), nil)
+		}
+		for i := range p.Responses {
+			p.Responses[i].Status = strings.TrimSpace(p.Responses[i].Status)
+			if p.Responses[i].Status == "" {
+				return nil, newFieldError(fmt.Sprintf("responses[%d].status", i), "must not be empty", nil)
+			}
+			p.Responses[i].Description = strings.TrimSpace(p.Responses[i].Description)
+			p.Responses[i].Example = strings.TrimRight(p.Responses[i].Example, "\n\t ")
+			if len(p.Responses[i].Example) > MaxSourceLen {
+				return nil, newFieldError(fmt.Sprintf("responses[%d].example", i),
+					fmt.Sprintf("must be at most %d characters", MaxSourceLen), nil)
+			}
+		}
+		p.Request = strings.TrimSpace(p.Request)
+		p.Response = strings.TrimSpace(p.Response)
+		return encodePayload(p)
+
+	case BlockCallout:
+		p, err := decodePayload[calloutPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Tone = strings.ToLower(strings.TrimSpace(p.Tone))
+		if p.Tone == "" {
+			p.Tone = "info"
+		}
+		if !calloutTones[p.Tone] {
+			return nil, newFieldError("tone", "must be info, decision, warning, danger or success", nil)
+		}
+		p.Title = strings.TrimSpace(p.Title)
+		p.Text = strings.TrimSpace(p.Text)
+		if err := requireText("text", p.Text); err != nil {
+			return nil, err
+		}
+		return encodePayload(p)
+
+	case BlockFileMap:
+		p, err := decodePayload[fileMapPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Create, p.Modify, p.Delete = trimList(p.Create), trimList(p.Modify), trimList(p.Delete)
+		if len(p.Create)+len(p.Modify)+len(p.Delete) == 0 {
+			return nil, newFieldError("file_map", "must list at least one file", nil)
+		}
+		return encodePayload(p)
+
+	case BlockRisk:
+		p, err := decodePayload[riskPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		if err := p.Level.Validate(); err != nil {
+			return nil, newFieldError("level", err.Error(), err)
+		}
+		p.Text = strings.TrimSpace(p.Text)
+		if err := requireText("text", p.Text); err != nil {
+			return nil, err
+		}
+		return encodePayload(p)
+
+	case BlockNote:
+		p, err := decodePayload[notePayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Text = strings.TrimSpace(p.Text)
+		if err := requireText("text", p.Text); err != nil {
+			return nil, err
+		}
+		return encodePayload(p)
+
+	case BlockDiagram:
+		p, err := decodePayload[diagramPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Kind = strings.ToLower(strings.TrimSpace(p.Kind))
+		if p.Kind == "" {
+			p.Kind = DiagramMermaid
+		}
+		if p.Kind != DiagramMermaid {
+			return nil, newFieldError("kind", "only \"mermaid\" is supported; raw HTML or SVG is not rendered", nil)
+		}
+		p.Source = strings.TrimSpace(p.Source)
+		if p.Source == "" {
+			return nil, newFieldError("source", "must not be empty", nil)
+		}
+		if len(p.Source) > MaxSourceLen {
+			return nil, newFieldError("source", fmt.Sprintf("must be at most %d characters", MaxSourceLen), nil)
+		}
+		p.Caption = strings.TrimSpace(p.Caption)
+		return encodePayload(p)
+
+	case BlockCode:
+		p, err := decodePayload[codePayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Content = strings.TrimRight(p.Content, "\n\t ")
+		if strings.TrimSpace(p.Content) == "" {
+			return nil, newFieldError("content", "must not be empty", nil)
+		}
+		if len(p.Content) > MaxSourceLen {
+			return nil, newFieldError("content", fmt.Sprintf("must be at most %d characters", MaxSourceLen), nil)
+		}
+		p.Language = strings.ToLower(strings.TrimSpace(p.Language))
+		if p.Language == "" {
+			p.Language = "text"
+		}
+		p.Filename = strings.TrimSpace(p.Filename)
+		if len(p.Annotations) > MaxAnnotations {
+			return nil, newFieldError("annotations", fmt.Sprintf("must be at most %d entries", MaxAnnotations), nil)
+		}
+		for i := range p.Annotations {
+			if p.Annotations[i].Line < 1 {
+				return nil, newFieldError(fmt.Sprintf("annotations[%d].line", i), "must be a 1-based line number", nil)
+			}
+			p.Annotations[i].Note = strings.TrimSpace(p.Annotations[i].Note)
+			if p.Annotations[i].Note == "" {
+				return nil, newFieldError(fmt.Sprintf("annotations[%d].note", i), "must not be empty", nil)
+			}
+		}
+		return encodePayload(p)
+
+	case BlockDiff:
+		p, err := decodePayload[diffPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Filename = strings.TrimSpace(p.Filename)
+		if err := requireText("filename", p.Filename); err != nil {
+			return nil, err
+		}
+		p.Patch = strings.TrimRight(p.Patch, "\n\t ")
+		if strings.TrimSpace(p.Patch) == "" {
+			return nil, newFieldError("patch", "must not be empty", nil)
+		}
+		if len(p.Patch) > MaxSourceLen {
+			return nil, newFieldError("patch", fmt.Sprintf("must be at most %d characters", MaxSourceLen), nil)
+		}
+		return encodePayload(p)
+
+	case BlockDataModel:
+		p, err := decodePayload[dataModelPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Name = strings.TrimSpace(p.Name)
+		if err := requireText("name", p.Name); err != nil {
+			return nil, err
+		}
+		if len(p.Fields) == 0 {
+			return nil, newFieldError("fields", "must describe at least one field", nil)
+		}
+		if len(p.Fields) > MaxFields {
+			return nil, newFieldError("fields", fmt.Sprintf("must be at most %d fields", MaxFields), nil)
+		}
+		for i := range p.Fields {
+			p.Fields[i].Name = strings.TrimSpace(p.Fields[i].Name)
+			if p.Fields[i].Name == "" {
+				return nil, newFieldError(fmt.Sprintf("fields[%d].name", i), "must not be empty", nil)
+			}
+			p.Fields[i].Type = strings.TrimSpace(p.Fields[i].Type)
+			if p.Fields[i].Type == "" {
+				return nil, newFieldError(fmt.Sprintf("fields[%d].type", i), "must not be empty", nil)
+			}
+			p.Fields[i].FK = strings.TrimSpace(p.Fields[i].FK)
+			if len(p.Fields[i].FK) > MaxRefLen {
+				return nil, newFieldError(fmt.Sprintf("fields[%d].fk", i),
+					fmt.Sprintf("must be at most %d characters", MaxRefLen), nil)
+			}
+			// A nullable primary key is not a thing, so renderers never have to
+			// decide what that would mean.
+			if p.Fields[i].PK {
+				p.Fields[i].Required = true
+			}
+			p.Fields[i].Notes = strings.TrimSpace(p.Fields[i].Notes)
+		}
+		if len(p.Relations) > MaxFields {
+			return nil, newFieldError("relations", fmt.Sprintf("must be at most %d entries", MaxFields), nil)
+		}
+		for i := range p.Relations {
+			p.Relations[i].From = strings.TrimSpace(p.Relations[i].From)
+			p.Relations[i].To = strings.TrimSpace(p.Relations[i].To)
+			if p.Relations[i].From == "" || p.Relations[i].To == "" {
+				return nil, newFieldError(fmt.Sprintf("relations[%d]", i), "needs both from and to", nil)
+			}
+			p.Relations[i].Cardinality = strings.TrimSpace(p.Relations[i].Cardinality)
+			if p.Relations[i].Cardinality == "" {
+				p.Relations[i].Cardinality = "1:n"
+			}
+			p.Relations[i].Notes = strings.TrimSpace(p.Relations[i].Notes)
+		}
+		p.Notes = strings.TrimSpace(p.Notes)
+		return encodePayload(p)
+
+	case BlockFileTree:
+		p, err := decodePayload[fileTreePayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Root = strings.TrimSpace(p.Root)
+		if len(p.Entries) == 0 {
+			return nil, newFieldError("entries", "must list at least one path", nil)
+		}
+		if len(p.Entries) > MaxTreeEntries {
+			return nil, newFieldError("entries", fmt.Sprintf("must be at most %d entries", MaxTreeEntries), nil)
+		}
+		for i := range p.Entries {
+			p.Entries[i].Path = strings.TrimSpace(p.Entries[i].Path)
+			if p.Entries[i].Path == "" {
+				return nil, newFieldError(fmt.Sprintf("entries[%d].path", i), "must not be empty", nil)
+			}
+			p.Entries[i].Kind = strings.ToLower(strings.TrimSpace(p.Entries[i].Kind))
+			switch p.Entries[i].Kind {
+			case "":
+				p.Entries[i].Kind = "file"
+			case "file", "dir":
+			default:
+				return nil, newFieldError(fmt.Sprintf("entries[%d].kind", i), "must be \"file\" or \"dir\"", nil)
+			}
+			p.Entries[i].Note = strings.TrimSpace(p.Entries[i].Note)
+		}
+		return encodePayload(p)
+
+	default:
+		return nil, newFieldError("type", fmt.Sprintf("unknown block type %q", string(kind)), nil)
+	}
+}
+
+func decodePayload[T any](raw json.RawMessage) (T, error) {
+	var out T
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return out, newFieldError("payload", "must not be empty", nil)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&out); err != nil {
+		return out, newFieldError("payload", "is not a valid object for this block type: "+err.Error(), nil)
+	}
+	if dec.More() {
+		return out, newFieldError("payload", "must contain a single JSON object", nil)
+	}
+	return out, nil
+}
+
+func encodePayload[T any](p T) (json.RawMessage, error) {
+	encoded, err := json.Marshal(p)
+	if err != nil {
+		return nil, newFieldError("payload", "cannot be encoded: "+err.Error(), nil)
+	}
+	return encoded, nil
+}
+
+func requireText(field, value string) error {
+	if value == "" {
+		return newFieldError(field, "must not be empty", nil)
+	}
+	if len(value) > MaxTextLen {
+		return newFieldError(field, fmt.Sprintf("must be at most %d characters", MaxTextLen), nil)
+	}
+	return nil
+}
+
+func trimList(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}

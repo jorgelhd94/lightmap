@@ -1,0 +1,181 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/jorgelhd94/lighten/internal/domain/plan"
+	"github.com/jorgelhd94/lighten/internal/domain/source"
+)
+
+type harness struct {
+	svc      *PlanService
+	sourceID string
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	clock := newClock()
+	sources := newMemSources()
+	src, err := source.New(source.NewParams{ID: "src-1", Kind: source.KindPlaceholder, Name: "payments", Now: clock.Now()})
+	if err != nil {
+		t.Fatalf("seeding source: %v", err)
+	}
+	if err := sources.Create(context.Background(), src); err != nil {
+		t.Fatalf("seeding source: %v", err)
+	}
+	return &harness{
+		svc:      NewPlanService(newMemPlans(), newMemComments(), sources, clock, &seqIDs{}, "http://lighten.internal:8080"),
+		sourceID: src.ID,
+	}
+}
+
+func (h *harness) createPublished(t *testing.T) *plan.Plan {
+	t.Helper()
+	p, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
+		SourceID: h.sourceID,
+		Title:    "Add idempotency to POST /payments",
+		Steps: []plan.StepDraft{
+			{ID: "s1", Title: "idempotency_keys table", Risk: plan.RiskLow},
+			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: plan.RiskMedium},
+		},
+		Blocks: []plan.BlockDraft{
+			{StepID: "s2", Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable?"}`)},
+		},
+		CreatedBy: "u-agent",
+		Publish:   true,
+	})
+	if err != nil {
+		t.Fatalf("creating plan: %v", err)
+	}
+	return p
+}
+
+func TestPlanFeedbackLoop(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+
+	p := h.createPublished(t)
+	if p.Status != plan.StatusInReview {
+		t.Fatalf("expected a published plan to be in_review, got %s", p.Status)
+	}
+
+	comment, err := h.svc.AddComment(ctx, AddCommentInput{
+		PlanID: p.ID, StepID: "s2", AuthorID: "u-human",
+		Body: "TTL must be configurable per client",
+	})
+	if err != nil {
+		t.Fatalf("adding comment: %v", err)
+	}
+
+	if _, err := h.svc.Decide(ctx, p.ID, DecisionRequestChanges, "u-human"); err != nil {
+		t.Fatalf("requesting changes: %v", err)
+	}
+
+	pending, err := h.svc.Feedback(ctx, p.ID, nil)
+	if err != nil {
+		t.Fatalf("reading feedback: %v", err)
+	}
+	if len(pending) != 1 || pending[0].Anchor() != "step:s2" {
+		t.Fatalf("expected one comment anchored to step s2, got %+v", pending)
+	}
+
+	newTitle := "Idempotency middleware with configurable TTL"
+	_, step, err := h.svc.UpdateStep(ctx, p.ID, "s2", plan.StepPatch{Title: &newTitle})
+	if err != nil {
+		t.Fatalf("updating step: %v", err)
+	}
+	if step.Title != newTitle {
+		t.Fatalf("step title not applied: %q", step.Title)
+	}
+
+	if _, err := h.svc.ResolveComment(ctx, comment.ID, "Made it configurable, defaulting to 24h"); err != nil {
+		t.Fatalf("resolving comment: %v", err)
+	}
+	pending, err = h.svc.Feedback(ctx, p.ID, nil)
+	if err != nil {
+		t.Fatalf("reading feedback: %v", err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("expected no pending feedback, got %d", len(pending))
+	}
+
+	if _, err := h.svc.PublishPlan(ctx, p.ID); err != nil {
+		t.Fatalf("republishing: %v", err)
+	}
+	approved, err := h.svc.Decide(ctx, p.ID, DecisionApprove, "u-human")
+	if err != nil {
+		t.Fatalf("approving: %v", err)
+	}
+	if !approved.Status.UnlocksImplementation() {
+		t.Fatalf("expected approval to unlock implementation, got %s", approved.Status)
+	}
+	if approved.DecidedBy != "u-human" {
+		t.Fatalf("expected the approver to be recorded, got %q", approved.DecidedBy)
+	}
+}
+
+func TestApprovedPlanIsFrozen(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	if _, err := h.svc.Decide(ctx, p.ID, DecisionApprove, "u-human"); err != nil {
+		t.Fatalf("approving: %v", err)
+	}
+
+	title := "Sneaky rewrite"
+	if _, _, err := h.svc.UpdateStep(ctx, p.ID, "s2", plan.StepPatch{Title: &title}); err == nil {
+		t.Fatal("expected editing an approved plan to be refused")
+	}
+}
+
+func TestCreatePlanRejectsUnknownSource(t *testing.T) {
+	h := newHarness(t)
+	_, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
+		SourceID: "src-404",
+		Title:    "Whatever",
+		Steps:    []plan.StepDraft{{ID: "s1", Title: "Do it"}},
+	})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestCommentCannotAnchorToUnknownStep(t *testing.T) {
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	_, err := h.svc.AddComment(context.Background(), AddCommentInput{
+		PlanID: p.ID, StepID: "s404", AuthorID: "u-human", Body: "?",
+	})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestResolvingTwiceIsRefused(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	p := h.createPublished(t)
+
+	c, err := h.svc.AddComment(ctx, AddCommentInput{PlanID: p.ID, AuthorID: "u-human", Body: "Rename the table"})
+	if err != nil {
+		t.Fatalf("adding comment: %v", err)
+	}
+	if _, err := h.svc.ResolveComment(ctx, c.ID, "Renamed"); err != nil {
+		t.Fatalf("resolving: %v", err)
+	}
+	if _, err := h.svc.ResolveComment(ctx, c.ID, "Renamed again"); err == nil {
+		t.Fatal("expected the second resolve to be refused")
+	}
+}
+
+func TestPlanURLIsAbsoluteForTheAgent(t *testing.T) {
+	h := newHarness(t)
+	if got := h.svc.PlanURL("p-1"); got != "http://lighten.internal:8080/plans/p-1" {
+		t.Fatalf("unexpected plan url: %q", got)
+	}
+}
