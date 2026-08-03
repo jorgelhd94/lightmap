@@ -32,7 +32,11 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   stores a BCP 47 tag on the plan; the UI marks it and sets `lang` on the document. Prose
   follows the reviewer, identifiers never do — paths, symbols, routes and field names stay as
   they are in the codebase.
-- **MCP server** over Streamable HTTP at `/mcp`, bearer-token authenticated.
+- **MCP server** over Streamable HTTP at `/mcp`.
+
+There is **no authentication anywhere**. lighten runs on the machine of the person using it,
+the port is bound to loopback, and the user identity exists only so a plan records who wrote
+it. Do not put this on a network. Real authentication arrives with the GitHub App.
 
 ### Block types
 
@@ -89,39 +93,15 @@ docker compose exec lighten lighten source list
 
 ## Connecting Claude Code
 
-Register a source for plans to hang off, then issue a token:
-
-```bash
-./lighten source add --name your-repo     # nothing discovers one until the indexer lands
-./lighten token --login your-github-login --scope mcp --label "claude code"
-```
-
-Issue one token per person rather than sharing one — the plan records who created it.
-
-`docker-compose.yml` ships with `LIGHTEN_MCP_OPEN=true` and the port bound to `127.0.0.1`,
-so on your own machine you can skip the token entirely and register the server once for
-every project:
+No credentials, no headers. Register the server once and every project on the machine
+sees it:
 
 ```bash
 claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
 ```
 
-A token is still honoured when sent, and an invalid one is still rejected. The moment the
-port stops being loopback-only, drop `LIGHTEN_MCP_OPEN` and go back to tokens.
-
-`.mcp.json` in the project you are working on:
-
-```json
-{
-  "mcpServers": {
-    "lighten": {
-      "type": "http",
-      "url": "http://localhost:8080/mcp",
-      "headers": { "Authorization": "Bearer ${LIGHTEN_TOKEN}" }
-    }
-  }
-}
-```
+Plans written over MCP are attributed to `LIGHTEN_AGENT_USER`, so the review trail
+distinguishes what the agent wrote from what you decided.
 
 ### MCP tools
 
@@ -155,8 +135,8 @@ left. `get_plan` on an archived plan still works, and says out loud that it is a
 Onion, with dependencies pointing inward only:
 
 ```
-cmd/lighten          composition root: flags, wiring, serve/seed/token commands
-internal/domain      plan, comment, source, user, auth — pure, no SQL and no HTTP
+cmd/lighten          composition root: flags, wiring, serve/source/seed commands
+internal/domain      plan, comment, source, user — pure, no SQL and no HTTP
 internal/app         use cases and the ports they need (repositories, clock, ids)
 internal/infra       SQLite (database/sql + modernc.org/sqlite, no CGO), system clock, ids
 internal/delivery    httpapi (chi REST for the UI) and mcpapi (MCP tools) — two adapters,
@@ -199,15 +179,15 @@ cd web && pnpm run typecheck
 | `LIGHTEN_DB` | `data/lighten.db` | SQLite file |
 | `LIGHTEN_BASE_URL` | `http://localhost:8080` | Used for the plan links handed to the agent |
 | `LIGHTEN_LOCAL_USER` | `local` | Identity the web UI acts as until GitHub login exists |
-| `LIGHTEN_MCP_OPEN` | unset | `true` serves `/mcp` without a token, attributing calls to `LIGHTEN_LOCAL_USER`. Only set this while the port is bound to loopback |
+| `LIGHTEN_AGENT_USER` | `agent` | Identity plans written over MCP are attributed to |
 
 ## Not implemented yet
 
 See [TODO.md](TODO.md) for the full list with context. The headlines:
 
-- **GitHub App login.** The MCP API is properly authenticated with hashed bearer tokens, but the
-  web UI attributes actions to `LIGHTEN_LOCAL_USER`. Set it to empty to require a token instead.
-  Until real login lands, do not expose the UI beyond a trusted network.
+- **Any authentication at all.** There is none, by design for a single-user local tool: the UI
+  acts as `LIGHTEN_LOCAL_USER` and MCP as `LIGHTEN_AGENT_USER`. Keep the port on loopback.
+  The GitHub App is what makes this multi-user.
 - **The code map**: indexer, call graph, dead code, `trace_flow`/`impact_of` and the rest of the
   graph tool family. `flow_ref` blocks record the intent and will light up when it arrives.
 - **The enforcement hook** that blocks edits without an approved plan.

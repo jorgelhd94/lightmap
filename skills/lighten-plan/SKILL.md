@@ -22,9 +22,7 @@ user how to wire it up rather than guessing:
 claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
 ```
 
-That works against a local server, which serves `/mcp` without a token. A shared server
-needs one: `lighten token --login <them> --scope mcp --label "claude code"`, passed as
-`--header "Authorization: Bearer ..."`.
+There are no credentials to configure — lighten runs on the user's own machine.
 
 ## The loop
 

@@ -23,37 +23,15 @@ cp -r skills/lighten-plan /path/to/your-project/.claude/skills/
 
 ### Connect the agent to the server
 
-On your own machine, `docker-compose.yml` binds the port to loopback and sets
-`LIGHTEN_MCP_OPEN=true`, so one command covers every project and there is no token to
-manage:
+There are no credentials. Registering it at user scope covers every project on the
+machine, so there is nothing to add per repository:
 
 ```bash
 claude mcp add --scope user --transport http lighten http://localhost:8080/mcp
 ```
 
-For anything shared, issue a token per person rather than one for everyone — the plan
-records who created it:
-
-```bash
-lighten token --login <github-login> --scope mcp --label "claude code"
-```
-
-Then, in the project the agent works in, `.mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "lighten": {
-      "type": "http",
-      "url": "http://localhost:8080/mcp",
-      "headers": { "Authorization": "Bearer ${LIGHTEN_TOKEN}" }
-    }
-  }
-}
-```
-
-Put the token in the environment rather than in the file — `.mcp.json` is usually
-committed, and a token in git history is a token you have to rotate.
+That is only safe because the port is bound to loopback in `docker-compose.yml`.
+Anything that can reach it can read and write plans.
 
 ### Register the source first
 

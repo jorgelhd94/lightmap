@@ -17,14 +17,14 @@ import (
 
 type Handler struct {
 	plans      *app.PlanService
-	auth       *app.AuthService
+	users      *app.UserService
 	sources    app.SourceRepository
-	users      app.UserRepository
+	userRepo   app.UserRepository
 	localLogin string
 }
 
-func NewHandler(plans *app.PlanService, authSvc *app.AuthService, sources app.SourceRepository, users app.UserRepository, localLogin string) *Handler {
-	return &Handler{plans: plans, auth: authSvc, sources: sources, users: users, localLogin: localLogin}
+func NewHandler(plans *app.PlanService, users *app.UserService, sources app.SourceRepository, userRepo app.UserRepository, localLogin string) *Handler {
+	return &Handler{plans: plans, users: users, sources: sources, userRepo: userRepo, localLogin: localLogin}
 }
 
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
@@ -37,7 +37,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, errorResponse{Error: "no identity"})
 		return
 	}
-	writeJSON(w, http.StatusOK, toUser(id.User))
+	writeJSON(w, http.StatusOK, toUser(id))
 }
 
 func (h *Handler) listSources(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +118,7 @@ func (h *Handler) createPlan(w http.ResponseWriter, r *http.Request) {
 		Summary:   body.Summary,
 		Steps:     toStepDrafts(body.Steps),
 		Blocks:    toBlockDrafts(body.Blocks),
-		CreatedBy: id.User.ID,
+		CreatedBy: id.ID,
 		Publish:   body.Publish,
 	})
 	if err != nil {
@@ -184,7 +184,7 @@ func (h *Handler) decidePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := identityFrom(r.Context())
 
-	p, err := h.plans.Decide(r.Context(), chi.URLParam(r, "planID"), app.Decision(body.Decision), id.User.ID)
+	p, err := h.plans.Decide(r.Context(), chi.URLParam(r, "planID"), app.Decision(body.Decision), id.ID)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -223,7 +223,7 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) {
 		PlanID:   chi.URLParam(r, "planID"),
 		StepID:   body.StepID,
 		BlockID:  body.BlockID,
-		AuthorID: id.User.ID,
+		AuthorID: id.ID,
 		Body:     body.Body,
 	})
 	if err != nil {
@@ -320,7 +320,7 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 }
 
 func (h *Handler) userNames(ctx context.Context) (nameLookup, error) {
-	users, err := h.users.List(ctx)
+	users, err := h.userRepo.List(ctx)
 	if err != nil {
 		return nil, err
 	}

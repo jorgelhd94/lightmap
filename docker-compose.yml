@@ -2,18 +2,15 @@ services:
   lighten:
     build: .
     ports:
-      # Loopback only. This is what makes LIGHTEN_MCP_OPEN below safe: an
-      # unauthenticated /mcp published on 0.0.0.0 would let anything on the
-      # network write plans. Widen it and remove that setting together.
+      # Loopback only, and not negotiable: there is no authentication anywhere
+      # in lighten, so anything that reaches this port can read and write plans.
       - '127.0.0.1:8080:8080'
     volumes:
       - lighten-data:/data
     environment:
-      # Serves /mcp without a token. Fine while the port is only published to
-      # this machine; remove it before the container is reachable by anything else.
-      LIGHTEN_MCP_OPEN: "true"
       LIGHTEN_BASE_URL: ${LIGHTEN_BASE_URL:-http://localhost:8080}
       LIGHTEN_LOCAL_USER: ${LIGHTEN_LOCAL_USER:-local}
+      LIGHTEN_AGENT_USER: ${LIGHTEN_AGENT_USER:-agent}
     restart: unless-stopped
 
 volumes:

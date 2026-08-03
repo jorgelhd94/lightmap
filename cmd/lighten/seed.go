@@ -30,11 +30,11 @@ func runSeed(args []string) error {
 
 	ctx := context.Background()
 
-	reviewer, err := svc.auth.EnsureUser(ctx, cfg.localLogin, "Local reviewer", "")
+	reviewer, err := svc.users.EnsureUser(ctx, cfg.localLogin, "Local reviewer", "")
 	if err != nil {
 		return err
 	}
-	agent, err := svc.auth.EnsureUser(ctx, "claude-code", "Claude Code", "")
+	agent, err := svc.users.EnsureUser(ctx, "claude-code", "Claude Code", "")
 	if err != nil {
 		return err
 	}

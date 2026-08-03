@@ -12,6 +12,7 @@ import (
 	"github.com/jorgelhd94/lighten/internal/app"
 	"github.com/jorgelhd94/lighten/internal/domain/plan"
 	"github.com/jorgelhd94/lighten/internal/domain/source"
+	"github.com/jorgelhd94/lighten/internal/domain/user"
 )
 
 type stepInput struct {
@@ -72,7 +73,7 @@ type listPlansInput struct {
 	Limit    int    `json:"limit,omitempty" jsonschema:"maximum number of plans to return; defaults to 20"`
 }
 
-func (s *Server) serverFor(identity *app.Identity) *mcp.Server {
+func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "lighten",
 		Title:   "lighten plans",
@@ -134,7 +135,7 @@ func (s *Server) serverFor(identity *app.Identity) *mcp.Server {
 			Language:     in.Language,
 			Steps:        toStepDrafts(in.Steps),
 			Blocks:       blocks,
-			CreatedBy:    identity.User.ID,
+			CreatedBy:    caller.ID,
 			AgentSession: in.AgentSession,
 			Publish:      in.Publish,
 		})

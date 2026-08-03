@@ -72,6 +72,13 @@ func (db *DB) migrate(ctx context.Context) error {
 			return err
 		}
 	}
+
+	// Bearer tokens are gone: lighten runs on the machine of the person using
+	// it, so there was nobody to authenticate. Dropping the table means the
+	// hashes do not linger in a database nothing reads them from any more.
+	if _, err := db.ExecContext(ctx, `DROP TABLE IF EXISTS tokens`); err != nil {
+		return fmt.Errorf("dropping tokens: %w", err)
+	}
 	return nil
 }
 

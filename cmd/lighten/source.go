@@ -25,8 +25,10 @@ func runSource(args []string) error {
 		return runSourceAdd(args[1:])
 	case "list":
 		return runSourceList(args[1:])
+	case "rm":
+		return runSourceRemove(args[1:])
 	default:
-		return fmt.Errorf("unknown source command %q, expected add or list", args[0])
+		return fmt.Errorf("unknown source command %q, expected add, list or rm", args[0])
 	}
 }
 
@@ -107,4 +109,40 @@ func runSourceList(args []string) error {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", s.ID, s.Kind, s.Name, s.Location)
 	}
 	return w.Flush()
+}
+
+func runSourceRemove(args []string) error {
+	fs := flag.NewFlagSet("source rm", flag.ContinueOnError)
+	name := fs.String("name", "", "name of the source to remove")
+
+	cfg, err := loadConfig(fs, args)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(*name) == "" {
+		return errors.New("--name is required")
+	}
+
+	svc, err := wire(cfg)
+	if err != nil {
+		return err
+	}
+	defer svc.db.Close()
+
+	ctx := context.Background()
+	src, err := svc.sources.GetByName(ctx, *name)
+	if err != nil {
+		return err
+	}
+
+	plans, err := svc.sources.DeleteIfEmpty(ctx, src.ID)
+	if err != nil {
+		return err
+	}
+	if plans > 0 {
+		return fmt.Errorf("%q still has %d plan(s); archive and delete them first", src.Name, plans)
+	}
+
+	fmt.Printf("removed %s  %s\n", src.ID, src.Name)
+	return nil
 }

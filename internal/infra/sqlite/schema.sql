@@ -17,17 +17,6 @@ CREATE TABLE IF NOT EXISTS users (
     created_at   TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS tokens (
-    id           TEXT PRIMARY KEY,
-    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token_hash   TEXT NOT NULL UNIQUE,
-    scope        TEXT NOT NULL,
-    label        TEXT NOT NULL DEFAULT '',
-    created_at   TEXT NOT NULL,
-    expires_at   TEXT,
-    last_used_at TEXT
-);
-
 CREATE TABLE IF NOT EXISTS plans (
     id            TEXT PRIMARY KEY,
     source_id     TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,

@@ -2,46 +2,37 @@ package mcpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jorgelhd94/lighten/internal/app"
-	"github.com/jorgelhd94/lighten/internal/domain/auth"
+	"github.com/jorgelhd94/lighten/internal/domain/user"
 )
 
 type Server struct {
 	plans   *app.PlanService
-	auth    *app.AuthService
+	users   *app.UserService
 	sources app.SourceRepository
-	users   app.UserRepository
+	repo    app.UserRepository
 	clock   app.Clock
 	version string
-	// Login every unauthenticated call is attributed to. Empty means a bearer
-	// token is required, which is the default and the only safe setting once the
-	// port is reachable by anything but the machine itself.
-	openLogin string
+	// Login every call is recorded under. There is no authentication: lighten
+	// runs on the machine of the person using it, and a plan needs an author.
+	agentLogin string
 }
 
-func New(plans *app.PlanService, authSvc *app.AuthService, sources app.SourceRepository, users app.UserRepository, clock app.Clock, version string) *Server {
-	return &Server{plans: plans, auth: authSvc, sources: sources, users: users, clock: clock, version: version}
-}
-
-// OpenTo drops the token requirement and attributes every call to login.
-//
-// A plan records who wrote it, so an anonymous caller still needs an identity;
-// without one the review trail says nothing about where a plan came from.
-func (s *Server) OpenTo(login string) *Server {
-	s.openLogin = strings.TrimSpace(login)
-	return s
+func New(plans *app.PlanService, users *app.UserService, sources app.SourceRepository, repo app.UserRepository, clock app.Clock, version, agentLogin string) *Server {
+	return &Server{
+		plans: plans, users: users, sources: sources, repo: repo,
+		clock: clock, version: version, agentLogin: agentLogin,
+	}
 }
 
 func (s *Server) userNames(ctx context.Context) map[string]string {
 	names := map[string]string{}
-	users, err := s.users.List(ctx)
+	users, err := s.repo.List(ctx)
 	if err != nil {
 		return names
 	}
@@ -51,89 +42,42 @@ func (s *Server) userNames(ctx context.Context) map[string]string {
 	return names
 }
 
-// Handler authenticates before the protocol layer sees the request, then builds
-// a server whose tools already know who is calling.
+// Handler resolves the caller before the protocol layer sees the request, then
+// builds a server whose tools already know who is writing.
 func (s *Server) Handler() http.Handler {
 	inner := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		identity, ok := identityFrom(r.Context())
+		caller, ok := callerFrom(r.Context())
 		if !ok {
 			return nil
 		}
-		return s.serverFor(identity)
+		return s.serverFor(caller)
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
 
-	return s.authenticate(inner)
+	return s.withCaller(inner)
 }
 
-func (s *Server) authenticate(next http.Handler) http.Handler {
+func (s *Server) withCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		secret := bearerToken(r)
-		if secret == "" {
-			// A token still wins when one is sent, so opening the endpoint does
-			// not silently relabel a client that was configured properly.
-			if s.openLogin == "" {
-				unauthorized(w, "missing bearer token")
-				return
-			}
-			identity, err := s.anonymousIdentity(r.Context())
-			if err != nil {
-				http.Error(w, "internal error", http.StatusInternalServerError)
-				return
-			}
-			next.ServeHTTP(w, r.WithContext(withIdentity(r.Context(), identity)))
-			return
-		}
-		identity, err := s.auth.Authenticate(r.Context(), secret)
+		caller, err := s.users.EnsureUser(r.Context(), s.agentLogin, "", "")
 		if err != nil {
-			if errors.Is(err, auth.ErrNotFound) || errors.Is(err, auth.ErrExpired) {
-				unauthorized(w, "invalid or expired token")
-				return
-			}
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		if identity.Scope != auth.ScopeMCP {
-			unauthorized(w, "this token is not scoped for mcp")
-			return
-		}
-		next.ServeHTTP(w, r.WithContext(withIdentity(r.Context(), identity)))
+		next.ServeHTTP(w, r.WithContext(withCaller(r.Context(), caller)))
 	})
-}
-
-// anonymousIdentity resolves the open-mode login, creating the user on first
-// call so a fresh install does not need a seed step before an agent can write.
-func (s *Server) anonymousIdentity(ctx context.Context) (*app.Identity, error) {
-	u, err := s.auth.EnsureUser(ctx, s.openLogin, "", "")
-	if err != nil {
-		return nil, err
-	}
-	return &app.Identity{User: u, Scope: auth.ScopeMCP}, nil
-}
-
-func unauthorized(w http.ResponseWriter, message string) {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="lighten"`)
-	http.Error(w, message, http.StatusUnauthorized)
-}
-
-func bearerToken(r *http.Request) string {
-	scheme, value, found := strings.Cut(r.Header.Get("Authorization"), " ")
-	if !found || !strings.EqualFold(scheme, "bearer") {
-		return ""
-	}
-	return strings.TrimSpace(value)
 }
 
 type contextKey string
 
-const identityKey contextKey = "lighten.mcp.identity"
+const callerKey contextKey = "lighten.mcp.caller"
 
-func withIdentity(ctx context.Context, identity *app.Identity) context.Context {
-	return context.WithValue(ctx, identityKey, identity)
+func withCaller(ctx context.Context, u *user.User) context.Context {
+	return context.WithValue(ctx, callerKey, u)
 }
 
-func identityFrom(ctx context.Context) (*app.Identity, bool) {
-	identity, ok := ctx.Value(identityKey).(*app.Identity)
-	return identity, ok
+func callerFrom(ctx context.Context) (*user.User, bool) {
+	u, ok := ctx.Value(callerKey).(*user.User)
+	return u, ok
 }
 
 func textResult(body string) (*mcp.CallToolResult, any, error) {
