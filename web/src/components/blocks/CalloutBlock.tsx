@@ -1,6 +1,6 @@
+import { ClampedProse } from '@/components/common/ClampedProse'
 import type { CalloutPayload } from '@/api/types'
 import { CALLOUT_TONES } from '@/components/blocks/calloutTone'
-import { Markdown } from '@/components/common/Markdown'
 import { cn } from '@/lib/utils'
 
 export function CalloutBlock({ payload }: { payload: CalloutPayload }) {
@@ -13,7 +13,7 @@ export function CalloutBlock({ payload }: { payload: CalloutPayload }) {
         {payload.title && (
           <p className={cn('mb-1 text-sm font-semibold', tone.accent)}>{payload.title}</p>
         )}
-        <Markdown className="text-sm text-ink-2">{payload.text}</Markdown>
+        <ClampedProse lines={5} className="text-sm text-ink-2">{payload.text}</ClampedProse>
       </div>
     </div>
   )

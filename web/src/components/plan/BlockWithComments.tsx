@@ -14,8 +14,6 @@ interface BlockWithCommentsProps {
   onEdit: (block: PlanBlock) => void
 }
 
-// Feedback lives directly under the thing it is about, which is what makes the
-// anchor useful to the agent later.
 export function BlockWithComments({
   block,
   comments,

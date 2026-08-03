@@ -15,8 +15,6 @@ import { STATUS_META, STATUS_ORDER } from '@/lib/status'
 export function PlanListPage() {
   const { statuses, query, archived, setStatuses, setQuery, toggleStatus } = usePlanFilters()
 
-  // Kept minimal on purpose: with no filters this is the same query key the
-  // sidebar already holds, so the unfiltered list costs nothing extra.
   const params = useMemo<PlanListParams>(
     () => ({
       ...(statuses.length ? { status: statuses } : {}),

@@ -20,8 +20,6 @@ interface DeletePlanDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-// The only irreversible action in the product, and the server refuses it unless
-// the plan was archived first — this dialog is the second half of that gate.
 export function DeletePlanDialog({
   plan,
   open,
@@ -59,8 +57,6 @@ export function DeletePlanDialog({
             variant="destructive"
             disabled={pending}
             onClick={(event) => {
-              // Deleting is a request: the dialog closes when it succeeds, not
-              // when the button is pressed, so a failure stays on screen.
               event.preventDefault()
               onConfirm()
             }}

@@ -25,8 +25,6 @@ export interface StepGraphLayout {
   height: number
 }
 
-// dagre gives a layered layout that is stable across reloads; a force-directed
-// graph would look different every time the same plan is opened.
 export function layoutStepGraph(steps: PlanStep[]): StepGraphLayout {
   const graph = new dagre.graphlib.Graph()
   graph.setGraph({ rankdir: 'LR', nodesep: 18, ranksep: 52, marginx: 8, marginy: 8 })

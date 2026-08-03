@@ -1,20 +1,20 @@
 import { ArrowUpRight, CircleCheck, CircleHelp } from 'lucide-react'
 
-import type { PlanBlock, PlanComment } from '@/api/types'
+import type { PlanBlock, PlanComment, PlanStep } from '@/api/types'
 import { CommentList } from '@/components/comments/CommentList'
 
 interface OpenQuestionsSectionProps {
   questions: PlanBlock[]
+  steps: PlanStep[]
   comments: PlanComment[]
   pending: boolean
   onJumpToBlock: (blockId: string) => void
   onResolveComment: (commentId: string, reply: string) => void
 }
 
-// One section at the foot of the document holding everything unresolved, rather
-// than asks scattered through the plan or lost in chat.
 export function OpenQuestionsSection({
   questions,
+  steps,
   comments,
   pending,
   onJumpToBlock,
@@ -54,7 +54,7 @@ export function OpenQuestionsSection({
                         {block.type === 'open_question' ? block.payload.q : ''}
                       </span>
                       <span className="mt-1 block text-2xs text-question">
-                        {block.stepId ? `step ${block.stepId}` : 'whole plan'}
+                        {stepLabel(steps, block.stepId)}
                       </span>
                     </span>
                     <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
@@ -76,4 +76,10 @@ export function OpenQuestionsSection({
       )}
     </section>
   )
+}
+
+function stepLabel(steps: PlanStep[], stepId: string): string {
+  if (!stepId) return "On the plan as a whole"
+  const step = steps.find((candidate) => candidate.id === stepId)
+  return step ? `Step ${step.position + 1} · ${step.title}` : "On the plan as a whole"
 }

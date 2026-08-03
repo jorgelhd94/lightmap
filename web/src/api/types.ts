@@ -146,8 +146,6 @@ interface BlockBase {
   position: number
 }
 
-// Discriminated on `type` so the renderer switch is exhaustive: adding a block
-// type to the server makes the compiler point at every place that must handle it.
 export type PlanBlock =
   | (BlockBase & { type: 'open_question'; payload: OpenQuestionPayload })
   | (BlockBase & { type: 'flow_ref'; payload: FlowRefPayload })

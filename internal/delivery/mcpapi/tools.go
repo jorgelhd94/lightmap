@@ -16,10 +16,10 @@ import (
 )
 
 type stepInput struct {
-	ID        string   `json:"id" jsonschema:"short id unique inside this plan, for example s1"`
+	ID        string   `json:"id" jsonschema:"short id unique inside this plan, for example s1. It is a handle for update_plan_step and for anchoring comments; the reviewer never sees it, so never write it into prose — refer to a step by its title"`
 	Parents   []string `json:"parents,omitempty" jsonschema:"ids of steps that must happen first; they must exist in this same plan"`
-	Title     string   `json:"title" jsonschema:"one line describing what this step does"`
-	Rationale string   `json:"rationale,omitempty" jsonschema:"one line on why this step is needed"`
+	Title     string   `json:"title" jsonschema:"one line describing what this step does; under 60 characters, no trailing period"`
+	Rationale string   `json:"rationale,omitempty" jsonschema:"why this step is needed, in one or two sentences and at most 250 characters. Not a summary of what the blocks already show. If it needs a paragraph, it needs a block instead"`
 	Risk      string   `json:"risk,omitempty" jsonschema:"low, med or high; defaults to low"`
 	Refs      []string `json:"refs,omitempty" jsonschema:"files or symbols this step touches"`
 }
@@ -33,7 +33,7 @@ type blockInput struct {
 type createPlanInput struct {
 	SourceID     string       `json:"source_id" jsonschema:"id of the code source; call list_sources first"`
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
-	Summary      string       `json:"summary,omitempty" jsonschema:"optional context for the human reviewer"`
+	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences and at most 400 characters. Not a table of contents for the steps below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
 	Steps        []stepInput  `json:"steps" jsonschema:"the steps as a DAG; at least one is required"`
 	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`
@@ -103,6 +103,13 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		Name: "create_plan",
 		Description: "Create a reviewable plan as a DAG of steps with typed blocks, rendered as a document the human reads top to bottom. " +
 			"Use it before implementing anything non-trivial: the human approves here, and only an approved plan unlocks writing code.\n\n" +
+			"Write it to be SCANNED, not read. A reviewer gives this ninety seconds before deciding whether to trust it. " +
+			"Prose is the most expensive thing on the page and the first thing they skip, so every sentence has to earn its line:\n" +
+			"- Hard budget. Summary: 3 sentences. Step rationale: 1, occasionally 2. Nothing else in prose at all.\n" +
+			"- If you are explaining a mechanism, you wanted a block. A diagram, a data_model, a code snippet or a diff " +
+			"says it faster and is what the reviewer actually looks at.\n" +
+			"- Never restate a block in prose. The rationale says WHY the step exists; the blocks show WHAT it does.\n" +
+			"- Cut every hedge, every \"note that\", every sentence that would survive being deleted.\n\n" +
 			"What makes a plan worth reviewing:\n" +
 			"- Standalone. It reads without the chat that produced it. No \"as discussed\" and no \"this revision changes\".\n" +
 			"- Concrete. Real file names, real symbols, real data shapes taken from the codebase, never invented examples.\n" +
@@ -260,8 +267,6 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		Description: "Find plans by source, status or title. Plans a human has archived are left out; " +
 			"archiving is how they take a plan out of circulation, so do not plan against one.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listPlansInput) (*mcp.CallToolResult, any, error) {
-		// Archived plans stay out of the agent's context: they are the reviewer's
-		// discard pile, and there is no tool that puts one back or deletes it.
 		filter := app.PlanFilter{SourceID: in.SourceID, Query: in.Query, Limit: in.Limit}
 		if filter.Limit <= 0 {
 			filter.Limit = 20

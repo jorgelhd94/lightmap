@@ -22,7 +22,6 @@ type DB struct {
 }
 
 // Open applies the pragmas the design doc fixes (WAL, foreign keys) through the
-// DSN so they survive every pooled connection, not just the first one.
 func Open(path string) (*DB, error) {
 	dsn := path
 	if path != ":memory:" {
@@ -60,9 +59,6 @@ func (db *DB) migrate(ctx context.Context) error {
 	if _, err := db.ExecContext(ctx, schema); err != nil {
 		return fmt.Errorf("applying schema: %w", err)
 	}
-	// schema.sql only creates tables that do not exist yet, so a database from
-	// an earlier version needs its new columns added here. Keep these additive
-	// and idempotent; anything that rewrites data belongs in a real migration.
 	columns := []struct{ table, column, definition string }{
 		{"plans", "language", "TEXT NOT NULL DEFAULT 'en'"},
 		{"plans", "archived_at", "TEXT"},
@@ -73,17 +69,12 @@ func (db *DB) migrate(ctx context.Context) error {
 		}
 	}
 
-	// Bearer tokens are gone: lighten runs on the machine of the person using
-	// it, so there was nobody to authenticate. Dropping the table means the
-	// hashes do not linger in a database nothing reads them from any more.
 	if _, err := db.ExecContext(ctx, `DROP TABLE IF EXISTS tokens`); err != nil {
 		return fmt.Errorf("dropping tokens: %w", err)
 	}
 	return nil
 }
 
-// addColumn is a no-op when the column is already there. SQLite has no
-// ADD COLUMN IF NOT EXISTS, hence the lookup first.
 func (db *DB) addColumn(ctx context.Context, table, column, definition string) error {
 	var present int
 	query := `SELECT count(*) FROM pragma_table_info(?) WHERE name = ?`
@@ -93,8 +84,6 @@ func (db *DB) addColumn(ctx context.Context, table, column, definition string) e
 	if present > 0 {
 		return nil
 	}
-	// Identifiers cannot be bound as parameters, and all three arguments are
-	// compile-time constants from this file, never user input.
 	stmt := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, definition)
 	if _, err := db.ExecContext(ctx, stmt); err != nil {
 		return fmt.Errorf("adding %s.%s: %w", table, column, err)

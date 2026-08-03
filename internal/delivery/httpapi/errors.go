@@ -33,8 +33,6 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	}
 }
 
-// writeError maps domain and application failures onto status codes in one
-// place so handlers stay free of error plumbing.
 func writeError(w http.ResponseWriter, err error) {
 	var validation plan.ValidationErrors
 	if errors.As(err, &validation) {

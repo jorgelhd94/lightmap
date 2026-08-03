@@ -36,7 +36,6 @@ func (e *FieldError) Error() string {
 func (e *FieldError) Unwrap() error { return e.cause }
 
 // ValidationErrors carries every problem found in one pass so the agent can fix
-// them all at once instead of rediscovering them one call at a time.
 type ValidationErrors []*FieldError
 
 func (v ValidationErrors) Error() string {
@@ -59,8 +58,6 @@ type validationCollector struct {
 	errs ValidationErrors
 }
 
-// fieldMessage unwraps a FieldError down to its message, so re-reporting one
-// under a different field does not stack two field names into the text.
 func fieldMessage(err error) string {
 	var fieldErr *FieldError
 	if errors.As(err, &fieldErr) {

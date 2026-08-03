@@ -3,9 +3,6 @@ import remarkGfm from 'remark-gfm'
 
 import { cn } from '@/lib/utils'
 
-// Prose inside typed blocks is markdown, which is what gives plans their bold
-// lead-ins and inline code chips. Raw HTML is never enabled: react-markdown
-// ignores it without rehype-raw, so nothing the agent writes can execute.
 export function Markdown({
   children,
   className,

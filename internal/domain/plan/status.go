@@ -57,8 +57,6 @@ func (s Status) CanTransitionTo(to Status) error {
 	return fmt.Errorf("%w: %s -> %s", ErrTransitionDenied, s, to)
 }
 
-// AllowsEditing reports whether the agent may still rewrite the plan. Editing an
-// approved plan would make the approval meaningless, so it is refused.
 func (s Status) AllowsEditing() bool {
 	return s == StatusDraft || s == StatusInReview || s == StatusChangesRequested
 }

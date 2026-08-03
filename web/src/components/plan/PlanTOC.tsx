@@ -15,8 +15,6 @@ interface PlanTOCProps {
   onJump: (id: string) => void
 }
 
-// A spine rather than a list: the dots and the connecting line make it read as
-// the order of the work, which is what the plan actually is.
 export function PlanTOC({ entries, activeId, onJump }: PlanTOCProps) {
   const activeIndex = entries.findIndex((entry) => entry.id === activeId)
 

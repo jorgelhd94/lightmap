@@ -15,8 +15,6 @@ interface OpenQuestionBlockProps {
   onAnswer?: (blockId: string, answer: string) => void
 }
 
-// Answering writes back onto the block, so the decision travels with the
-// question and the agent reads it where it asked.
 export function OpenQuestionBlock({
   payload,
   blockId,

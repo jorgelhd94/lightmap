@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 
-// Tracks which section is currently under the reader so the side nav can follow
-// along. Observes the whole list at once instead of measuring on every scroll.
 export function useActiveSection(ids: string[], root: HTMLElement | null): string | null {
   const [active, setActive] = useState<string | null>(ids[0] ?? null)
   const key = ids.join('|')

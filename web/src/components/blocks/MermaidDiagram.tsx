@@ -13,8 +13,7 @@ function loadMermaid() {
     mermaidReady = import('mermaid').then(({ default: mermaid }) => {
       mermaid.initialize({
         startOnLoad: false,
-        // strict disables HTML labels and click handlers: the agent supplies
-        // diagram syntax, never markup that could execute.
+        // strict disables HTML labels and click handlers in agent-supplied syntax.
         securityLevel: 'strict',
         theme: 'dark',
         darkMode: true,

@@ -12,8 +12,6 @@ export function OpenQuestionForm({ value, onChange }: BlockFormProps<OpenQuestio
   const options = value.options ?? []
 
   const setOptions = (next: string[]) => {
-    // The server rejects a `recommended` that is not one of `options`, so drop
-    // it here rather than let the reviewer discover that on save.
     const recommended = value.recommended && next.includes(value.recommended)
       ? value.recommended
       : undefined

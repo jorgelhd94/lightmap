@@ -12,14 +12,12 @@ import (
 )
 
 type Server struct {
-	plans   *app.PlanService
-	users   *app.UserService
-	sources app.SourceRepository
-	repo    app.UserRepository
-	clock   app.Clock
-	version string
-	// Login every call is recorded under. There is no authentication: lighten
-	// runs on the machine of the person using it, and a plan needs an author.
+	plans      *app.PlanService
+	users      *app.UserService
+	sources    app.SourceRepository
+	repo       app.UserRepository
+	clock      app.Clock
+	version    string
 	agentLogin string
 }
 
@@ -42,8 +40,6 @@ func (s *Server) userNames(ctx context.Context) map[string]string {
 	return names
 }
 
-// Handler resolves the caller before the protocol layer sees the request, then
-// builds a server whose tools already know who is writing.
 func (s *Server) Handler() http.Handler {
 	inner := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		caller, ok := callerFrom(r.Context())

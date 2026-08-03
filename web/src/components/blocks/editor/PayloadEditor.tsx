@@ -15,8 +15,6 @@ interface PayloadEditorProps<T> {
   onCancel: () => void
 }
 
-// The JSON tab is always present: the server validates both paths through the
-// same ValidateBlockPayload, so a form is an affordance, never the only way in.
 export function PayloadEditor<T>({
   initial,
   Form,
@@ -76,8 +74,7 @@ export function PayloadEditor<T>({
         )}
 
         <TabsContent value="json" className="min-h-0 flex-1 pt-3 data-[state=active]:flex">
-          {/* field-sizing-fixed undoes the shadcn default, which grows the
-              textarea to fit its content and would push it out of the dialog. */}
+          {/* field-sizing-fixed: the shadcn default grows to fit content and escapes the dialog. */}
           <Textarea
             value={json}
             onChange={(event) => editJson(event.target.value)}

@@ -11,8 +11,6 @@ interface StepOverviewProps {
   onJumpToStep: (stepId: string) => void
 }
 
-// The order of work as a graph, not as a list: which steps block which. Clicking
-// a node jumps to that step's section rather than opening a separate surface.
 export function StepOverview({ steps, activeStepId, onJumpToStep }: StepOverviewProps) {
   const layout = useMemo(() => layoutStepGraph(steps), [steps])
 
@@ -76,7 +74,7 @@ export function StepOverview({ steps, activeStepId, onJumpToStep }: StepOverview
             <span className={cn('w-1 shrink-0', RISK_META[step.risk].bar)} aria-hidden />
             <span className="flex min-w-0 flex-col justify-center gap-0.5 px-2.5 py-1">
               <span className="tabular font-mono text-2xs text-ink-3">
-                {index + 1} · {step.id}
+                Step {index + 1}
               </span>
               <span className="line-clamp-2 text-xs font-medium leading-tight text-ink">
                 {step.title}

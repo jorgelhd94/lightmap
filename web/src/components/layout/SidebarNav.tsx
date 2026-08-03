@@ -1,4 +1,4 @@
-import { Archive, Inbox, Layers, Plug, Search } from 'lucide-react'
+import { Archive, Inbox, Layers, PanelLeftClose, Plug, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { usePlans, useSources } from '@/api/queries'
@@ -7,6 +7,7 @@ import { BrandMark } from '@/components/layout/BrandMark'
 import { NavItem } from '@/components/layout/NavItem'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ARCHIVED_HREF, planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
 
@@ -21,9 +22,10 @@ function SectionLabel({ children }: { children: string }) {
 interface SidebarNavProps {
   onOpenSearch: () => void
   onNavigate?: () => void
+  onCollapse?: () => void
 }
 
-export function SidebarNav({ onOpenSearch, onNavigate }: SidebarNavProps) {
+export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavProps) {
   const { data: plans, isPending } = usePlans({})
   const { data: archived } = usePlans({ archived: true })
   const { data: sources } = useSources()
@@ -35,8 +37,23 @@ export function SidebarNav({ onOpenSearch, onNavigate }: SidebarNavProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center px-4">
-        <BrandMark />
+      <div className="flex h-14 shrink-0 items-center gap-2 pl-4 pr-2">
+        <BrandMark className="min-w-0 flex-1" />
+        {onCollapse && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={onCollapse}
+                className="shrink-0 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <PanelLeftClose className="size-4" />
+                <span className="sr-only">Hide navigation</span>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Hide navigation · ⌘B</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       <div className="px-2.5 pb-2">

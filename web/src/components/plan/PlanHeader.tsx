@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CircleSlash,
   Lock,
+  MessageSquarePlus,
   MoreHorizontal,
   Send,
   Trash2,
@@ -28,18 +29,20 @@ interface PlanHeaderProps {
   pending: boolean
   onPublish: () => void
   onDecide: (decision: Decision) => void
+  onComment: () => void
+  unresolved: number
   onArchive: () => void
   onUnarchive: () => void
   onDelete: () => void
 }
 
-// Every button here comes from plan.actions, which the server derives from the
-// lifecycle. The UI renders what it is told is legal; it does not decide.
 export function PlanHeader({
   plan,
   pending,
   onPublish,
   onDecide,
+  onComment,
+  unresolved,
   onArchive,
   onUnarchive,
   onDelete,
@@ -110,6 +113,22 @@ export function PlanHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {actions.canComment && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-1.5 text-ink-2" onClick={onComment}>
+                  <MessageSquarePlus className="size-4" />
+                  <span className="hidden sm:inline">Comment</span>
+                  {unresolved > 0 && (
+                    <span className="tabular rounded bg-brand-soft px-1.5 text-2xs font-medium text-brand-hi">
+                      {unresolved}
+                    </span>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Comment on the plan as a whole</TooltipContent>
+            </Tooltip>
+          )}
           {actions.canPublish && (
             <Button size="sm" disabled={pending} onClick={onPublish}>
               <Send className="size-3.5" />
@@ -151,8 +170,6 @@ export function PlanHeader({
             </Button>
           )}
 
-          {/* Rejecting and archiving both take a plan out of play, so they stay
-              one level away from the clicks people make dozens of times a day. */}
           {hasOverflow && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

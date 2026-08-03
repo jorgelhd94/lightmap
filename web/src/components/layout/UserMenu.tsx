@@ -38,8 +38,6 @@ export function UserMenu() {
           <span className="font-mono text-2xs font-normal text-ink-3">{user.githubLogin}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {/* Honest about where identity comes from today: the server stamps every
-            UI action with LIGHTEN_LOCAL_USER until the GitHub App lands. */}
         <DropdownMenuItem disabled className="gap-2 text-2xs">
           <Lock className="size-3.5" />
           Local identity · GitHub sign-in pending

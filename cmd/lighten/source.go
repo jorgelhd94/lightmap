@@ -12,10 +12,6 @@ import (
 	"github.com/jorgelhd94/lighten/internal/domain/source"
 )
 
-// A plan has to hang off a source, and until the indexer lands there is nothing
-// that discovers one. Without this command a clean install has nowhere to put a
-// plan, and `seed` — which drags four demo plans along — is not an answer for
-// real use.
 func runSource(args []string) error {
 	if len(args) == 0 {
 		return errors.New("usage: lighten source <add|list>")

@@ -9,8 +9,6 @@ import (
 const MaxCommentLen = 8000
 
 // Comment is anchored as tightly as the author managed: to a block, to a step,
-// or to the plan as a whole. The anchor is what lets the agent fix the right
-// thing instead of re-reading the whole plan.
 type Comment struct {
 	ID         string
 	PlanID     string

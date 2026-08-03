@@ -26,29 +26,24 @@ func (r Risk) Validate() error {
 }
 
 // IDMinter keeps identifier generation out of the domain while letting the
-// domain decide when a new identity is needed.
 type IDMinter func() string
 
 type Plan struct {
-	ID       string
-	SourceID string
-	Title    string
-	Summary  string
-	// Language the prose is written in, as a BCP 47 tag. The code, the tool
-	// surface and the UI chrome stay English; this is the reviewer's language.
+	ID           string
+	SourceID     string
+	Title        string
+	Summary      string
 	Language     string
 	Status       Status
 	CreatedBy    string
 	AgentSession string
 	DecidedBy    string
 	DecidedAt    *time.Time
-	// Set when the plan is put away. Orthogonal to Status: an archived plan
-	// keeps the decision it records, it just stops being live.
-	ArchivedAt *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	Steps      []Step
-	Blocks     []Block
+	ArchivedAt   *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Steps        []Step
+	Blocks       []Block
 }
 
 type Step struct {
@@ -202,9 +197,6 @@ func (p StepPatch) isEmpty() bool {
 		p.Refs == nil && p.ParentIDs == nil && p.Blocks == nil
 }
 
-// UpdateStep rewrites one step and, when the patch carries them, the blocks
-// anchored to it. The whole plan is re-validated afterwards because a parent
-// change can turn a valid DAG into a cycle.
 func (p *Plan) UpdateStep(stepID string, patch StepPatch, mintBlockID IDMinter, now time.Time) (*Step, error) {
 	if err := p.assertLive(); err != nil {
 		return nil, err
@@ -286,8 +278,6 @@ func (p *Plan) UpdateStep(stepID string, patch StepPatch, mintBlockID IDMinter, 
 	return updated, nil
 }
 
-// AnswerQuestion records the reviewer's decision on the block itself, so the
-// answer travels with the question instead of living in a separate thread.
 func (p *Plan) AnswerQuestion(blockID, answer string, now time.Time) (*Block, error) {
 	if err := p.assertLive(); err != nil {
 		return nil, err
@@ -326,9 +316,6 @@ func (p *Plan) AnswerQuestion(blockID, answer string, now time.Time) (*Block, er
 	return nil, fmt.Errorf("%w: block %q", ErrNotFound, blockID)
 }
 
-// ReplaceBlockPayload lets a reviewer correct a block in place. The payload goes
-// through the same validation the agent's does, so the UI cannot smuggle in a
-// shape the renderers do not understand.
 func (p *Plan) ReplaceBlockPayload(blockID string, payload json.RawMessage, now time.Time) (*Block, error) {
 	if err := p.assertLive(); err != nil {
 		return nil, err

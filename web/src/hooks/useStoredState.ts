@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 
-/**
- * A preference that outlives the page, shared by every component using the same
- * key — a diagram style toggled on one block applies to the whole document.
- */
 export function useStoredState<T extends string>(
   key: string,
   fallback: T,

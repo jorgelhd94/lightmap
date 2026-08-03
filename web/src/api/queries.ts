@@ -49,8 +49,6 @@ export function useCurrentUser() {
   return useQuery({ queryKey: queryKeys.me, queryFn: fetchCurrentUser })
 }
 
-// Every mutation refreshes the plan and the list: status, counters and the
-// available actions all move together, and the server is the one that decides them.
 function useInvalidatePlan(planId: string) {
   const client = useQueryClient()
   return () => {
@@ -91,11 +89,7 @@ export function useUnarchivePlan(planId: string) {
   })
 }
 
-/**
- * Only the lists are refreshed. The deleted plan's own cache entry is left to
- * expire: dropping it while the detail view is still mounted makes that view
- * refetch a plan the server no longer has, which is a guaranteed 404.
- */
+// The plan cache entry is left to expire: dropping it re-triggers a fetch of a deleted plan.
 export function useDeletePlan(planId: string) {
   const client = useQueryClient()
   return useMutation({

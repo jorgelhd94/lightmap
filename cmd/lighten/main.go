@@ -93,8 +93,6 @@ func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 	return cfg, nil
 }
 
-// services is the composition root: the only place that knows which concrete
-// implementation sits behind each port.
 type services struct {
 	db       *sqlite.DB
 	plans    *app.PlanService

@@ -89,8 +89,6 @@ func writeStepsAndBlocks(ctx context.Context, tx *sql.Tx, p *plan.Plan) error {
 	return nil
 }
 
-// detachOrphanedComments keeps feedback visible when a revision replaced the
-// block or step it was anchored to, instead of leaving it pointing at nothing.
 func detachOrphanedComments(ctx context.Context, tx *sql.Tx, p *plan.Plan) error {
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE comments SET block_id = ''
@@ -107,8 +105,6 @@ func detachOrphanedComments(ctx context.Context, tx *sql.Tx, p *plan.Plan) error
 	return nil
 }
 
-// Delete relies on the ON DELETE CASCADE declared on plan_steps, plan_blocks
-// and comments, so the plan and everything anchored to it go in one statement.
 func (r *PlanRepo) Delete(ctx context.Context, id string) error {
 	res, err := r.db.ExecContext(ctx, `DELETE FROM plans WHERE id = ?`, id)
 	if err != nil {

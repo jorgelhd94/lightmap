@@ -20,7 +20,7 @@ export function describeAnchor(plan: Plan, anchor: CommentAnchor): AnchorDescrip
 
   if (anchor.kind === 'step') {
     const step = plan.steps.find((candidate) => candidate.id === anchor.stepId)
-    return { label: `Step ${anchor.stepId}`, detail: step?.title }
+    return { label: step ? `Step ${step.position + 1}` : "Step", detail: step?.title }
   }
 
   const block = plan.blocks.find((candidate) => candidate.id === anchor.blockId)
@@ -28,7 +28,7 @@ export function describeAnchor(plan: Plan, anchor: CommentAnchor): AnchorDescrip
 
   const label = BLOCK_META[block.type].label
   const step = plan.steps.find((candidate) => candidate.id === block.stepId)
-  return { label, detail: step ? `Step ${step.id} · ${step.title}` : plan.title }
+  return { label, detail: step ? `Step ${step.position + 1} · ${step.title}` : plan.title }
 }
 
 /** The payload the API expects: a block comment carries its step for free. */

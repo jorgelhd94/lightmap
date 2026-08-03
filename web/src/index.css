@@ -19,9 +19,13 @@
   --line: oklch(0.268 0.013 267);
   --line-strong: oklch(0.338 0.015 267);
 
+  /* Measured against --surface: ink 16.9:1, ink-2 9.9:1, ink-3 6.0:1. ink-3 used
+     to sit at 4.2:1, under the 4.5 AA needs for body text, and ink-2 read washed
+     out over a paragraph even though it passed. Long prose is what this app is,
+     so the ramp is lighter than a dark theme usually gets away with. */
   --ink: oklch(0.968 0.004 267);
-  --ink-2: oklch(0.735 0.016 267);
-  --ink-3: oklch(0.575 0.018 267);
+  --ink-2: oklch(0.800 0.016 267);
+  --ink-3: oklch(0.660 0.018 267);
 
   --brand: oklch(0.671 0.163 271);
   --brand-hi: oklch(0.755 0.145 271);

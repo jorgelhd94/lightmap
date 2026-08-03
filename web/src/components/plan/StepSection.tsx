@@ -1,8 +1,8 @@
+import { ClampedProse } from '@/components/common/ClampedProse'
 import { CornerDownRight } from 'lucide-react'
 
 import type { PlanBlock, PlanComment, PlanStep } from '@/api/types'
 import type { CommentAnchor } from '@/components/comments/anchor'
-import { Markdown } from '@/components/common/Markdown'
 import { BlockWithComments } from '@/components/plan/BlockWithComments'
 import { CommentThread } from '@/components/plan/CommentThread'
 import { RiskBadge } from '@/components/plans/RiskBadge'
@@ -25,8 +25,6 @@ interface StepSectionProps {
   onEditBlock: (block: PlanBlock) => void
 }
 
-// The numbered node and the line running out of its bottom are what turn a
-// stack of headings into a visible order of work.
 export function StepSection({
   step,
   index,
@@ -68,12 +66,13 @@ export function StepSection({
           <h2 className="text-base font-semibold leading-snug tracking-tight text-ink">
             {step.title}
           </h2>
-          <span className="font-mono text-2xs text-ink-3">{step.id}</span>
           {step.risk !== 'low' && <RiskBadge risk={step.risk} compact />}
         </div>
 
         {step.rationale && (
-          <Markdown className="max-w-prose text-sm text-ink-2">{step.rationale}</Markdown>
+          <ClampedProse lines={3} className="max-w-prose text-sm text-ink-2">
+            {step.rationale}
+          </ClampedProse>
         )}
 
         {(parents.length > 0 || children.length > 0 || step.refs.length > 0) && (
@@ -81,14 +80,12 @@ export function StepSection({
             {parents.length > 0 && (
               <span className="inline-flex items-center gap-1">
                 <CornerDownRight className="size-3" aria-hidden />
-                after{' '}
-                <span className="font-mono text-ink-2">{parents.map((s) => s.id).join(', ')}</span>
+                after <span className="text-ink-2">{stepNumbers(parents)}</span>
               </span>
             )}
             {children.length > 0 && (
               <span>
-                unblocks{' '}
-                <span className="font-mono text-ink-2">{children.map((s) => s.id).join(', ')}</span>
+                unblocks <span className="text-ink-2">{stepNumbers(children)}</span>
               </span>
             )}
             {step.refs.map((ref) => (
@@ -133,4 +130,9 @@ export function StepSection({
       </div>
     </section>
   )
+}
+
+function stepNumbers(steps: PlanStep[]): string {
+  const numbers = steps.map((step) => step.position + 1).sort((a, b) => a - b)
+  return `step${numbers.length > 1 ? 's' : ''} ${numbers.join(', ')}`
 }

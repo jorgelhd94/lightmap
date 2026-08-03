@@ -9,9 +9,7 @@ import (
 
 var ErrNotFound = errors.New("source not found")
 
-// Kind mirrors the three origins of code the system indexes. The plan viewer
-// only needs a source to exist and be nameable; the indexer arrives with the
-// code map.
+// Kind mirrors the three origins of code the system indexes.
 type Kind string
 
 const (

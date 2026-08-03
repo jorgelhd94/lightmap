@@ -12,8 +12,6 @@ import (
 	"github.com/jorgelhd94/lighten/internal/domain/source"
 )
 
-// runSeed fills an empty database with the design-doc example so the plan
-// viewer can be looked at without wiring an agent first.
 func runSeed(args []string) error {
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	sourceName := fs.String("source", "payments", "name of the demo source")
@@ -197,9 +195,6 @@ func runSeed(args []string) error {
 		return err
 	}
 
-	// Written in Spanish on purpose: the plan is prose for the reviewer, so it
-	// follows the language they speak, while identifiers and paths stay as they
-	// are in the codebase. The chrome around it stays English either way.
 	translated, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
 		SourceID: src.ID,
 		Title:    "Reintentar los webhooks con retroceso exponencial",

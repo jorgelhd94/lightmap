@@ -9,14 +9,11 @@ declare global {
 type Excalidraw = typeof import('@excalidraw/excalidraw')
 type MermaidToExcalidraw = typeof import('@excalidraw/mermaid-to-excalidraw')
 
-// Excalidraw is far heavier than mermaid, so it loads only when a reviewer
-// actually asks for the sketch rendering, and only once per session.
 let toolkit: Promise<[Excalidraw, MermaidToExcalidraw]> | null = null
 
 function loadToolkit() {
   if (!toolkit) {
-    // Without this the handwriting fonts are fetched from a CDN at export time;
-    // the server runs on a private network, so they are served from the binary.
+    // Without this the handwriting fonts are fetched from a CDN at export time.
     window.EXCALIDRAW_ASSET_PATH = `${window.location.origin}/`
     toolkit = Promise.all([
       import('@excalidraw/excalidraw'),
@@ -26,13 +23,6 @@ function loadToolkit() {
   return toolkit
 }
 
-/**
- * Renders the same validated Mermaid source as a hand-drawn diagram.
- *
- * The stored payload never changes: Excalidraw is a renderer here, not an
- * authoring format, which keeps the "nothing the agent writes is executed" rule
- * intact — the input is still Mermaid syntax that the domain has validated.
- */
 export function SketchDiagram({
   source,
   onFailure,

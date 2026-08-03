@@ -122,9 +122,7 @@ type notePayload struct {
 	Text string `json:"text"`
 }
 
-// DiagramMermaid is the only accepted diagram dialect. It is declarative text
-// rendered client-side with scripting disabled; accepting raw HTML or SVG here
-// would reintroduce the executable content the typed-block design rules out.
+// DiagramMermaid is the only accepted diagram dialect.
 const DiagramMermaid = "mermaid"
 
 type diagramPayload struct {
@@ -180,8 +178,6 @@ type fileTreePayload struct {
 }
 
 // ValidateBlockPayload rejects anything the UI could not render and returns the
-// canonical form that gets persisted, so defaults are applied once here rather
-// than in every consumer.
 func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage, error) {
 	switch kind {
 	case BlockOpenQuestion:
@@ -434,8 +430,6 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 				return nil, newFieldError(fmt.Sprintf("fields[%d].fk", i),
 					fmt.Sprintf("must be at most %d characters", MaxRefLen), nil)
 			}
-			// A nullable primary key is not a thing, so renderers never have to
-			// decide what that would mean.
 			if p.Fields[i].PK {
 				p.Fields[i].Required = true
 			}

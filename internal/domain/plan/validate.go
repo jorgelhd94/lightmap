@@ -38,14 +38,9 @@ type BlockDraft struct {
 	Type    BlockType
 	Payload json.RawMessage
 
-	// id carries the identity of an already persisted block through a revision
-	// so that comments anchored to it keep pointing at the same thing.
 	id string
 }
 
-// Validate normalizes the draft in place and reports every problem at once.
-// Nothing downstream re-checks these invariants, so a draft that survives this
-// call is renderable by the UI as it stands.
 func (d *Draft) Validate() error {
 	var c validationCollector
 
@@ -171,9 +166,6 @@ func (d *Draft) validateBlock(c *validationCollector, i int, known map[string]bo
 	b.Payload = normalized
 }
 
-// TopologicalOrder returns step ids with every parent before its children,
-// keeping declaration order among independent steps so the rendered DAG is
-// stable across reloads.
 func (d *Draft) TopologicalOrder() ([]string, error) {
 	indegree := make(map[string]int, len(d.Steps))
 	children := make(map[string][]string, len(d.Steps))

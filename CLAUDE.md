@@ -108,9 +108,11 @@ The theme lives entirely in [web/src/index.css](web/src/index.css) and is **dark
 
 Write self-explanatory code instead of explaining code. Comments are the exception, not the habit.
 
+**A comment is one line.** Multi-line explanatory paragraphs are banned — nobody reads them, and the rationale they carry belongs in the commit message or in this file. If you are about to write three lines of prose above a function, write none and put it in the commit instead.
+
 - No comments that restate what the line already says, no section-divider banners, no narration of obvious steps. If a comment is needed to make a block understandable, the usual fix is a better name or an extracted function.
-- Do comment the things the code genuinely cannot express: why a non-obvious decision was made, a VTA/SSA subtlety, a protocol or GitHub API constraint being worked around, a deliberate deviation from the design doc.
-- Keep idiomatic Go doc comments on exported identifiers — that is documentation, not commentary — and keep them to one purposeful line where possible.
+- Do comment the one thing the code genuinely cannot say: a constraint from a library or protocol, a deliberate deviation, a gotcha someone would otherwise "fix" back. One line, stating the constraint — not arguing for it.
+- Keep idiomatic Go doc comments on exported identifiers — that is documentation, not commentary — and keep them to one line.
 
 ## Commands
 

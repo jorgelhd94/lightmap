@@ -13,8 +13,6 @@ function displayName(tag: string): string {
   }
 }
 
-// Only shown when the plan is not in English: the chrome around it is, so the
-// badge exists to say "the prose below is not".
 export function LanguageBadge({ language }: { language: string }) {
   const tag = languageOverride(language)
   if (!tag) return null

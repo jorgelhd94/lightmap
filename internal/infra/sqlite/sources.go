@@ -100,11 +100,7 @@ func scanSource(row rowScanner) (*source.Source, error) {
 	return &s, nil
 }
 
-// DeleteIfEmpty refuses a source that still has plans.
-//
-// plans.source_id cascades, so an unguarded delete would silently take every
-// plan hanging off the source with it — the opposite of the two-step gate that
-// deleting a single plan goes through.
+// DeleteIfEmpty refuses a source with plans: plans.source_id cascades.
 func (r *SourceRepo) DeleteIfEmpty(ctx context.Context, id string) (int, error) {
 	var plans int
 	if err := r.db.QueryRowContext(ctx,

@@ -14,8 +14,6 @@ interface CommentThreadProps {
   onResolve: (commentId: string, reply: string) => void
 }
 
-// Collapses to a single quiet button when there is nothing to say yet, so an
-// untouched plan is not a wall of empty comment boxes.
 export function CommentThread({
   title,
   addLabel,

@@ -29,8 +29,6 @@ interface BlockRendererProps {
   onEdit?: (block: PlanBlock) => void
 }
 
-// One component per block type, dispatched exhaustively. A new block type on
-// the server fails to compile here until it gets its own renderer.
 export function BlockRenderer({
   block,
   commentCount = 0,
@@ -41,8 +39,6 @@ export function BlockRenderer({
   onAnswer,
   onEdit,
 }: BlockRendererProps) {
-  // A callout is prose with a coloured rail; wrapping it in the block chrome
-  // would bury the one line it exists to shout.
   if (block.type === 'callout') {
     return <CalloutBlock payload={block.payload} />
   }

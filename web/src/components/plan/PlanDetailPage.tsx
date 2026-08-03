@@ -57,8 +57,6 @@ export function PlanDetailPage() {
     archive.isPending ||
     unarchive.isPending
 
-  // The three dialogs surface their own failures inline, next to the field that
-  // caused them; everything else is a banner above the document.
   const mutationError =
     decide.error ??
     publish.error ??
@@ -107,6 +105,8 @@ export function PlanDetailPage() {
         pending={mutating}
         onPublish={() => publish.mutate()}
         onDecide={(decision: Decision) => decide.mutate(decision)}
+        onComment={() => setCommenting({ kind: 'plan' })}
+        unresolved={plan.comments.filter((comment) => !comment.resolved).length}
         onArchive={() =>
           archive.mutate(undefined, { onSuccess: () => toast.success('Plan archived') })
         }

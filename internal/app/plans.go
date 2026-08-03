@@ -184,8 +184,6 @@ func (s *PlanService) UnarchivePlan(ctx context.Context, id string) (*plan.Plan,
 	return p, nil
 }
 
-// DeletePlan is the only destructive operation in the product, so it insists on
-// a prior decision to archive rather than trusting a single confirmation click.
 func (s *PlanService) DeletePlan(ctx context.Context, id string) error {
 	p, err := s.GetPlan(ctx, id)
 	if err != nil {

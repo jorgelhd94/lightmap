@@ -80,8 +80,6 @@ interface BlockPayloadEditorProps {
   onCancel: () => void
 }
 
-// Switching on the block type is what keeps each form typed to its own payload:
-// inside every arm `block.payload` is narrowed, so no cast is needed anywhere.
 function BlockPayloadEditor({ block, pending, onSave, onCancel }: BlockPayloadEditorProps) {
   const shared = { pending, onSave, onCancel }
 

@@ -1,9 +1,9 @@
+import { ClampedProse } from '@/components/common/ClampedProse'
 import { FileText } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import type { Plan, PlanBlock } from '@/api/types'
 import type { CommentAnchor } from '@/components/comments/anchor'
-import { Markdown } from '@/components/common/Markdown'
 import { BlockWithComments } from '@/components/plan/BlockWithComments'
 import { CommentThread } from '@/components/plan/CommentThread'
 import { OpenQuestionsSection } from '@/components/plan/OpenQuestionsSection'
@@ -71,8 +71,6 @@ export function PlanDocument({
   return (
     <div ref={setScroller} className="h-full overflow-y-auto">
       <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-x-10 px-6 pb-32 pt-8 lg:grid-cols-[minmax(0,1fr)_14rem]">
-        {/* The prose is in whatever language the reviewer asked for, so it
-            carries its own lang for hyphenation and screen readers. */}
         <article className="min-w-0 space-y-8" lang={languageOverride(plan.language)}>
           <section id="overview" className="relative scroll-mt-6 space-y-4 pl-11">
             <span className="absolute -bottom-8 left-[0.9375rem] top-9 w-px bg-line" aria-hidden />
@@ -86,7 +84,9 @@ export function PlanDocument({
             <header className="min-h-8">
               <h2 className="text-base font-semibold tracking-tight text-ink">Overview</h2>
               {plan.summary && (
-                <Markdown className="mt-2 max-w-prose text-sm text-ink-2">{plan.summary}</Markdown>
+                <ClampedProse lines={4} className="mt-2 max-w-prose text-sm text-ink-2">
+                  {plan.summary}
+                </ClampedProse>
               )}
             </header>
 
@@ -146,6 +146,7 @@ export function PlanDocument({
 
           <OpenQuestionsSection
             questions={questions}
+            steps={plan.steps}
             comments={plan.comments}
             pending={pending}
             onJumpToBlock={(blockId) => {

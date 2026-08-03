@@ -20,8 +20,6 @@ type RouterConfig struct {
 func NewRouter(cfg RouterConfig) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	// RealIP is deliberately not used: it trusts X-Forwarded-For unconditionally,
-	// and nothing here needs the client address.
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(30 * time.Second))
 
@@ -64,8 +62,6 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	return r
 }
 
-// spaHandler serves the embedded build and falls back to index.html so client
-// side routes survive a reload.
 func spaHandler(ui fs.FS) http.HandlerFunc {
 	files := http.FileServer(http.FS(ui))
 
@@ -78,8 +74,6 @@ func spaHandler(ui fs.FS) http.HandlerFunc {
 			serveIndex(w, r, ui)
 			return
 		}
-		// Both are content-addressed: hashed bundle names, and Excalidraw font
-		// files that carry their own digest.
 		if strings.HasPrefix(requested, "assets/") || strings.HasPrefix(requested, "fonts/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}

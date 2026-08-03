@@ -59,8 +59,6 @@ type commentResponse struct {
 	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 }
 
-// availableActions keeps the lifecycle rules in the domain: the UI renders the
-// buttons it is told about instead of reimplementing the state machine.
 type availableActions struct {
 	CanPublish        bool `json:"canPublish"`
 	CanApprove        bool `json:"canApprove"`
@@ -68,14 +66,10 @@ type availableActions struct {
 	CanReject         bool `json:"canReject"`
 	CanMarkDone       bool `json:"canMarkDone"`
 	CanComment        bool `json:"canComment"`
-	// Commenting outlives editing: an approved plan still takes feedback, but
-	// nobody may rewrite its blocks, or the approval would mean nothing.
-	CanEditBlocks bool `json:"canEditBlocks"`
-	CanArchive    bool `json:"canArchive"`
-	CanUnarchive  bool `json:"canUnarchive"`
-	// Only ever true for an archived plan: deleting is gated on that separate,
-	// earlier decision rather than on one confirmation click.
-	CanDelete bool `json:"canDelete"`
+	CanEditBlocks     bool `json:"canEditBlocks"`
+	CanArchive        bool `json:"canArchive"`
+	CanUnarchive      bool `json:"canUnarchive"`
+	CanDelete         bool `json:"canDelete"`
 }
 
 type planResponse struct {
@@ -219,8 +213,6 @@ func toComments(comments []plan.Comment, names nameLookup) []commentResponse {
 	return out
 }
 
-// An archived plan offers nothing but coming back or going away for good, so
-// the flag short-circuits every other action rather than being AND-ed into each.
 func actionsFor(p *plan.Plan) availableActions {
 	if p.IsArchived() {
 		return availableActions{CanUnarchive: true, CanDelete: p.CanDelete()}

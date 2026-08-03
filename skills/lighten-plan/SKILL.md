@@ -56,6 +56,28 @@ Call `create_plan` with `publish: true` so it lands in the human's review queue 
 The tool's own description carries the field-level schema; what follows is how to make a
 plan worth someone's time.
 
+**Write it to be scanned.** A reviewer gives a plan ninety seconds before deciding whether
+to trust it. Prose is the most expensive thing on the page and the first thing they skip.
+
+| Field | Budget |
+|---|---|
+| `summary` | 3 sentences. The problem, then the outcome. |
+| step `title` | Under 60 characters, no trailing period. |
+| step `rationale` | One sentence. Two if the *why* genuinely needs it. |
+| block prose | One or two sentences, then let the block do the work. |
+
+Three rules that do most of the compressing:
+
+1. **If you are explaining a mechanism, you wanted a block.** A `diagram`, a `data_model`, a
+   `code` snippet or a `diff` says it faster and is what gets looked at first.
+2. **Never restate a block in prose.** The rationale says *why the step exists*; the blocks
+   show *what it does*. Saying both doubles the length and halves the trust.
+3. **Cut every sentence that would survive being deleted.** No "note that", no hedging, no
+   recap of what the reader just read.
+
+Step ids (`s1`, `s2`) are your handle for `update_plan_step` and for comment anchors. **The
+reviewer never sees them**, so never write one into prose — name the step instead.
+
 **Steps are the order of the work.** Each is one reviewable decision, not one commit. Use
 `parents` to say what blocks what — the UI draws it as a graph, so a step with no parents
 reads as "can start now". Set `risk` honestly; `high` on the one step that touches money,

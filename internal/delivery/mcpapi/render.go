@@ -11,17 +11,12 @@ import (
 	"github.com/jorgelhd94/lighten/internal/domain/source"
 )
 
-// Everything here renders for an LLM reading window: short lines, no
-// decoration, and no JSON the agent would have to parse back.
-
 func renderPlan(p *plan.Plan, src *source.Source, comments []plan.Comment, names map[string]string, url string, now time.Time) string {
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "plan %s %q [%s]\n", p.ID, p.Title, p.Status)
 	fmt.Fprintf(&b, "source: %s\n", renderSourceLine(src))
 	fmt.Fprintf(&b, "url: %s\n", url)
-	// Echoed back so a later session revising this plan keeps writing in the
-	// language the reviewer already agreed to read.
 	if p.Language != "" && p.Language != plan.DefaultLanguage {
 		fmt.Fprintf(&b, "language: %s\n", p.Language)
 	}
@@ -131,9 +126,6 @@ func renderFileMap(fields map[string]any) string {
 	}
 	return strings.Join(parts, "; ")
 }
-
-// These keep block summaries to one line each: the agent gets the shape of the
-// plan, and reads a specific block only when it needs the detail.
 
 func summarize(preferred, fallback string) string {
 	value := preferred

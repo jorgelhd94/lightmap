@@ -21,15 +21,12 @@ type PlanFilter struct {
 	SourceID string
 	Statuses []plan.Status
 	Query    string
-	// Archived plans are out of the way by default; asking for them is a
-	// deliberate act, both in the UI and over MCP.
 	Archived bool
 	Limit    int
 	Offset   int
 }
 
 // PlanSummary is what the list view needs; loading whole plans to render a list
-// is the kind of waste this project exists to avoid.
 type PlanSummary struct {
 	ID                 string
 	SourceID           string
@@ -59,8 +56,6 @@ type PlanRepository interface {
 	Get(ctx context.Context, id string) (*plan.Plan, error)
 	Save(ctx context.Context, p *plan.Plan) error
 	List(ctx context.Context, f PlanFilter) ([]PlanSummary, error)
-	// Delete removes the plan and everything anchored to it. The use case, not
-	// the repository, is what enforces that it was archived first.
 	Delete(ctx context.Context, id string) error
 }
 

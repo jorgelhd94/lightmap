@@ -1,5 +1,3 @@
-// Package ui carries the built frontend into the binary. The Vite build writes
-// into dist/, so the frontend build must run before `go build`.
 package ui
 
 import (

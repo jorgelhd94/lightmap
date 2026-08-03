@@ -23,9 +23,6 @@ interface CommentDialogProps {
   onClose: () => void
 }
 
-// One dialog for every anchor, rather than a composer inlined at each of the
-// three levels: the reviewer always gets the same box, and it says out loud
-// which part of the plan the comment will hang off.
 export function CommentDialog({
   plan,
   anchor,
