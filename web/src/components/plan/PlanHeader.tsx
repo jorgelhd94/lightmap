@@ -3,6 +3,8 @@ import {
   ArchiveRestore,
   ArrowLeft,
   CircleSlash,
+  ClipboardCopy,
+  Download,
   Lock,
   MessageSquarePlus,
   MoreHorizontal,
@@ -19,9 +21,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { usePlanExport } from '@/hooks/usePlanExport'
 import { relativeTime } from '@/lib/time'
 
 interface PlanHeaderProps {
@@ -49,7 +53,7 @@ export function PlanHeader({
 }: PlanHeaderProps) {
   const { actions } = plan
   const locked = !actions.canEditBlocks && !actions.canUnarchive
-  const hasOverflow = actions.canReject || actions.canArchive
+  const exportPlan = usePlanExport(plan.id, plan.title)
 
   return (
     <header className="shrink-0 border-b border-line bg-surface/70 backdrop-blur">
@@ -170,30 +174,38 @@ export function PlanHeader({
             </Button>
           )}
 
-          {hasOverflow && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-8" disabled={pending}>
-                  <MoreHorizontal className="size-4" />
-                  <span className="sr-only">More actions</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {actions.canArchive && (
-                  <DropdownMenuItem onSelect={onArchive}>
-                    <Archive className="size-4" />
-                    Archive plan
-                  </DropdownMenuItem>
-                )}
-                {actions.canReject && (
-                  <DropdownMenuItem variant="destructive" onSelect={() => onDecide('reject')}>
-                    <CircleSlash className="size-4" />
-                    Reject plan
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8" disabled={pending}>
+                <MoreHorizontal className="size-4" />
+                <span className="sr-only">More actions</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={exportPlan.pending} onSelect={exportPlan.copy}>
+                <ClipboardCopy className="size-4" />
+                Copy as markdown
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={exportPlan.pending} onSelect={exportPlan.download}>
+                <Download className="size-4" />
+                Download .md
+              </DropdownMenuItem>
+
+              {(actions.canArchive || actions.canReject) && <DropdownMenuSeparator />}
+              {actions.canArchive && (
+                <DropdownMenuItem onSelect={onArchive}>
+                  <Archive className="size-4" />
+                  Archive plan
+                </DropdownMenuItem>
+              )}
+              {actions.canReject && (
+                <DropdownMenuItem variant="destructive" onSelect={() => onDecide('reject')}>
+                  <CircleSlash className="size-4" />
+                  Reject plan
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>

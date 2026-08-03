@@ -145,3 +145,11 @@ export function editComment(commentId: string, body: string): Promise<PlanCommen
 export function deleteComment(commentId: string): Promise<void> {
   return request<void>(`/comments/${commentId}`, { method: 'DELETE' })
 }
+
+export async function fetchPlanMarkdown(planId: string): Promise<string> {
+  const response = await fetch(`/api/plans/${planId}/markdown`)
+  if (!response.ok) {
+    throw new ApiError(response.status, `could not render the plan as markdown`)
+  }
+  return response.text()
+}

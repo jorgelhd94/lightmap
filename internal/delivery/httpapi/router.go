@@ -36,6 +36,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				r.Get("/", cfg.Handler.listPlans)
 				r.Post("/", cfg.Handler.createPlan)
 				r.Get("/{planID}", cfg.Handler.getPlan)
+				r.Get("/{planID}/markdown", cfg.Handler.getPlanMarkdown)
 				r.Post("/{planID}/publish", cfg.Handler.publishPlan)
 				r.Post("/{planID}/decision", cfg.Handler.decidePlan)
 				r.Post("/{planID}/archive", cfg.Handler.archivePlan)

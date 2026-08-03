@@ -41,8 +41,10 @@ Everything the UI derives rather than displays dies with free-form prose:
 **Keep blocks as the stored form; add markdown as a projection.** Give every block type a
 canonical markdown serialization and a parser back. Then:
 
-- Export and copy-to-clipboard (2) are a pure function of the plan — no storage change at all,
-  and worth shipping on its own before any editor exists. This is the cheap half of the ask.
+- ~~Export and copy-to-clipboard (2)~~ **done**: `plan.Markdown(sourceName)` renders the
+  canonical document, `GET /api/plans/{id}/markdown` serves it, and the plan header copies or
+  downloads it. Every block carries a `<!-- lightmap block=… -->` anchor so the parser has ids
+  to match on; the format is fixed now, and the parser is what remains.
 - The editor edits the projection and parses it back into blocks on save. Anything that does
   not round-trip is **rejected at the edge with the offending line**, the same rule
   `create_plan` already follows. The budgets, the brief and the change list all survive.
@@ -116,7 +118,34 @@ this is a tab or a second panel there, not a new layout.
 
 The owner's note that *"if it were a markdown file it would be easier to see the line number"*
 is the real dependency: line numbers need a text projection of the plan, which is item 1.
-Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
+Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then, and `Markdown()` now
+gives the text those line numbers would count.
+
+### The model to copy: a code review, not a comment box
+
+**Requested by the owner (Aug 2026).** Word and GitHub both anchor a comment to a *span of the
+document*, keep a thread under it, and — the part that matters most here — mark it **outdated**
+when the anchored text changes underneath. That is exactly the check the reviewer wants: *did
+the agent change what I asked, and did it change it correctly?* Three things are missing today:
+
+- **A quoted anchor, not just an id.** Store the text the comment was made against alongside
+  `step_id` / `block_id`. The rail then shows what was said about *what*, and the plan detail
+  can render the quote even after the block moved.
+- **Outdated.** A comment whose anchored text no longer matches is stale: the agent touched it.
+  This is derivable — `plan_changes` already records every edit with the block id — so the
+  state is computed, not stored, and cannot drift. Three states then: open, resolved, outdated.
+  Outdated is the strongest signal in the loop: it says *look here, something moved*, without
+  claiming the fix is right.
+- **Threads, not one reply.** `comments.reply` is a single string set at resolve time. A real
+  exchange needs replies as rows with an author, so the reviewer can push back on an answer and
+  the agent can respond again. That is a `comment_replies` table, or a `parent_id` on
+  `comments`; resolving stays a property of the thread, not of a message.
+
+Worth deciding together with item 1: if a comment can anchor to a line range of the markdown
+projection, the anchor has to survive re-serialization — which argues for anchoring to the
+block id *plus* a quote, and computing the line from the projection at render time rather than
+storing it.
+
 ## 4. The code map — the other half of the product
 
 Everything in idea.md §6 and the graph MCP tool family. This is the deliberate v2:

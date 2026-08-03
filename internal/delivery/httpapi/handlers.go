@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -135,6 +137,47 @@ func (h *Handler) getPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.respondWithPlan(w, r, p)
+}
+
+func (h *Handler) getPlanMarkdown(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	p, err := h.plans.GetPlan(ctx, chi.URLParam(r, "planID"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	sourceName, err := h.sourceName(ctx, p.SourceID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+markdownFilename(p)+"\"")
+	if _, err := io.WriteString(w, p.Markdown(sourceName)); err != nil {
+		slog.Error("writing markdown", "error", err)
+	}
+}
+
+// markdownFilename keeps the title recognisable while staying safe on every filesystem.
+func markdownFilename(p *plan.Plan) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(p.Title) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+	}
+	slug := strings.Trim(b.String(), "-")
+	if slug == "" {
+		slug = "plan"
+	}
+	if len(slug) > 60 {
+		slug = strings.Trim(slug[:60], "-")
+	}
+	return slug + ".md"
 }
 
 func (h *Handler) publishPlan(w http.ResponseWriter, r *http.Request) {
@@ -343,15 +386,26 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 		return
 	}
 
-	sourceName := p.SourceID
-	if src, err := h.sources.Get(ctx, p.SourceID); err == nil {
-		sourceName = src.Name
-	} else if !errors.Is(err, source.ErrNotFound) {
+	sourceName, err := h.sourceName(ctx, p.SourceID)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
 
 	writeJSON(w, http.StatusOK, toPlanResponse(p, sourceName, comments, changes, names))
+}
+
+// sourceName falls back to the id when the source is gone, so a plan still renders.
+func (h *Handler) sourceName(ctx context.Context, sourceID string) (string, error) {
+	src, err := h.sources.Get(ctx, sourceID)
+	switch {
+	case err == nil:
+		return src.Name, nil
+	case errors.Is(err, source.ErrNotFound):
+		return sourceID, nil
+	default:
+		return "", err
+	}
 }
 
 func (h *Handler) userNames(ctx context.Context) (nameLookup, error) {
