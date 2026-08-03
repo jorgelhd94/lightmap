@@ -5,7 +5,27 @@ already exists, so picking one up does not mean re-deriving the context.
 
 ---
 
-## 1. GitHub App login
+## 1. The agent cannot edit a plan-level block
+
+`update_plan_step` replaces the blocks of a **step**. Nothing in the MCP surface touches a
+block that hangs off the plan — the diagram, the data model, the API contract, the file map.
+An agent asked to rename a field therefore updates the steps and leaves the four plan-level
+blocks contradicting them, which is exactly what happened on CORE-1493.
+
+The use case already exists and is already exposed over HTTP:
+`PlanService.UpdateBlockPayload` behind `PATCH /plans/{planID}/blocks/{blockID}`, which is what
+the UI's block editor calls. This is a missing adapter, not missing behaviour — hours, not days,
+which is why it sits above the rest.
+
+Two things to decide while wiring it:
+
+- **Add and remove, not just replace.** `ReplaceBlockPayload` cannot introduce a new
+  plan-level block or drop a stale one. A revision often needs both.
+- **It must record a change.** `UpdateStep` clones, diffs and appends to `plan_changes`;
+  `UpdateBlockPayload` does none of that, so a plan-level edit is invisible in *What changed* —
+  including the ones made from the UI today. Route it through `plan.Diff` like the step path.
+
+## 2. GitHub App login
 
 The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
 The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
@@ -20,7 +40,7 @@ The UI is already shaped for it: [UserMenu.tsx](web/src/components/layout/UserMe
 the avatar and says out loud that the identity is local, and `CurrentUser.avatarUrl` is already
 on the wire and rendered through `AvatarImage`.
 
-## 2. The code map — the other half of the product
+## 3. The code map — the other half of the product
 
 Everything in idea.md §6 and the graph MCP tool family. This is the deliberate v2:
 
@@ -36,7 +56,7 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
   `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
   There is a comment marking the spot in the [Dockerfile](Dockerfile).
 
-## 3. Enforcement hook
+## 4. Enforcement hook
 
 Design doc §12, roadmap P3. `PreToolUse` on `Edit|Write|MultiEdit` asking the server whether
 the session has an approved plan.
@@ -47,7 +67,7 @@ Needs a server endpoint that answers "does agent session X have an approved plan
 Ship the **threshold** with it, not after: small diffs and whitelisted paths pass without a
 plan. Without that, process fatigue kills the tool (§15).
 
-## 4. Per-type forms for the remaining block types
+## 5. Per-type forms for the remaining block types
 
 The block editor works for every type, but only four have a hand-written form
 (`note`, `risk`, `callout`, `open_question`); the rest fall back to the JSON tab.
@@ -56,6 +76,119 @@ Adding one is a single file plus one arm in the switch in
 [BlockEditorDialog.tsx](web/src/components/blocks/editor/BlockEditorDialog.tsx) — the switch is
 what keeps each form typed to its own payload without a cast. Worth doing for `api_contract`
 and `data_model` first, which are the fiddliest to hand-edit as JSON.
+
+## 6. The plan as a document you can edit — markdown / MDX
+
+**Requested by the owner (Aug 2026), and it reopens a closed decision.** idea.md §15 says plans
+are typed JSON blocks, *never* MDX. Read this whole entry before touching anything: the rule
+exists for reasons that are still true, and there is a way to get what was asked without
+throwing them away.
+
+### What was asked
+
+1. Edit the plan by hand, and keep a changelog of those edits.
+2. Export it and copy it to the clipboard to hand to an agent.
+3. Markdown already carries mermaid and excalidraw.
+4. See the diagrams full screen, edit them like Excalidraw, export and copy them as an image —
+   the way the Obsidian plugin does it (own entry below).
+5. Reference for the rendering model: Mintlify writes MDX and shows it rendered.
+
+### What the typed blocks are actually paying for
+
+Everything the UI derives rather than displays dies with free-form prose:
+
+- [ReviewBrief](web/src/components/plan/ReviewBrief.tsx) — blast radius, where the risk is, what
+  is waiting on you — is computed from steps and block types. Over a text blob it can only guess.
+- The prose budgets (`MaxSummaryLn`, `MaxStepTitleLen`, `MaxRationaleLen`, `MaxProseLen`) are
+  enforced per field. A markdown document has no fields to bound, and the asymmetry that pushes
+  an agent from paragraphs into scannable structure goes with them.
+- *What changed* comes from `plan.Diff` over steps and blocks. Diffing markdown gives a text
+  diff, which is what the reviewer was trying to escape.
+- [planSections.ts](web/src/lib/planSections.ts) groups plan-level blocks into named sections by
+  type.
+- `step_refs` (§7) — the join that will anchor plans to graph symbols — hangs off steps.
+
+### The reconciliation worth trying first
+
+**Keep blocks as the stored form; add markdown as a projection.** Give every block type a
+canonical markdown serialization and a parser back. Then:
+
+- Export and copy-to-clipboard (2) are a pure function of the plan — no storage change at all,
+  and worth shipping on its own before any editor exists. This is the cheap half of the ask.
+- The editor edits the projection and parses it back into blocks on save. Anything that does
+  not round-trip is **rejected at the edge with the offending line**, the same rule
+  `create_plan` already follows. The budgets, the brief and the change list all survive.
+- A reviewer edit becomes a `plan_changes` row like any other, so the changelog in (1) is the
+  mechanism that already exists, with an author that is a human instead of the agent.
+
+The honest cost: one serializer plus one parser per block type, and an editor that must refuse
+constructs it cannot map. That refusal is the whole design — the moment it accepts arbitrary
+markdown, everything in the section above is gone.
+
+**The fork in the road, to be decided deliberately and not by drift:** if markdown becomes the
+source of truth and blocks are parsed out of it, the brief and the budgets become best-effort
+heuristics over text. That is a real option — it is roughly what Obsidian does — but it is a
+different product, and it should be chosen out loud rather than arrived at.
+
+### On MDX specifically
+
+Mintlify's model is not "arbitrary React in your docs": it is MDX plus a **fixed set of
+built-in components** the platform renders itself. That is exactly what LightMap's block
+renderers already are. So MDX-with-an-allowlist does not conflict with "no executable content";
+MDX-with-arbitrary-JSX does, and must stay closed. If MDX is adopted, the allowlist is the
+security boundary and belongs in the domain validation, not in the renderer.
+
+### Libraries (surveyed Aug 2026, not chosen)
+
+ProseMirror is the engine under Tiptap, Milkdown and BlockNote; Lexical is Meta's separate
+stack. For markdown-out-of-the-box with MDX support, **MDXEditor** (MIT) is the closest fit;
+**BlockNote** is the fastest route to a Notion-style block editor; **Milkdown** trades setup
+cost for plugin control. Constraints that narrow this more than the feature lists do: TypeScript
+under `strict`, bundled into `embed.FS` with **no CDN**, and styled against the tokens in
+[index.css](web/src/index.css).
+
+## 7. Diagrams: full screen, editable, exportable
+
+Asked for alongside the editor, but independent of it and shippable first.
+
+- **Full-screen view.** A diagram block opens into its own route or overlay. Nothing structural
+  is missing; it is a view.
+- **Export as PNG / SVG, copy as image.** Nearly free today —
+  [SketchDiagram.tsx](web/src/components/blocks/SketchDiagram.tsx) already calls `exportToSvg`
+  and the package also exports `exportToBlob`; copy-as-image is a `ClipboardItem` with
+  `image/png`. Worth doing regardless of everything else here.
+- **Editing the drawing by hand** is the part that collides with a closed decision, listed below
+  under *Considered and deliberately not done* and now reopened. The problem is not rendering,
+  it is that the stored format has to stay something the agent can read back: today a `diagram`
+  block only accepts `kind: mermaid`, and that is what makes a hand-drawn look cost nothing in
+  trust. Options, none free:
+  - Keep mermaid as the source and treat a hand-edited scene as a **second, human-only**
+    representation, marked as such so the agent knows it cannot read it.
+  - Store the scene and generate mermaid back from it. Sound in principle, and the hard part in
+    practice.
+  - Accept scene JSON as the source and give up agent readability for that block.
+
+**Precedent worth copying, from the Obsidian Excalidraw plugin:** its `.excalidraw.md` is a
+normal markdown file holding YAML frontmatter, the user's prose, a fenced ```` ```compressed-json ````
+block with the scene (LZ-String, split into 256-character chunks so git and sync diff it
+sanely), and a *Text Elements* section that mirrors the drawing's text so search can find it.
+That last part is the interesting idea for LightMap: the drawing carries a plain-text shadow of
+itself, which is exactly what an agent would need to read.
+
+## 8. A comments rail
+
+All comments on the plan in a right-hand sidebar — anchor, state, jump to the target — so they
+can be worked through without hunting for them in the document.
+
+Half of it exists: [OpenQuestionsSection.tsx](web/src/components/plan/OpenQuestionsSection.tsx)
+already collects unresolved feedback in one place, and the plan detail response carries every
+comment with its anchor. What is missing is the persistent rail and the resolved ones. The
+right-hand column is currently the TOC ([PlanTOC.tsx](web/src/components/plan/PlanTOC.tsx)), so
+this is a tab or a second panel there, not a new layout.
+
+The owner's note that *"if it were a markdown file it would be easier to see the line number"*
+is the real dependency: line numbers need a text projection of the plan, which is item 6.
+Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then.
 
 ---
 
@@ -75,10 +208,12 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
   the *same validated Mermaid source*, so the sketch look costs nothing in trust — keep it
   that way.
 
-- **Excalidraw as an authoring surface.** Letting a reviewer redraw a diagram by hand would
-  mean storing Excalidraw scene JSON, which is exactly the executable-content door the rule
-  above closes, and it would leave the agent unable to read back what changed. Mermaid stays
-  the stored format.
+- ~~**Excalidraw as an authoring surface.**~~ **Reopened by the owner, Aug 2026 — see item 7.**
+  The original reasoning still describes the cost, so it is kept here rather than deleted:
+  letting a reviewer redraw a diagram by hand means storing Excalidraw scene JSON, which is the
+  executable-content door the rule above closes, and it leaves the agent unable to read back
+  what changed. What changed is the priority, not the trade-off; item 7 lists the three ways
+  out and none of them is free.
 
 - **An MCP tool to archive, restore or delete a plan.** Those are the reviewer's controls. An
   agent that could delete the plan you rejected would just delete it and start over, which is
@@ -103,7 +238,6 @@ and `data_model` first, which are the fiddliest to hand-edit as JSON.
 
 - `plan_steps` has no `status` column, though `plan_steps.status` appears in idea.md §7.
   Steps are currently derived-state only. Decide whether per-step progress is worth it.
-- Comment editing and deletion do not exist; comments can only be added and resolved.
 - Nothing purges archived plans on a schedule. If the archive ever grows past being useful, a
   retention sweep would go in the use-case layer next to `DeletePlan`, reusing the same gate.
 - No pagination in the UI plan list — the API takes `limit` / `offset`, the UI ignores them.
