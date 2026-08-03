@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 import type { Plan, PlanBlock } from '@/api/types'
 import type { CommentAnchor } from '@/components/comments/anchor'
-import { ClampedProse } from '@/components/common/ClampedProse'
+import { Markdown } from '@/components/common/Markdown'
 import { BlockWithComments } from '@/components/plan/BlockWithComments'
 import { ChangesPanel } from '@/components/plan/ChangesPanel'
 import { CommentThread } from '@/components/plan/CommentThread'
@@ -119,9 +119,9 @@ export function PlanDocument({
             />
 
             {plan.summary && (
-              <ClampedProse lines={4} className="max-w-prose text-sm text-ink-2">
+              <Markdown className="text-sm text-ink-2">
                 {plan.summary}
-              </ClampedProse>
+              </Markdown>
             )}
 
             <StepOverview

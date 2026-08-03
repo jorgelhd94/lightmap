@@ -17,7 +17,7 @@ export function StepOverview({ steps, activeStepId, onJumpToStep }: StepOverview
   if (steps.length === 0) return null
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-sunken p-4">
+    <div className="overflow-x-auto rounded-xl border border-line bg-canvas p-4">
       <div
         className="relative"
         style={{ width: layout.width, height: layout.height, minWidth: layout.width }}
@@ -64,19 +64,19 @@ export function StepOverview({ steps, activeStepId, onJumpToStep }: StepOverview
             style={{ left: x, top: y, width: NODE_WIDTH, height: NODE_HEIGHT }}
             title={step.title}
             className={cn(
-              'absolute flex overflow-hidden rounded-lg border bg-surface text-left transition-colors',
+              'absolute flex overflow-hidden rounded-lg border bg-raised text-left transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               step.id === activeStepId
                 ? 'border-brand shadow-e2'
-                : 'border-line hover:border-line-strong hover:bg-raised',
+                : 'border-ink-3/70 hover:border-brand hover:bg-overlay',
             )}
           >
             <span className={cn('w-1 shrink-0', RISK_META[step.risk].bar)} aria-hidden />
             <span className="flex min-w-0 flex-col justify-center gap-0.5 px-2.5 py-1">
-              <span className="tabular font-mono text-2xs text-ink-3">
+              <span className="tabular font-mono text-2xs text-ink-2">
                 Step {index + 1}
               </span>
-              <span className="line-clamp-2 text-xs font-medium leading-tight text-ink">
+              <span className="line-clamp-2 break-words text-xs font-medium leading-tight text-ink">
                 {step.title}
               </span>
             </span>

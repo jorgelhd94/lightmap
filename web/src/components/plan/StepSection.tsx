@@ -1,4 +1,4 @@
-import { ClampedProse } from '@/components/common/ClampedProse'
+import { Markdown } from '@/components/common/Markdown'
 import { CornerDownRight } from 'lucide-react'
 
 import type { PlanBlock, PlanComment, PlanStep } from '@/api/types'
@@ -80,9 +80,9 @@ export function StepSection({
       }
     >
       {step.rationale && (
-        <ClampedProse lines={3} className="max-w-prose text-sm text-ink-2">
+        <Markdown className="text-sm text-ink-2">
           {step.rationale}
-        </ClampedProse>
+        </Markdown>
       )}
 
       {(parents.length > 0 || children.length > 0 || step.refs.length > 0) && (

@@ -137,6 +137,24 @@
     @apply border-border outline-ring/60;
   }
 
+  /* Tailwind v4's Preflight resets buttons to cursor: default; anything clickable gets it back. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  [role='option'],
+  [role='tab'],
+  [role='switch'],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: default;
+  }
+
   html,
   body,
   #root {

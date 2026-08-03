@@ -121,7 +121,7 @@ export function MermaidDiagram({
           {failure}
         </pre>
         <details className="text-2xs text-ink-3">
-          <summary className="cursor-pointer select-none hover:text-ink-2">Diagram source</summary>
+          <summary className="select-none hover:text-ink-2">Diagram source</summary>
           <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-line bg-sunken p-2 font-mono text-xs text-ink-2">
             {source}
           </pre>

@@ -1,4 +1,4 @@
-import { ClampedProse } from '@/components/common/ClampedProse'
+import { Markdown } from '@/components/common/Markdown'
 import type { RiskPayload } from '@/api/types'
 import { RISK_META } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -13,7 +13,7 @@ export function RiskBlock({ payload }: { payload: RiskPayload }) {
         <p className={cn('text-2xs font-medium uppercase tracking-wider', meta.text)}>
           {meta.label}
         </p>
-        <ClampedProse lines={5} className="text-sm text-ink-2">{payload.text}</ClampedProse>
+        <Markdown className="text-sm text-ink-2">{payload.text}</Markdown>
       </div>
     </div>
   )
