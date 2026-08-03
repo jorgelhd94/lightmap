@@ -11,7 +11,10 @@ declare global {
 type Excalidraw = typeof import('@excalidraw/excalidraw')
 type MermaidToExcalidraw = typeof import('@excalidraw/mermaid-to-excalidraw')
 
+const HANDWRITING = '20px Excalifont'
+
 let toolkit: Promise<[Excalidraw, MermaidToExcalidraw]> | null = null
+let handwriting: Promise<unknown> | null = null
 
 function loadToolkit() {
   if (!toolkit) {
@@ -23,6 +26,21 @@ function loadToolkit() {
     ])
   }
   return toolkit
+}
+
+/** Boxes are sized by measuring the label, so the font must be loaded before the conversion. */
+async function loadHandwriting(excalidraw: Excalidraw, text: string) {
+  // Exporting a throwaway scene is the only public way to register the font faces.
+  if (!handwriting) {
+    handwriting = excalidraw.exportToCanvas({
+      elements: excalidraw.convertToExcalidrawElements([
+        { type: 'text', x: 0, y: 0, text: '.', fontFamily: excalidraw.FONT_FAMILY.Excalifont },
+      ]),
+      files: null,
+    })
+  }
+  await handwriting
+  await document.fonts.load(HANDWRITING, text)
 }
 
 async function parse(mermaid: MermaidToExcalidraw, source: string) {
@@ -50,6 +68,7 @@ export function SketchDiagram({
 
     const render = async () => {
       const [excalidraw, mermaid] = await loadToolkit()
+      await loadHandwriting(excalidraw, source)
       const { elements, files } = await parse(mermaid, source)
       const svg = await excalidraw.exportToSvg({
         elements: excalidraw.convertToExcalidrawElements(elements),
