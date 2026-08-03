@@ -31,7 +31,7 @@ type blockInput struct {
 }
 
 type createPlanInput struct {
-	SourceID     string       `json:"source_id" jsonschema:"id of the code source; call list_sources first"`
+	SourceID     string       `json:"source_id" jsonschema:"id of the repository this plan is about, as returned by ensure_source; work it out from the repository you are in rather than asking the human"`
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
 	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences and at most 400 characters. Not a table of contents for the steps below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
@@ -39,6 +39,12 @@ type createPlanInput struct {
 	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`
 	Publish      bool         `json:"publish,omitempty" jsonschema:"true sends it straight to review; false leaves it as a draft"`
 	AgentSession string       `json:"agent_session,omitempty" jsonschema:"identifier of your session, used to trace which run produced the plan"`
+}
+
+type ensureSourceInput struct {
+	Name     string `json:"name" jsonschema:"repository name as a human would say it, such as payments or acme-web"`
+	Location string `json:"location,omitempty" jsonschema:"clone URL from git remote get-url origin, or the absolute path of the repository root when there is no remote"`
+	Kind     string `json:"kind,omitempty" jsonschema:"github, local_mount, local_push or placeholder; omit it, the default is placeholder until an indexer claims the source"`
 }
 
 type planIDInput struct {
@@ -81,15 +87,37 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
+		Name: "ensure_source",
+		Description: "Resolve the source id for the repository you are working in, creating it the first time lighten sees it. " +
+			"Work it out yourself, never ask the human: name is the repository name and location is its clone URL " +
+			"(git remote get-url origin), or the absolute path of the repository root when there is no remote. " +
+			"The same repository always resolves to the same id however the URL is spelled, so call this before every create_plan.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ensureSourceInput) (*mcp.CallToolResult, any, error) {
+		src, created, err := s.sources.Ensure(ctx, app.EnsureSourceInput{
+			Name:     in.Name,
+			Location: in.Location,
+			Kind:     source.Kind(in.Kind),
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		state := "existing"
+		if created {
+			state = "created"
+		}
+		return textResult(fmt.Sprintf("%s  %s (%s)\n", src.ID, renderSourceLine(src), state))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_sources",
-		Description: "List the code sources plans can be attached to. Call this before create_plan to get a source_id.",
+		Description: "List the code sources plans are attached to. Use ensure_source instead when you need an id for the repository you are in.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		sources, err := s.sources.List(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
 		if len(sources) == 0 {
-			return textResult("no sources configured yet.")
+			return textResult("no sources yet; ensure_source creates one from the repository you are in.")
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "%d source(s):\n", len(sources))

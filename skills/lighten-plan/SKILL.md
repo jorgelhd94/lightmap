@@ -27,7 +27,7 @@ There are no credentials to configure — lighten runs on the user's own machine
 ## The loop
 
 ```
-list_sources  →  create_plan(publish: true)  →  hand over the URL and stop
+ensure_source  →  create_plan(publish: true)  →  hand over the URL and stop
                                                         │
                         ┌───────────────────────────────┘
                         ▼
@@ -39,10 +39,32 @@ list_sources  →  create_plan(publish: true)  →  hand over the URL and stop
               get_plan_feedback  →  update_plan_step  →  resolve_comment  →  publish_plan
 ```
 
-### 1. Find the source
+### 1. Identify the project yourself
 
-`list_sources` gives you a `source_id`. If there is none, the server has not been set up:
-say so, do not invent one.
+Plans are grouped by repository, and working out which one is **your job — never ask the
+user, and never guess from whatever source happens to exist**. Read it from the checkout:
+
+```bash
+git remote get-url origin      # the location; identifies the repository
+git rev-parse --show-toplevel  # the fallback location, and its last segment is the name
+```
+
+The name is what the reviewer sees in the sidebar, so use the repository name as a person
+would say it (`payments`, not `git@github.com:acme/payments.git`). Then:
+
+```
+ensure_source(name: "payments", location: "git@github.com:acme/payments.git")
+```
+
+It returns the same id every time for the same repository — the URL spelling, the protocol
+and the `.git` suffix do not matter — and creates the source the first time. Pass that id to
+`create_plan`.
+
+Two things to get right, because a wrong source is invisible until the sidebar fills with
+plans filed under the wrong project:
+
+- **Use the repository you are planning changes for**, not the one you happen to be reading.
+- **A monorepo is one source.** Do not invent a source per package.
 
 ### 2. Explore before you write
 

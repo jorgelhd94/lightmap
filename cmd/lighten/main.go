@@ -94,13 +94,14 @@ func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 }
 
 type services struct {
-	db       *sqlite.DB
-	plans    *app.PlanService
-	users    *app.UserService
-	sources  *sqlite.SourceRepo
-	userRepo *sqlite.UserRepo
-	clock    app.Clock
-	ids      app.IDGenerator
+	db        *sqlite.DB
+	plans     *app.PlanService
+	users     *app.UserService
+	sources   *sqlite.SourceRepo
+	sourceSvc *app.SourceService
+	userRepo  *sqlite.UserRepo
+	clock     app.Clock
+	ids       app.IDGenerator
 }
 
 func wire(cfg config) (*services, error) {
@@ -125,13 +126,14 @@ func wire(cfg config) (*services, error) {
 	userRepo := sqlite.NewUserRepo(db)
 
 	return &services{
-		db:       db,
-		plans:    app.NewPlanService(planRepo, commentRepo, sourceRepo, changeRepo, clock, ids, cfg.baseURL),
-		users:    app.NewUserService(userRepo, clock, ids),
-		sources:  sourceRepo,
-		userRepo: userRepo,
-		clock:    clock,
-		ids:      ids,
+		db:        db,
+		plans:     app.NewPlanService(planRepo, commentRepo, sourceRepo, changeRepo, clock, ids, cfg.baseURL),
+		users:     app.NewUserService(userRepo, clock, ids),
+		sources:   sourceRepo,
+		sourceSvc: app.NewSourceService(sourceRepo, clock, ids),
+		userRepo:  userRepo,
+		clock:     clock,
+		ids:       ids,
 	}, nil
 }
 
@@ -154,7 +156,7 @@ func runServe(args []string) error {
 	}
 
 	handler := httpapi.NewHandler(svc.plans, svc.users, svc.sources, svc.userRepo, cfg.localLogin)
-	mcpServer := mcpapi.New(svc.plans, svc.users, svc.sources, svc.userRepo, svc.clock, version, cfg.agentLogin)
+	mcpServer := mcpapi.New(svc.plans, svc.users, svc.sourceSvc, svc.userRepo, svc.clock, version, cfg.agentLogin)
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Handler:    handler,
 		MCPHandler: mcpServer.Handler(),
