@@ -92,6 +92,9 @@ func renderBlock(b plan.Block) string {
 		return fmt.Sprintf("[%s] file_map: %s", b.ID, renderFileMap(fields))
 	case plan.BlockRisk:
 		return fmt.Sprintf("[%s] risk(%s): %s", b.ID, text(fields["level"]), text(fields["text"]))
+	case plan.BlockCallout:
+		return fmt.Sprintf("[%s] callout(%s): %s", b.ID, text(fields["tone"]),
+			summarize(text(fields["title"]), text(fields["text"])))
 	case plan.BlockNote:
 		return fmt.Sprintf("[%s] note: %s", b.ID, text(fields["text"]))
 	case plan.BlockDiagram:
