@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-func blockOf(t *testing.T, id string, stepID string, kind BlockType, payload string) Block {
+func blockOf(t *testing.T, id string, kind BlockType, payload string) Block {
 	t.Helper()
 	normalized, err := ValidateBlockPayload(kind, json.RawMessage(payload))
 	if err != nil {
 		t.Fatalf("%s payload: %v", kind, err)
 	}
-	return Block{ID: id, StepID: stepID, Type: kind, Payload: normalized}
+	return Block{ID: id, Type: kind, Payload: normalized}
 }
 
 func TestMarkdownRendersAWholePlan(t *testing.T) {
@@ -23,14 +23,10 @@ func TestMarkdownRendersAWholePlan(t *testing.T) {
 		Summary:  "El balance completo se congela ante una sospecha. Queremos congelar solo el importe en disputa.",
 		Language: "es",
 		Status:   StatusInReview,
-		Steps: []Step{
-			{ID: "s1", Title: "Campo frozen_amount", Rationale: "El saldo disponible deja de ser el balance.", Risk: RiskHigh, Refs: []string{"internal/domain/account.go"}},
-			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Guard en WithdrawToPendingOut", Risk: RiskLow},
-		},
 		Blocks: []Block{
-			blockOf(t, "b1", "", BlockOpenQuestion, `{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No"}`),
-			blockOf(t, "b2", "", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"Flujo de retención"}`),
-			blockOf(t, "b3", "s1", BlockNote, `{"text":"Migración aditiva, sin backfill."}`),
+			blockOf(t, "b1", BlockOpenQuestion, `{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No"}`),
+			blockOf(t, "b2", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"Flujo de retención"}`),
+			blockOf(t, "b3", BlockNote, `{"text":"Migración aditiva, sin backfill."}`),
 		},
 	}
 
@@ -61,20 +57,8 @@ func TestMarkdownRendersAWholePlan(t *testing.T) {
 		"```",
 		"_Flujo de retención_",
 		"",
-		"<!-- lightmap step=s1 -->",
-		"### 1. Campo frozen_amount",
-		"",
-		"`risk: high` · touches `internal/domain/account.go`",
-		"",
-		"El saldo disponible deja de ser el balance.",
-		"",
 		"<!-- lightmap block=b3 type=note -->",
 		"Migración aditiva, sin backfill.",
-		"",
-		"<!-- lightmap step=s2 after=s1 -->",
-		"### 2. Guard en WithdrawToPendingOut",
-		"",
-		"`risk: low` · after step 1",
 		"",
 	}, "\n")
 
@@ -127,7 +111,7 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(string(c.kind)+"/"+c.payload[:min(20, len(c.payload))], func(t *testing.T) {
-			block := blockOf(t, "bx", "", c.kind, c.payload)
+			block := blockOf(t, "bx", c.kind, c.payload)
 			got := renderBlockMarkdown(block)
 			for _, line := range c.want {
 				if !strings.Contains(got, line) {
@@ -139,7 +123,7 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 }
 
 func TestMarkdownEscapesNothingInsideFences(t *testing.T) {
-	block := blockOf(t, "b1", "", BlockCode, "{\"language\":\"md\",\"content\":\"```\\nnested\\n```\"}")
+	block := blockOf(t, "b1", BlockCode, "{\"language\":\"md\",\"content\":\"```\\nnested\\n```\"}")
 
 	// A fence inside the content would close ours, so the outer fence has to grow.
 	got := renderBlockMarkdown(block)

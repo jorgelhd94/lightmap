@@ -8,14 +8,10 @@ import (
 
 func planWithBlocks(t *testing.T, ids ...string) *Plan {
 	t.Helper()
-	p := &Plan{
-		ID:     "p1",
-		Status: StatusInReview,
-		Steps:  []Step{{ID: "s1", Title: "One", Position: 0}},
-	}
+	p := &Plan{ID: "p1", Status: StatusInReview}
 	for i, id := range ids {
 		p.Blocks = append(p.Blocks, Block{
-			ID: id, StepID: "s1", Type: BlockNote, Position: i,
+			ID: id, Type: BlockNote, Position: i,
 			Payload: json.RawMessage(`{"text":"` + id + `"}`),
 		})
 	}
@@ -67,6 +63,7 @@ func TestRemovingOneBlockDoesNotCascade(t *testing.T) {
 	}
 }
 
+// A block that keeps its id keeps its comments, so a retype is one change, not a death and a birth.
 func TestRetypingABlockKeepsItsIdentity(t *testing.T) {
 	before := planWithBlocks(t, "a")
 	after := planWithBlocks(t, "a")
@@ -82,40 +79,15 @@ func TestRetypingABlockKeepsItsIdentity(t *testing.T) {
 	}
 }
 
-func TestMovingABlockToAnotherStepReadsAsOneMove(t *testing.T) {
-	before := planWithBlocks(t, "a", "b")
-	before.Steps = append(before.Steps, Step{ID: "s2", Title: "Two", Position: 1})
+func TestInsertingABlockDoesNotReportItsNeighboursAsMoved(t *testing.T) {
+	before := planWithBlocks(t, "a", "b", "c")
+	after := planWithBlocks(t, "a", "x", "b", "c")
 
-	after := planWithBlocks(t, "a", "b")
-	after.Steps = append(after.Steps, Step{ID: "s2", Title: "Two", Position: 1})
-	after.Blocks[1].StepID = "s2"
-
-	changes := diffFor(before, after)
-	if len(changes) != 1 || changes[0].Kind != ChangeBlockMoved {
-		t.Fatalf("expected one block_moved, got %v", changes)
+	counts := kindsOf(diffFor(before, after))
+	if counts[ChangeBlockAdded] != 1 {
+		t.Fatalf("expected 1 block_added, got %v", counts)
 	}
-	if changes[0].Before != "One" || changes[0].After != "Two" {
-		t.Fatalf("a move must name both owners, got %q -> %q", changes[0].Before, changes[0].After)
-	}
-}
-
-func TestReorderingStepsReportsOneMove(t *testing.T) {
-	before := &Plan{ID: "p1", Status: StatusInReview, Steps: []Step{
-		{ID: "s1", Title: "One", Position: 0},
-		{ID: "s2", Title: "Two", Position: 1},
-		{ID: "s3", Title: "Three", Position: 2},
-	}}
-	after := &Plan{ID: "p1", Status: StatusInReview, Steps: []Step{
-		{ID: "s3", Title: "Three", Position: 0},
-		{ID: "s1", Title: "One", Position: 1},
-		{ID: "s2", Title: "Two", Position: 2},
-	}}
-
-	changes := diffFor(before, after)
-	if len(changes) != 1 || changes[0].Kind != ChangeStepReordered {
-		t.Fatalf("expected one step_reordered, got %v", changes)
-	}
-	if changes[0].StepID != "s3" {
-		t.Fatalf("expected the moved step, got %q", changes[0].StepID)
+	if counts[ChangeBlockReordered] != 0 {
+		t.Fatalf("an insertion must not push its neighbours out of the LCS: %v", counts)
 	}
 }

@@ -1,46 +1,9 @@
 package plan
 
-import "fmt"
-
-// assertLinearExtension holds the rule that replaced the topological sort: the document order is
-// the order, and a step may only appear after every step it depends on. A cycle can never be a
-// linear extension, so this subsumes cycle detection.
-func assertLinearExtension(steps []StepDraft) error {
-	index := make(map[string]int, len(steps))
-	title := make(map[string]string, len(steps))
-	for i, s := range steps {
-		index[s.ID] = i
-		title[s.ID] = s.Title
-	}
-
-	var c validationCollector
-	for i, s := range steps {
-		for _, parent := range s.ParentIDs {
-			at, known := index[parent]
-			if !known || at < i {
-				continue
-			}
-			c.addCause(
-				fmt.Sprintf("steps[%d].parents", i),
-				fmt.Sprintf("%q must come before %q in the document", label(title[parent], parent), label(s.Title, s.ID)),
-				ErrCycle,
-			)
-		}
-	}
-	return c.result()
-}
-
-func label(title, id string) string {
-	if title == "" {
-		return id
-	}
-	return title
-}
-
 // movedIDs reports the smallest set of ids whose position changed: everything outside the
 // longest common subsequence. Reordering one block must read as one change, not as a cascade.
 func movedIDs(before, after []string) []string {
-	kept := longestCommonSubsequence(commonPrefixFilter(before, after), commonPrefixFilter(after, before))
+	kept := longestCommonSubsequence(commonFilter(before, after), commonFilter(after, before))
 
 	inLCS := make(map[string]bool, len(kept))
 	for _, id := range kept {
@@ -62,7 +25,7 @@ func movedIDs(before, after []string) []string {
 }
 
 // Only ids present on both sides can have moved; an insertion must not push its neighbours out.
-func commonPrefixFilter(ids, other []string) []string {
+func commonFilter(ids, other []string) []string {
 	present := make(map[string]bool, len(other))
 	for _, id := range other {
 		present[id] = true

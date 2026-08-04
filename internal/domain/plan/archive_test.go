@@ -12,9 +12,8 @@ func archivablePlan(t *testing.T) *Plan {
 	draft := Draft{
 		SourceID: "src-1",
 		Title:    "Add idempotency",
-		Steps:    []StepDraft{{ID: "s1", Title: "Key table", Risk: RiskLow}},
 		Blocks: []BlockDraft{
-			{StepID: "s1", Type: BlockNote, Payload: json.RawMessage(`{"text":"behind a flag"}`)},
+			{Type: BlockNote, Payload: json.RawMessage(`{"text":"behind a flag"}`)},
 		},
 	}
 	p, err := NewPlan(draft, NewPlanParams{
@@ -86,9 +85,9 @@ func TestArchivedPlanRefusesEdits(t *testing.T) {
 		t.Fatalf("archiving: %v", err)
 	}
 
-	title := "Renamed"
-	if _, err := p.UpdateStep("s1", StepPatch{Title: &title}, func() string { return "b-2" }, baseTime); !errors.Is(err, ErrArchived) {
-		t.Errorf("UpdateStep on an archived plan = %v, want ErrArchived", err)
+	patch := BlockPatch{Edit: []BlockEdit{{BlockID: "b-1", Payload: json.RawMessage(`{"text":"renamed"}`)}}}
+	if err := p.UpdateBlocks(patch, func() string { return "b-2" }, baseTime); !errors.Is(err, ErrArchived) {
+		t.Errorf("UpdateBlocks on an archived plan = %v, want ErrArchived", err)
 	}
 	if _, err := p.ReplaceBlockPayload("b-1", json.RawMessage(`{"text":"changed"}`), baseTime); !errors.Is(err, ErrArchived) {
 		t.Errorf("ReplaceBlockPayload on an archived plan = %v, want ErrArchived", err)

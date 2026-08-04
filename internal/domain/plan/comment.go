@@ -8,11 +8,10 @@ import (
 
 const MaxCommentLen = 8000
 
-// Comment is anchored as tightly as the author managed: to a block, to a step,
+// Comment is anchored as tightly as the author managed: to a block, or to the plan as a whole.
 type Comment struct {
 	ID         string
 	PlanID     string
-	StepID     string
 	BlockID    string
 	AuthorID   string
 	Body       string
@@ -26,7 +25,6 @@ type Comment struct {
 type NewCommentParams struct {
 	ID       string
 	PlanID   string
-	StepID   string
 	BlockID  string
 	AuthorID string
 	Body     string
@@ -56,7 +54,6 @@ func NewComment(p NewCommentParams) (*Comment, error) {
 	return &Comment{
 		ID:        p.ID,
 		PlanID:    p.PlanID,
-		StepID:    strings.TrimSpace(p.StepID),
 		BlockID:   strings.TrimSpace(p.BlockID),
 		AuthorID:  p.AuthorID,
 		Body:      body,
@@ -108,8 +105,6 @@ func (c *Comment) Anchor() string {
 	switch {
 	case c.BlockID != "":
 		return "block:" + c.BlockID
-	case c.StepID != "":
-		return "step:" + c.StepID
 	default:
 		return "plan"
 	}

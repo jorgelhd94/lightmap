@@ -6,7 +6,6 @@ import (
 )
 
 var (
-	ErrCycle            = errors.New("steps form a cycle")
 	ErrNotFound         = errors.New("not found")
 	ErrInvalidStatus    = errors.New("invalid status")
 	ErrTransitionDenied = errors.New("status transition not allowed")

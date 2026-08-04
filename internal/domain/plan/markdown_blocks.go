@@ -14,13 +14,16 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 		return encodePayload(notePayload{Text: body})
 
 	case BlockHeading:
-		level, text := 2, strings.TrimSpace(body)
+		text := strings.TrimSpace(body)
+		hashes := 0
 		for strings.HasPrefix(text, "#") {
 			text = text[1:]
-			level++
+			hashes++
 		}
-		if level > 2 {
-			level--
+		// "## " is the document's top level, which the domain calls 2; anything deeper is 3.
+		level := 2
+		if hashes >= 3 {
+			level = 3
 		}
 		return encodePayload(headingPayload{Level: level, Text: strings.TrimSpace(text)})
 

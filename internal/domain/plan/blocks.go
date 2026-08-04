@@ -303,8 +303,10 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		switch {
 		case p.Text == "":
 			return nil, newFieldError("text", "must not be empty", nil)
-		case len(p.Text) > MaxTitleLen:
-			return nil, newFieldError("text", fmt.Sprintf("must be at most %d characters", MaxTitleLen), nil)
+		case len(p.Text) > MaxHeadingLen:
+			return nil, newFieldError("text", fmt.Sprintf(
+				"must be at most %d characters and this is %d; a heading is a label, not a sentence",
+				MaxHeadingLen, len(p.Text)), nil)
 		}
 		return encodePayload(p)
 

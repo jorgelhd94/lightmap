@@ -3,7 +3,6 @@ package plan
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"time"
 )
 
@@ -13,7 +12,7 @@ type BlockEdit struct {
 	Payload json.RawMessage
 }
 
-// BlockPatch revises the blocks that hang off the plan itself, not off a step.
+// BlockPatch revises a plan's blocks surgically, where a document write replaces all of them.
 type BlockPatch struct {
 	Edit   []BlockEdit
 	Add    []BlockDraft
@@ -24,8 +23,8 @@ func (p BlockPatch) isEmpty() bool {
 	return len(p.Edit) == 0 && len(p.Add) == 0 && len(p.Remove) == 0
 }
 
-// UpdateBlocks revises the plan-level blocks. An edit keeps the block's id so the change list
-// can tell it apart from a removal, and additions land after the last plan-level block.
+// UpdateBlocks revises the plan's blocks. An edit keeps the block's id so the change list can
+// tell it apart from a removal, and additions land at the end of the document.
 func (p *Plan) UpdateBlocks(patch BlockPatch, mintBlockID IDMinter, now time.Time) error {
 	if err := p.assertLive(); err != nil {
 		return err
@@ -39,21 +38,20 @@ func (p *Plan) UpdateBlocks(patch BlockPatch, mintBlockID IDMinter, now time.Tim
 
 	edits := make(map[string]json.RawMessage, len(patch.Edit))
 	for _, edit := range patch.Edit {
-		if err := p.assertPlanLevel("edit", edit.BlockID); err != nil {
-			return err
+		if _, ok := p.Block(edit.BlockID); !ok {
+			return fmt.Errorf("%w: block %q", ErrNotFound, edit.BlockID)
 		}
 		edits[edit.BlockID] = edit.Payload
 	}
 	removed := make(map[string]bool, len(patch.Remove))
 	for _, id := range patch.Remove {
-		if err := p.assertPlanLevel("remove", id); err != nil {
-			return err
+		if _, ok := p.Block(id); !ok {
+			return fmt.Errorf("%w: block %q", ErrNotFound, id)
 		}
 		removed[id] = true
 	}
 
 	kept := make([]BlockDraft, 0, len(p.Blocks))
-	insertAt := 0
 	for _, block := range p.Blocks {
 		if removed[block.ID] {
 			continue
@@ -62,17 +60,11 @@ func (p *Plan) UpdateBlocks(patch BlockPatch, mintBlockID IDMinter, now time.Tim
 		if replacement, ok := edits[block.ID]; ok {
 			payload = replacement
 		}
-		kept = append(kept, BlockDraft{StepID: block.StepID, Type: block.Type, Payload: payload, id: block.ID})
-		if block.StepID == "" {
-			insertAt = len(kept)
-		}
-	}
-	for i := range patch.Add {
-		patch.Add[i].StepID = ""
+		kept = append(kept, BlockDraft{Type: block.Type, Payload: payload, id: block.ID})
 	}
 
 	draft := p.toDraft()
-	draft.Blocks = slices.Insert(kept, insertAt, patch.Add...)
+	draft.Blocks = append(kept, patch.Add...)
 	if err := draft.Validate(); err != nil {
 		return err
 	}
@@ -83,23 +75,9 @@ func (p *Plan) UpdateBlocks(patch BlockPatch, mintBlockID IDMinter, now time.Tim
 		if id == "" {
 			id = mintBlockID()
 		}
-		blocks[i] = Block{ID: id, StepID: b.StepID, Type: b.Type, Payload: b.Payload, Position: i}
+		blocks[i] = Block{ID: id, Type: b.Type, Payload: b.Payload, Position: i}
 	}
 	p.Blocks = blocks
 	p.UpdatedAt = now
 	return nil
-}
-
-func (p *Plan) assertPlanLevel(action, blockID string) error {
-	for _, block := range p.Blocks {
-		if block.ID != blockID {
-			continue
-		}
-		if block.StepID != "" {
-			return newFieldError(action, fmt.Sprintf(
-				"block %q belongs to step %q; use update_plan_step to change it", blockID, block.StepID), nil)
-		}
-		return nil
-	}
-	return fmt.Errorf("%w: block %q", ErrNotFound, blockID)
 }

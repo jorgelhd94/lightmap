@@ -28,31 +28,8 @@ func (p *Plan) Markdown(sourceName string) string {
 		fmt.Fprintf(&b, "%s\n\n", p.Summary)
 	}
 
-	// Author order, not derived groups: a heading a reviewer wrote is a block like any other.
 	for _, block := range p.Blocks {
-		if block.StepID == "" {
-			writeBlock(&b, block)
-		}
-	}
-
-	for i, step := range p.Steps {
-		// The visible meta line below is for reading; dependencies live here so an edit to the
-		// prose cannot silently rewire the graph.
-		fmt.Fprintf(&b, "<!-- lightmap step=%s", step.ID)
-		if len(step.ParentIDs) > 0 {
-			fmt.Fprintf(&b, " after=%s", strings.Join(step.ParentIDs, ","))
-		}
-		b.WriteString(" -->\n")
-		fmt.Fprintf(&b, "### %d. %s\n\n", i+1, step.Title)
-		if meta := stepMeta(p, step); meta != "" {
-			fmt.Fprintf(&b, "%s\n\n", meta)
-		}
-		if step.Rationale != "" {
-			fmt.Fprintf(&b, "%s\n\n", step.Rationale)
-		}
-		for _, block := range p.BlocksForStep(step.ID) {
-			writeBlock(&b, block)
-		}
+		writeBlock(&b, block)
 	}
 
 	// One trailing newline, the way a file ends.
@@ -62,34 +39,6 @@ func (p *Plan) Markdown(sourceName string) string {
 func writeBlock(b *strings.Builder, block Block) {
 	fmt.Fprintf(b, "<!-- lightmap block=%s type=%s -->\n", block.ID, block.Type)
 	fmt.Fprintf(b, "%s\n\n", renderBlockMarkdown(block))
-}
-
-// stepMeta puts risk, order and touched files on one scannable line, in English: it is chrome
-// around the plan, not the reviewer's prose.
-func stepMeta(p *Plan, step Step) string {
-	parts := []string{fmt.Sprintf("`risk: %s`", step.Risk)}
-
-	if len(step.ParentIDs) > 0 {
-		var numbers []string
-		for _, parent := range step.ParentIDs {
-			for i, candidate := range p.Steps {
-				if candidate.ID == parent {
-					numbers = append(numbers, fmt.Sprintf("%d", i+1))
-				}
-			}
-		}
-		if len(numbers) > 0 {
-			parts = append(parts, "after step "+strings.Join(numbers, ", "))
-		}
-	}
-	if len(step.Refs) > 0 {
-		quoted := make([]string, len(step.Refs))
-		for i, ref := range step.Refs {
-			quoted[i] = "`" + ref + "`"
-		}
-		parts = append(parts, "touches "+strings.Join(quoted, ", "))
-	}
-	return strings.Join(parts, " · ")
 }
 
 func renderBlockMarkdown(block Block) string {

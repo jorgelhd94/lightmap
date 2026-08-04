@@ -10,7 +10,7 @@ func draftWith(mutate func(d *Draft)) *Draft {
 	d := &Draft{
 		SourceID: "src-1",
 		Title:    "Add idempotency to POST /payments",
-		Steps:    []StepDraft{{ID: "s1", Title: "Store the key", Risk: RiskLow}},
+		Blocks:   []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"Store the key"}`)}},
 	}
 	mutate(d)
 	return d
@@ -21,22 +21,20 @@ func TestASummaryLongerThanTheBudgetIsRejectedWithTheRemedy(t *testing.T) {
 	if err == nil {
 		t.Fatal("an over-budget summary must be rejected")
 	}
-	if !strings.Contains(err.Error(), "the steps carry the rest") {
+	if !strings.Contains(err.Error(), "the blocks carry the rest") {
 		t.Fatalf("the error must say what to do instead, got: %v", err)
 	}
 }
 
-func TestAStepTitleIsALabelNotASentence(t *testing.T) {
-	err := draftWith(func(d *Draft) { d.Steps[0].Title = strings.Repeat("a", MaxStepTitleLen+1) }).Validate()
+// The tightest prose budget in the product moved from the step title onto the heading, which is
+// now the only thing that names a part of the document.
+func TestAHeadingIsALabelNotASentence(t *testing.T) {
+	long, _ := json.Marshal(map[string]any{"level": 2, "text": strings.Repeat("a", MaxHeadingLen+1)})
+	err := draftWith(func(d *Draft) {
+		d.Blocks = append(d.Blocks, BlockDraft{Type: BlockHeading, Payload: long})
+	}).Validate()
 	if err == nil || !strings.Contains(err.Error(), "not a sentence") {
-		t.Fatalf("expected the step title budget to fire, got: %v", err)
-	}
-}
-
-func TestAnEssayInARationaleIsPushedIntoABlock(t *testing.T) {
-	err := draftWith(func(d *Draft) { d.Steps[0].Rationale = strings.Repeat("a", MaxRationaleLen+1) }).Validate()
-	if err == nil || !strings.Contains(err.Error(), "belongs in a block") {
-		t.Fatalf("expected the rationale budget to fire, got: %v", err)
+		t.Fatalf("expected the heading budget to fire, got: %v", err)
 	}
 }
 
@@ -85,7 +83,8 @@ func TestStructuredBlocksAreNotBudgeted(t *testing.T) {
 func TestAPlanInsideTheBudgetPasses(t *testing.T) {
 	d := draftWith(func(d *Draft) {
 		d.Summary = "SEON scores in the wrong currency. Send the converted amount instead."
-		d.Steps[0].Rationale = "The rule reads amount_in_eur, which SEON derives from a currency list we do not use."
+		heading, _ := json.Marshal(map[string]any{"level": 2, "text": "The conversion"})
+		d.Blocks = append(d.Blocks, BlockDraft{Type: BlockHeading, Payload: heading})
 	})
 	if err := d.Validate(); err != nil {
 		t.Fatalf("a plan within budget must pass: %v", err)

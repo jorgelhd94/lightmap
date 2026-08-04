@@ -61,8 +61,6 @@ type markdownParser struct {
 	lines []string
 	at    int
 
-	stepID     string
-	stepSeen   bool
 	proseIsFor func(string)
 }
 
@@ -103,45 +101,8 @@ func (p *markdownParser) readAnchored(anchor string) error {
 	fields := anchorFields(anchor)
 	p.at++
 
-	if id, ok := fields["step"]; ok {
-		return p.readStep(id, fields["after"])
-	}
 	if id, ok := fields["block"]; ok {
 		return p.readBlock(id, BlockType(fields["type"]))
-	}
-	return nil
-}
-
-func (p *markdownParser) readStep(id, after string) error {
-	heading := ""
-	for p.at < len(p.lines) {
-		trimmed := strings.TrimSpace(p.lines[p.at])
-		p.at++
-		if trimmed == "" {
-			continue
-		}
-		if !strings.HasPrefix(trimmed, "### ") {
-			return newFieldError("markdown", fmt.Sprintf(
-				"expected a step heading after the anchor for %q, found %q", id, trimmed), nil)
-		}
-		heading = strings.TrimSpace(strings.TrimPrefix(trimmed, "### "))
-		break
-	}
-
-	step := StepDraft{ID: id, Title: stripOrdinal(heading), Risk: RiskLow}
-	if after != "" {
-		step.ParentIDs = splitList(after)
-	}
-	p.doc.Add(StepNode(step))
-	p.stepID, p.stepSeen = id, true
-
-	current := p.doc.Nodes[len(p.doc.Nodes)-1].Step
-	p.proseIsFor = func(text string) {
-		if risk, refs, ok := parseStepMeta(text); ok {
-			current.Risk, current.Refs = risk, refs
-			return
-		}
-		current.Rationale = joinProse(current.Rationale, text)
 	}
 	return nil
 }
@@ -152,7 +113,7 @@ func (p *markdownParser) readBlock(id string, kind BlockType) error {
 	if err != nil {
 		return newFieldError("markdown", fmt.Sprintf("block %s (%s): %s", id, kind, fieldMessage(err)), nil)
 	}
-	p.doc.Add(BlockNode(BlockDraft{Type: kind, Payload: payload, id: id}))
+	p.doc.Add(BlockDraft{Type: kind, Payload: payload, id: id})
 	// Prose after a block is a new note, never more rationale.
 	p.proseIsFor = p.looseNote
 	return nil
@@ -163,7 +124,7 @@ func (p *markdownParser) looseHeading(line string) {
 	if err != nil {
 		return
 	}
-	p.doc.Add(BlockNode(BlockDraft{Type: BlockHeading, Payload: payload}))
+	p.doc.Add(BlockDraft{Type: BlockHeading, Payload: payload})
 	p.proseIsFor = p.looseNote
 }
 
@@ -172,7 +133,7 @@ func (p *markdownParser) looseNote(text string) {
 	if err != nil {
 		return
 	}
-	p.doc.Add(BlockNode(BlockDraft{Type: BlockNote, Payload: payload}))
+	p.doc.Add(BlockDraft{Type: BlockNote, Payload: payload})
 }
 
 // readParagraph takes lines up to the next blank line, anchor or heading.
@@ -200,7 +161,9 @@ func (p *markdownParser) readUntilNextAnchorOrHeading() string {
 		trimmed := strings.TrimSpace(line)
 
 		if fence == "" {
-			if isBoundary(trimmed) {
+			// An anchored heading block's whole body is a heading line, so the first line of a
+			// body is never a boundary — only the ones after it are.
+			if len(out) > 0 && isBoundary(trimmed) {
 				break
 			}
 			if ticks := leadingTicks(trimmed); ticks != "" {
@@ -248,49 +211,11 @@ func stripOrdinal(heading string) string {
 	return strings.TrimSpace(rest)
 }
 
-// parseStepMeta reads the `risk: high` · after step 2 · touches `a.go` line back.
-func parseStepMeta(text string) (Risk, []string, bool) {
-	if !strings.HasPrefix(text, "`risk: ") {
-		return "", nil, false
-	}
-	var (
-		risk Risk
-		refs []string
-	)
-	for _, part := range strings.Split(text, " · ") {
-		part = strings.TrimSpace(part)
-		switch {
-		case strings.HasPrefix(part, "`risk: "):
-			risk = Risk(strings.Trim(strings.TrimPrefix(part, "`risk: "), "`"))
-		case strings.HasPrefix(part, "touches "):
-			for _, ref := range strings.Split(strings.TrimPrefix(part, "touches "), ", ") {
-				if trimmed := strings.Trim(strings.TrimSpace(ref), "`"); trimmed != "" {
-					refs = append(refs, trimmed)
-				}
-			}
-		}
-	}
-	if risk.Validate() != nil {
-		return "", nil, false
-	}
-	return risk, refs, true
-}
-
 func joinProse(existing, addition string) string {
 	if existing == "" {
 		return addition
 	}
 	return existing + "\n\n" + addition
-}
-
-func splitList(value string) []string {
-	var out []string
-	for _, part := range strings.Split(value, ",") {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	return out
 }
 
 func leadingTicks(line string) string {

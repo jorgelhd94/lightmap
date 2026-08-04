@@ -12,7 +12,7 @@ func editable() *Plan {
 	p := samplePlan()
 	p.Status = StatusInReview
 	p.Blocks = []Block{
-		{ID: "b1", StepID: "s1", Type: BlockNote, Payload: json.RawMessage(`{"text":"on the step"}`)},
+		{ID: "b1", Type: BlockNote, Payload: json.RawMessage(`{"text":"first of all"}`)},
 		{ID: "b2", Type: BlockNote, Payload: json.RawMessage(`{"text":"first"}`)},
 		{ID: "b3", Type: BlockRisk, Payload: json.RawMessage(`{"level":"low","text":"second"}`)},
 		{ID: "b4", Type: BlockNote, Payload: json.RawMessage(`{"text":"third"}`)},
@@ -29,11 +29,9 @@ func mintedIDs() IDMinter {
 }
 
 func planBlockIDs(p *Plan) []string {
-	var ids []string
-	for _, b := range p.Blocks {
-		if b.StepID == "" {
-			ids = append(ids, b.ID)
-		}
+	ids := make([]string, len(p.Blocks))
+	for i, b := range p.Blocks {
+		ids[i] = b.ID
 	}
 	return ids
 }
@@ -55,8 +53,8 @@ func TestUpdateBlocksEditsPayloadInPlace(t *testing.T) {
 	if !strings.Contains(string(block.Payload), "rewritten") {
 		t.Errorf("payload = %s, want the replacement", block.Payload)
 	}
-	if got := strings.Join(planBlockIDs(p), ","); got != "b2,b3,b4" {
-		t.Errorf("plan-level blocks = %s, want b2,b3,b4 with the id kept", got)
+	if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b3,b4" {
+		t.Errorf("plan-level blocks = %s, want b1,b2,b3,b4 with the id kept", got)
 	}
 }
 
@@ -71,32 +69,21 @@ func TestUpdateBlocksAppendsAndRemoves(t *testing.T) {
 		t.Fatalf("UpdateBlocks: %v", err)
 	}
 
-	if got := strings.Join(planBlockIDs(p), ","); got != "b2,b4,new1" {
-		t.Errorf("plan-level blocks = %s, want b2,b4,new1", got)
-	}
-	if _, ok := blockByID(p, "b1"); !ok {
-		t.Error("the step's own block was dropped")
+	if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b4,new1" {
+		t.Errorf("plan-level blocks = %s, want b1,b2,b4,new1", got)
 	}
 }
 
-// update_plan_step owns a step's blocks; letting both paths write them invites silent clobbering.
-func TestUpdateBlocksRefusesToTouchAStepBlock(t *testing.T) {
-	for name, patch := range map[string]BlockPatch{
-		"edit":   {Edit: []BlockEdit{{BlockID: "b1", Payload: json.RawMessage(`{"text":"x"}`)}}},
-		"remove": {Remove: []string{"b1"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			p := editable()
-			err := p.UpdateBlocks(patch, mintedIDs(), time.Unix(10, 0))
+// A repeated id would make the differ report one block twice and corrupt the change list.
+func TestDuplicateBlockIDsAreRejected(t *testing.T) {
+	p := editable()
+	p.Blocks = append(p.Blocks, Block{
+		ID: "b2", Type: BlockNote, Payload: json.RawMessage(`{"text":"a clash"}`),
+	})
 
-			var fieldErr *FieldError
-			if !errors.As(err, &fieldErr) {
-				t.Fatalf("error = %v, want a field error", err)
-			}
-			if !strings.Contains(fieldErr.Message, "update_plan_step") {
-				t.Errorf("message = %q, want it to name the tool that owns step blocks", fieldErr.Message)
-			}
-		})
+	err := p.UpdateBlocks(BlockPatch{Remove: []string{"b4"}}, mintedIDs(), time.Unix(10, 0))
+	if err == nil || !strings.Contains(err.Error(), "duplicate block id") {
+		t.Fatalf("expected a duplicate id to be refused, got: %v", err)
 	}
 }
 
@@ -112,7 +99,7 @@ func TestUpdateBlocksRejectsUnknownIDsEmptyPatchesAndBadPayloads(t *testing.T) {
 			if err := p.UpdateBlocks(patch, mintedIDs(), time.Unix(10, 0)); err == nil {
 				t.Fatal("expected an error")
 			}
-			if got := strings.Join(planBlockIDs(p), ","); got != "b2,b3,b4" {
+			if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b3,b4" {
 				t.Errorf("plan-level blocks = %s, want the plan left untouched", got)
 			}
 		})
