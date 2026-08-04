@@ -59,9 +59,9 @@ export function PlanDetailPage() {
         onSave={(summary) => save({ summary })}
       />
 
-      <div className="mt-10">
-        <PlanEditor key={plan.id} plan={plan} editable={editable} />
-      </div>
+      <hr className="my-8 border-line" />
+
+      <PlanEditor key={plan.id} plan={plan} editable={editable} />
     </PlanFrame>
   )
 }
