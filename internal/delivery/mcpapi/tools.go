@@ -50,11 +50,22 @@ type blockEditInput struct {
 	Payload map[string]any `json:"payload" jsonschema:"the complete new payload for this block, in the shape its type requires; it replaces the old one, so send every field you want to keep"`
 }
 
+type blockInsertInput struct {
+	blockInput
+	After *string `json:"after,omitempty" jsonschema:"where it goes: the id of the block it follows, shown in square brackets by get_plan. An empty string puts it at the top of the document, and leaving it out appends to the end. Anchoring to a block this same call removes or moves is an error"`
+}
+
+type blockMoveInput struct {
+	BlockID string  `json:"block_id" jsonschema:"id of the block to move, shown in square brackets by get_plan"`
+	After   *string `json:"after,omitempty" jsonschema:"where it goes: the id of the block it follows. An empty string moves it to the top of the document, and leaving it out moves it to the end"`
+}
+
 type updateBlocksInput struct {
-	PlanID string           `json:"plan_id" jsonschema:"id of the plan to revise"`
-	Edit   []blockEditInput `json:"edit,omitempty" jsonschema:"rewrite blocks that already exist; each keeps its id and its place in the document"`
-	Add    []blockInput     `json:"add,omitempty" jsonschema:"new blocks, appended to the end of the document; there is no way to insert one earlier, so get the order right when you write the plan"`
-	Remove []string         `json:"remove,omitempty" jsonschema:"ids of blocks that no longer belong in the plan"`
+	PlanID string             `json:"plan_id" jsonschema:"id of the plan to revise"`
+	Edit   []blockEditInput   `json:"edit,omitempty" jsonschema:"rewrite blocks that already exist; each keeps its id and its place in the document"`
+	Add    []blockInsertInput `json:"add,omitempty" jsonschema:"new blocks, each placed by its after field; several sharing one anchor land in the order you list them"`
+	Move   []blockMoveInput   `json:"move,omitempty" jsonschema:"blocks that belong somewhere else in the document; a move keeps the block's id and its comments, so it reads as one reordering rather than a removal and a rewrite"`
+	Remove []string           `json:"remove,omitempty" jsonschema:"ids of blocks that no longer belong in the plan"`
 }
 
 type resolveCommentInput struct {
@@ -241,8 +252,11 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		Name: "update_plan_blocks",
 		Description: "Revise a plan's blocks — the heading, the note, the diagram, the data model, the API " +
 			"contract, the file map. It owns every block in the document; send only the ones you are changing. " +
-			"Approved plans are frozen and cannot be edited. After renaming anything, check every block that " +
-			"mentions it: leaving one on the old name is the most common way a revised plan contradicts itself.",
+			"Order is the plan's structure, so add and move both take an `after` block id: put a new section " +
+			"where it belongs rather than at the bottom, and move a block instead of removing and re-adding it, " +
+			"which would lose its comments and read as two changes. Approved plans are frozen and cannot be " +
+			"edited. After renaming anything, check every block that mentions it: leaving one on the old name " +
+			"is the most common way a revised plan contradicts itself.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateBlocksInput) (*mcp.CallToolResult, any, error) {
 		patch := plan.BlockPatch{Remove: in.Remove}
 		for i, edit := range in.Edit {
@@ -252,12 +266,21 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 			}
 			patch.Edit = append(patch.Edit, plan.BlockEdit{BlockID: edit.BlockID, Payload: payload})
 		}
-		if len(in.Add) > 0 {
-			added, err := toBlockDrafts(in.Add)
+		for i, add := range in.Add {
+			payload, err := json.Marshal(add.Payload)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, fmt.Errorf("add[%d].payload: %w", i, err)
 			}
-			patch.Add = added
+			patch.Add = append(patch.Add, plan.BlockInsert{
+				Draft: plan.BlockDraft{Type: plan.BlockType(add.Type), Payload: payload},
+				At:    anchorFrom(add.After),
+			})
+		}
+		for _, move := range in.Move {
+			patch.Move = append(patch.Move, plan.BlockMove{
+				BlockID: move.BlockID,
+				At:      anchorFrom(move.After),
+			})
 		}
 
 		updated, err := s.plans.UpdateBlocks(ctx, in.PlanID, patch)
@@ -336,6 +359,18 @@ func (s *Server) renderPlanResult(ctx context.Context, p *plan.Plan) (*mcp.CallT
 		src = found
 	}
 	return textResult(renderPlan(p, src, comments, s.userNames(ctx), s.plans.PlanURL(p.ID), s.clock.Now()))
+}
+
+// An absent after means the end of the document; an explicit empty one means the top.
+func anchorFrom(after *string) *plan.Anchor {
+	switch {
+	case after == nil:
+		return nil
+	case *after == "":
+		return plan.Top()
+	default:
+		return plan.After(*after)
+	}
 }
 
 func toBlockDrafts(blocks []blockInput) ([]plan.BlockDraft, error) {

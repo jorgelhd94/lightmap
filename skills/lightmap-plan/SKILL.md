@@ -191,9 +191,11 @@ all still on the old name. `get_plan` prints every block id in square brackets; 
 that was not there or drops one that no longer applies. A plan that contradicts itself is
 worse than one that was never revised.
 
-**`add` appends to the end.** There is no way to insert a block in the middle, so when a new
-section belongs earlier, say so in your reply and let the reviewer move it — do not rewrite
-the blocks around it into place, which reads as a rewrite of the whole document.
+**Put it where it belongs.** `add` and `move` both take `after`: the id of the block the new
+one follows, `""` for the top of the document, omitted for the end. A section that answers a
+comment about the migration goes next to the migration, not at the bottom. And when a block is
+merely in the wrong place, `move` it — removing and re-adding loses its comments and reads as
+two changes instead of one.
 
 Answer the comment that was made. If you disagree, say so in the reply and leave it
 unresolved for them — do not silently do it your way.

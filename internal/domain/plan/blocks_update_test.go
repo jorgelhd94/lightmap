@@ -58,12 +58,16 @@ func TestUpdateBlocksEditsPayloadInPlace(t *testing.T) {
 	}
 }
 
+func note(text string) BlockDraft {
+	return BlockDraft{Type: BlockNote, Payload: json.RawMessage(`{"text":"` + text + `"}`)}
+}
+
 func TestUpdateBlocksAppendsAndRemoves(t *testing.T) {
 	p := editable()
 
 	err := p.UpdateBlocks(BlockPatch{
 		Remove: []string{"b3"},
-		Add:    []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"added"}`)}},
+		Add:    []BlockInsert{{Draft: note("added")}},
 	}, mintedIDs(), time.Unix(10, 0))
 	if err != nil {
 		t.Fatalf("UpdateBlocks: %v", err)
@@ -71,6 +75,102 @@ func TestUpdateBlocksAppendsAndRemoves(t *testing.T) {
 
 	if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b4,new1" {
 		t.Errorf("plan-level blocks = %s, want b1,b2,b4,new1", got)
+	}
+}
+
+// Order is the plan's only structure, so a revision that cannot say where a block goes cannot
+// answer "this belongs before the migration".
+func TestAdditionsLandWhereTheirAnchorSays(t *testing.T) {
+	cases := map[string]struct {
+		at   *Anchor
+		want string
+	}{
+		"after a block":  {After("b2"), "b1,b2,new1,b3,b4"},
+		"at the top":     {Top(), "new1,b1,b2,b3,b4"},
+		"no anchor ends": {nil, "b1,b2,b3,b4,new1"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			p := editable()
+			err := p.UpdateBlocks(BlockPatch{
+				Add: []BlockInsert{{Draft: note("added"), At: tc.at}},
+			}, mintedIDs(), time.Unix(10, 0))
+			if err != nil {
+				t.Fatalf("UpdateBlocks: %v", err)
+			}
+			if got := strings.Join(planBlockIDs(p), ","); got != tc.want {
+				t.Errorf("blocks = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// Each one anchoring to the same block would come out backwards, which is the kind of thing an
+// agent has no way to notice from the tool's answer.
+func TestBlocksAddedAtOneAnchorKeepTheOrderTheyWereWrittenIn(t *testing.T) {
+	p := editable()
+
+	err := p.UpdateBlocks(BlockPatch{Add: []BlockInsert{
+		{Draft: note("first"), At: After("b1")},
+		{Draft: note("second"), At: After("b1")},
+	}}, mintedIDs(), time.Unix(10, 0))
+	if err != nil {
+		t.Fatalf("UpdateBlocks: %v", err)
+	}
+
+	if got := strings.Join(planBlockIDs(p), ","); got != "b1,new1,new2,b2,b3,b4" {
+		t.Errorf("blocks = %s, want new1 then new2 behind b1", got)
+	}
+}
+
+func TestMovingABlockReadsAsOneReorder(t *testing.T) {
+	before := editable()
+	after := before.Clone()
+
+	err := after.UpdateBlocks(BlockPatch{
+		Move: []BlockMove{{BlockID: "b4", At: After("b1")}},
+	}, mintedIDs(), time.Unix(10, 0))
+	if err != nil {
+		t.Fatalf("UpdateBlocks: %v", err)
+	}
+	if got := strings.Join(planBlockIDs(after), ","); got != "b1,b4,b2,b3" {
+		t.Errorf("blocks = %s, want b1,b4,b2,b3", got)
+	}
+
+	change := onlyChange(t, Diff(before, after, time.Unix(0, 0), fixedIDs()))
+	if change.Kind != ChangeBlockReordered || change.BlockID != "b4" {
+		t.Errorf("change = %+v, want block_reordered on b4", change)
+	}
+}
+
+// Anchoring to something the same patch takes away is an instruction with no meaning, and
+// appending instead would silently put the block somewhere the agent did not ask for.
+func TestAnchoringToABlockThisPatchRemovesIsRefused(t *testing.T) {
+	p := editable()
+
+	err := p.UpdateBlocks(BlockPatch{
+		Remove: []string{"b3"},
+		Add:    []BlockInsert{{Draft: note("added"), At: After("b3")}},
+	}, mintedIDs(), time.Unix(10, 0))
+	if err == nil {
+		t.Fatal("expected the dangling anchor to be refused")
+	}
+	if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b3,b4" {
+		t.Errorf("blocks = %s, want the plan left untouched", got)
+	}
+}
+
+func TestMovingABlockThePlanDoesNotHaveIsRefused(t *testing.T) {
+	p := editable()
+
+	err := p.UpdateBlocks(BlockPatch{
+		Move: []BlockMove{{BlockID: "nope", At: Top()}},
+	}, mintedIDs(), time.Unix(10, 0))
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("error = %v, want ErrNotFound", err)
+	}
+	if got := strings.Join(planBlockIDs(p), ","); got != "b1,b2,b3,b4" {
+		t.Errorf("blocks = %s, want the plan left untouched", got)
 	}
 }
 

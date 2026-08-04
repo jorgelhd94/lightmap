@@ -114,7 +114,7 @@ distinguishes what the agent wrote from what you decided.
 | `get_plan` | Read the plan back, every block with the id that addresses it |
 | `get_plan_status` | Poll while waiting for a decision |
 | `get_plan_feedback` | Unresolved comments, anchored to the block they are about |
-| `update_plan_blocks` | Revise the document: edit, add or remove blocks by id |
+| `update_plan_blocks` | Revise the document: edit, add, move or remove blocks by id |
 | `resolve_comment` | Close a comment with the reply describing the fix |
 | `list_plans` | Find plans by source, status or title (archived ones are left out) |
 

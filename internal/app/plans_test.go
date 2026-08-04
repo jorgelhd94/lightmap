@@ -299,7 +299,9 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 
 	updated, err := h.svc.UpdateBlocks(ctx, p.ID, plan.BlockPatch{
 		Edit: []plan.BlockEdit{{BlockID: first.ID, Payload: json.RawMessage(`{"text":"the field is frozen_amount"}`)}},
-		Add:  []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"renamed after review"}`)}},
+		Add: []plan.BlockInsert{
+			{Draft: plan.BlockDraft{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"renamed after review"}`)}},
+		},
 	})
 	if err != nil {
 		t.Fatalf("UpdateBlocks: %v", err)
