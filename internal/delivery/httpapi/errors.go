@@ -68,8 +68,7 @@ func writeError(w http.ResponseWriter, err error) {
 		errors.Is(err, app.ErrConflict):
 		writeJSON(w, http.StatusConflict, errorResponse{Error: err.Error()})
 	case errors.Is(err, app.ErrValidation),
-		errors.Is(err, plan.ErrInvalidStatus),
-		errors.Is(err, plan.ErrCycle):
+		errors.Is(err, plan.ErrInvalidStatus):
 		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{Error: err.Error()})
 	default:
 		slog.Error("unhandled request failure", "error", err)

@@ -35,11 +35,11 @@ func (r *ChangeRepo) Append(ctx context.Context, since *time.Time, changes []pla
 
 	for _, c := range changes {
 		res, err := tx.ExecContext(ctx, `
-			UPDATE plan_changes SET next_value = ?, step_title = ?, created_at = ?
-			WHERE plan_id = ? AND kind = ? AND step_id = ? AND block_id = ? AND field = ?
+			UPDATE plan_changes SET next_value = ?, created_at = ?
+			WHERE plan_id = ? AND kind = ? AND block_id = ? AND field = ?
 			  AND created_at > ?`,
-			c.After, c.StepTitle, formatTime(c.CreatedAt),
-			c.PlanID, string(c.Kind), c.StepID, c.BlockID, c.Field, boundary)
+			c.After, formatTime(c.CreatedAt),
+			c.PlanID, string(c.Kind), c.BlockID, c.Field, boundary)
 		if err != nil {
 			return fmt.Errorf("folding change: %w", err)
 		}
@@ -48,9 +48,9 @@ func (r *ChangeRepo) Append(ctx context.Context, since *time.Time, changes []pla
 		}
 
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO plan_changes (id, plan_id, kind, step_id, step_title, block_id, block_type, field, prev_value, next_value, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.ID, c.PlanID, string(c.Kind), c.StepID, c.StepTitle, c.BlockID, string(c.BlockType),
+			INSERT INTO plan_changes (id, plan_id, kind, block_id, block_type, field, prev_value, next_value, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.ID, c.PlanID, string(c.Kind), c.BlockID, string(c.BlockType),
 			c.Field, c.Before, c.After, formatTime(c.CreatedAt))
 		if err != nil {
 			return fmt.Errorf("recording change: %w", err)
@@ -62,7 +62,7 @@ func (r *ChangeRepo) Append(ctx context.Context, since *time.Time, changes []pla
 
 func (r *ChangeRepo) Since(ctx context.Context, planID string, since *time.Time) ([]plan.Change, error) {
 	query := `
-		SELECT id, plan_id, kind, step_id, step_title, block_id, block_type, field, prev_value, next_value, created_at
+		SELECT id, plan_id, kind, block_id, block_type, field, prev_value, next_value, created_at
 		FROM plan_changes WHERE plan_id = ?`
 	args := []any{planID}
 	if since != nil {
@@ -81,7 +81,7 @@ func (r *ChangeRepo) Since(ctx context.Context, planID string, since *time.Time)
 	for rows.Next() {
 		var c plan.Change
 		var kind, blockType, createdAt string
-		if err := rows.Scan(&c.ID, &c.PlanID, &kind, &c.StepID, &c.StepTitle, &c.BlockID,
+		if err := rows.Scan(&c.ID, &c.PlanID, &kind, &c.BlockID,
 			&blockType, &c.Field, &c.Before, &c.After, &createdAt); err != nil {
 			return nil, fmt.Errorf("scanning change: %w", err)
 		}

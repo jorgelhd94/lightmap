@@ -17,13 +17,13 @@ type CommentRepo struct {
 
 func NewCommentRepo(db *DB) *CommentRepo { return &CommentRepo{db: db} }
 
-const commentColumns = `id, plan_id, step_id, block_id, author_id, body, reply, resolved, created_at, resolved_at, edited_at`
+const commentColumns = `id, plan_id, block_id, author_id, body, reply, resolved, created_at, resolved_at, edited_at`
 
 func (r *CommentRepo) Add(ctx context.Context, c *plan.Comment) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO comments (`+commentColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.PlanID, c.StepID, c.BlockID, c.AuthorID, c.Body, c.Reply, boolToInt(c.Resolved),
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.PlanID, c.BlockID, c.AuthorID, c.Body, c.Reply, boolToInt(c.Resolved),
 		formatTime(c.CreatedAt), formatNullableTime(c.ResolvedAt), formatNullableTime(c.EditedAt))
 	if err != nil {
 		return fmt.Errorf("inserting comment: %w", err)
@@ -121,7 +121,7 @@ func scanComment(row rowScanner) (*plan.Comment, error) {
 		resolvedAt sql.NullString
 		editedAt   sql.NullString
 	)
-	if err := row.Scan(&c.ID, &c.PlanID, &c.StepID, &c.BlockID, &c.AuthorID, &c.Body, &c.Reply,
+	if err := row.Scan(&c.ID, &c.PlanID, &c.BlockID, &c.AuthorID, &c.Body, &c.Reply,
 		&resolved, &createdAt, &resolvedAt, &editedAt); err != nil {
 		return nil, err
 	}

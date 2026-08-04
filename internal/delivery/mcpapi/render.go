@@ -31,29 +31,11 @@ func renderPlan(p *plan.Plan, src *source.Source, comments []plan.Comment, names
 		fmt.Fprintf(&b, "decided: %s by %s (%s)\n", p.Status, displayName(names, p.DecidedBy), humanizeSince(*p.DecidedAt, now))
 	}
 
-	fmt.Fprintf(&b, "\nsteps (%d):\n", len(p.Steps))
-	for _, s := range p.Steps {
-		fmt.Fprintf(&b, "  %s [%s] %s", s.ID, s.Risk, s.Title)
-		if len(s.ParentIDs) > 0 {
-			fmt.Fprintf(&b, "  <- %s", strings.Join(s.ParentIDs, ", "))
-		}
-		b.WriteString("\n")
-		if s.Rationale != "" {
-			fmt.Fprintf(&b, "      why: %s\n", s.Rationale)
-		}
-		if len(s.Refs) > 0 {
-			fmt.Fprintf(&b, "      refs: %s\n", strings.Join(s.Refs, ", "))
-		}
-		for _, block := range p.BlocksForStep(s.ID) {
-			fmt.Fprintf(&b, "      %s\n", renderBlock(block))
-		}
-	}
-
-	if planLevel := p.BlocksForStep(""); len(planLevel) > 0 {
-		b.WriteString("\nplan-level blocks:\n")
-		for _, block := range planLevel {
-			fmt.Fprintf(&b, "  %s\n", renderBlock(block))
-		}
+	// One flat listing, in document order. The [block-id] prefix is what update_plan_blocks and
+	// comment anchors address, so it stays.
+	fmt.Fprintf(&b, "\nblocks (%d):\n", len(p.Blocks))
+	for _, block := range p.Blocks {
+		fmt.Fprintf(&b, "  %s\n", renderBlock(block))
 	}
 
 	unresolved := unresolvedOnly(comments)
@@ -236,7 +218,7 @@ func renderFeedback(p *plan.Plan, comments []plan.Comment, names map[string]stri
 			fmt.Fprintf(&b, "  %s by %s: %s\n", c.ID, displayName(names, c.AuthorID), c.Body)
 		}
 	}
-	b.WriteString("\nfix the plan with update_plan_step, then close each comment with resolve_comment(comment_id, reply).\n")
+	b.WriteString("\nfix the plan with update_plan_blocks, then close each comment with resolve_comment(comment_id, reply).\n")
 	return b.String()
 }
 
@@ -247,8 +229,8 @@ func renderPlanList(summaries []planListItem) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d plan(s):\n", len(summaries))
 	for _, s := range summaries {
-		fmt.Fprintf(&b, "  %s [%s] %q — %d steps, %d open question(s), %d unresolved comment(s)\n",
-			s.ID, s.Status, s.Title, s.Steps, s.OpenQuestions, s.Unresolved)
+		fmt.Fprintf(&b, "  %s [%s] %q — %d blocks, %d open question(s), %d unresolved comment(s)\n",
+			s.ID, s.Status, s.Title, s.Blocks, s.OpenQuestions, s.Unresolved)
 	}
 	return b.String()
 }
@@ -257,7 +239,7 @@ type planListItem struct {
 	ID            string
 	Status        string
 	Title         string
-	Steps         int
+	Blocks        int
 	OpenQuestions int
 	Unresolved    int
 }
@@ -279,7 +261,7 @@ func nextStepHint(status plan.Status) string {
 	case plan.StatusInReview:
 		return "next: wait for the reviewer; poll get_plan_status.\n"
 	case plan.StatusChangesRequested:
-		return "next: get_plan_feedback, apply update_plan_step, resolve_comment, then publish_plan again.\n"
+		return "next: get_plan_feedback, apply update_plan_blocks, resolve_comment, then publish_plan again.\n"
 	case plan.StatusApproved:
 		return "next: implementation is unlocked; the plan is now frozen.\n"
 	case plan.StatusDone:

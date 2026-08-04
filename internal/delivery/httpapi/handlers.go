@@ -87,22 +87,11 @@ type createPlanRequest struct {
 	SourceID string              `json:"sourceId"`
 	Title    string              `json:"title"`
 	Summary  string              `json:"summary"`
-	Steps    []stepDraftRequest  `json:"steps"`
 	Blocks   []blockDraftRequest `json:"blocks"`
 	Publish  bool                `json:"publish"`
 }
 
-type stepDraftRequest struct {
-	ID        string   `json:"id"`
-	Parents   []string `json:"parents"`
-	Title     string   `json:"title"`
-	Rationale string   `json:"rationale"`
-	Risk      string   `json:"risk"`
-	Refs      []string `json:"refs"`
-}
-
 type blockDraftRequest struct {
-	Step    string          `json:"step"`
 	Type    string          `json:"type"`
 	Payload json.RawMessage `json:"payload"`
 }
@@ -118,7 +107,6 @@ func (h *Handler) createPlan(w http.ResponseWriter, r *http.Request) {
 		SourceID:  body.SourceID,
 		Title:     body.Title,
 		Summary:   body.Summary,
-		Steps:     toStepDrafts(body.Steps),
 		Blocks:    toBlockDrafts(body.Blocks),
 		CreatedBy: id.ID,
 		Publish:   body.Publish,
@@ -171,32 +159,6 @@ func (h *Handler) updatePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := h.plans.UpdateDetails(r.Context(), chi.URLParam(r, "planID"),
 		plan.PlanPatch{Title: body.Title, Summary: body.Summary})
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	h.respondWithPlan(w, r, p)
-}
-
-type updateStepRequest struct {
-	Title     *string   `json:"title,omitempty"`
-	Rationale *string   `json:"rationale,omitempty"`
-	Risk      *string   `json:"risk,omitempty"`
-	Refs      *[]string `json:"refs,omitempty"`
-}
-
-func (h *Handler) updateStep(w http.ResponseWriter, r *http.Request) {
-	var body updateStepRequest
-	if !decodeBody(w, r, &body) {
-		return
-	}
-	patch := plan.StepPatch{Title: body.Title, Rationale: body.Rationale, Refs: body.Refs}
-	if body.Risk != nil {
-		risk := plan.Risk(*body.Risk)
-		patch.Risk = &risk
-	}
-
-	p, _, err := h.plans.UpdateStep(r.Context(), chi.URLParam(r, "planID"), chi.URLParam(r, "stepID"), patch)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -312,7 +274,6 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 }
 
 type addCommentRequest struct {
-	StepID  string `json:"stepId"`
 	BlockID string `json:"blockId"`
 	Body    string `json:"body"`
 }
@@ -326,7 +287,6 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.plans.AddComment(r.Context(), app.AddCommentInput{
 		PlanID:   chi.URLParam(r, "planID"),
-		StepID:   body.StepID,
 		BlockID:  body.BlockID,
 		AuthorID: id.ID,
 		Body:     body.Body,
@@ -482,26 +442,10 @@ func (h *Handler) userNames(ctx context.Context) (nameLookup, error) {
 	return names, nil
 }
 
-func toStepDrafts(steps []stepDraftRequest) []plan.StepDraft {
-	out := make([]plan.StepDraft, 0, len(steps))
-	for _, s := range steps {
-		out = append(out, plan.StepDraft{
-			ID:        s.ID,
-			ParentIDs: s.Parents,
-			Title:     s.Title,
-			Rationale: s.Rationale,
-			Risk:      plan.Risk(s.Risk),
-			Refs:      s.Refs,
-		})
-	}
-	return out
-}
-
 func toBlockDrafts(blocks []blockDraftRequest) []plan.BlockDraft {
 	out := make([]plan.BlockDraft, 0, len(blocks))
 	for _, b := range blocks {
 		out = append(out, plan.BlockDraft{
-			StepID:  b.Step,
 			Type:    plan.BlockType(b.Type),
 			Payload: b.Payload,
 		})

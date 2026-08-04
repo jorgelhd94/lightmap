@@ -100,7 +100,7 @@ func (r *memPlans) List(_ context.Context, f PlanFilter) ([]PlanSummary, error) 
 			Title:      p.Title,
 			Status:     p.Status,
 			CreatedBy:  p.CreatedBy,
-			StepCount:  len(p.Steps),
+			BlockCount: len(p.Blocks),
 			CreatedAt:  p.CreatedAt,
 			UpdatedAt:  p.UpdatedAt,
 			ArchivedAt: p.ArchivedAt,
@@ -121,7 +121,6 @@ func containsStatus(list []plan.Status, s plan.Status) bool {
 
 func clonePlan(p *plan.Plan) *plan.Plan {
 	copied := *p
-	copied.Steps = append([]plan.Step(nil), p.Steps...)
 	copied.Blocks = append([]plan.Block(nil), p.Blocks...)
 	return &copied
 }
@@ -231,14 +230,14 @@ func (m *memChanges) Append(_ context.Context, since *time.Time, changes []plan.
 		folded := false
 		for i := range m.records {
 			r := &m.records[i]
-			if r.PlanID != c.PlanID || r.Kind != c.Kind || r.StepID != c.StepID ||
+			if r.PlanID != c.PlanID || r.Kind != c.Kind ||
 				r.BlockID != c.BlockID || r.Field != c.Field {
 				continue
 			}
 			if since != nil && !r.CreatedAt.After(*since) {
 				continue
 			}
-			r.After, r.StepTitle, r.CreatedAt = c.After, c.StepTitle, c.CreatedAt
+			r.After, r.CreatedAt = c.After, c.CreatedAt
 			folded = true
 			break
 		}

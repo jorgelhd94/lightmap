@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"testing"
 	"time"
@@ -84,7 +85,7 @@ func writeMigratedPlan(t *testing.T, db *DB, language string) *plan.Plan {
 		SourceID: src.ID,
 		Title:    "Reintentar los webhooks",
 		Language: language,
-		Steps:    []plan.StepDraft{{ID: "s1", Title: "Tabla de intentos", Risk: plan.RiskLow}},
+		Blocks:   []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Tabla de intentos"}`)}},
 	}
 	built, err := plan.NewPlan(draft, plan.NewPlanParams{
 		ID: "p-1", CreatedBy: author.ID, Now: now, MintBlockID: func() string { return "b-1" },

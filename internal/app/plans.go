@@ -47,7 +47,6 @@ type CreatePlanInput struct {
 	Title        string
 	Summary      string
 	Language     string
-	Steps        []plan.StepDraft
 	Blocks       []plan.BlockDraft
 	CreatedBy    string
 	AgentSession string
@@ -64,7 +63,6 @@ func (s *PlanService) CreatePlan(ctx context.Context, in CreatePlanInput) (*plan
 		Title:    in.Title,
 		Summary:  in.Summary,
 		Language: in.Language,
-		Steps:    in.Steps,
 		Blocks:   in.Blocks,
 	}
 	now := s.clock.Now()
@@ -198,22 +196,6 @@ func (s *PlanService) DeletePlan(ctx context.Context, id string) error {
 	return s.plans.Delete(ctx, id)
 }
 
-func (s *PlanService) UpdateStep(ctx context.Context, planID, stepID string, patch plan.StepPatch) (*plan.Plan, *plan.Step, error) {
-	p, err := s.GetPlan(ctx, planID)
-	if err != nil {
-		return nil, nil, err
-	}
-	before := p.Clone()
-	step, err := p.UpdateStep(stepID, patch, s.ids.NewID, s.clock.Now())
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := s.saveWithChanges(ctx, before, p); err != nil {
-		return nil, nil, err
-	}
-	return p, step, nil
-}
-
 func (s *PlanService) MovePlan(ctx context.Context, planID, sourceID string) (*plan.Plan, error) {
 	if _, err := s.resolveSource(ctx, sourceID); err != nil {
 		return nil, err
@@ -267,7 +249,7 @@ func (s *PlanService) UpdateBlockPayload(ctx context.Context, planID, blockID st
 	return p, block, nil
 }
 
-// UpdateBlocks revises the blocks that hang off the plan rather than off a step.
+// UpdateBlocks revises a plan's blocks surgically, where a document write replaces all of them.
 func (s *PlanService) UpdateBlocks(ctx context.Context, planID string, patch plan.BlockPatch) (*plan.Plan, error) {
 	p, err := s.GetPlan(ctx, planID)
 	if err != nil {
@@ -351,7 +333,6 @@ func (s *PlanService) saveWithChanges(ctx context.Context, before, after *plan.P
 
 type AddCommentInput struct {
 	PlanID   string
-	StepID   string
 	BlockID  string
 	AuthorID string
 	Body     string
@@ -362,14 +343,13 @@ func (s *PlanService) AddComment(ctx context.Context, in AddCommentInput) (*plan
 	if err != nil {
 		return nil, err
 	}
-	if err := assertAnchorExists(p, in.StepID, in.BlockID); err != nil {
+	if err := assertBlockExists(p, in.BlockID); err != nil {
 		return nil, err
 	}
 
 	c, err := plan.NewComment(plan.NewCommentParams{
 		ID:       s.ids.NewID(),
 		PlanID:   in.PlanID,
-		StepID:   in.StepID,
 		BlockID:  in.BlockID,
 		AuthorID: in.AuthorID,
 		Body:     in.Body,
@@ -470,22 +450,12 @@ func (s *PlanService) resolveSource(ctx context.Context, id string) (*source.Sou
 	return src, nil
 }
 
-func assertAnchorExists(p *plan.Plan, stepID, blockID string) error {
-	if stepID != "" {
-		if _, ok := p.Step(stepID); !ok {
-			return notFound("step", stepID)
-		}
-	}
+func assertBlockExists(p *plan.Plan, blockID string) error {
 	if blockID == "" {
 		return nil
 	}
-	for _, b := range p.Blocks {
-		if b.ID == blockID {
-			if stepID != "" && b.StepID != stepID {
-				return fmt.Errorf("%w: block %q is not anchored to step %q", ErrValidation, blockID, stepID)
-			}
-			return nil
-		}
+	if _, ok := p.Block(blockID); !ok {
+		return notFound("block", blockID)
 	}
-	return notFound("block", blockID)
+	return nil
 }

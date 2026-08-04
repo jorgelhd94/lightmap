@@ -15,17 +15,7 @@ import (
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
-type stepInput struct {
-	ID        string   `json:"id" jsonschema:"short id unique inside this plan, for example s1. It is a handle for update_plan_step and for anchoring comments; the reviewer never sees it, so never write it into prose — refer to a step by its title"`
-	Parents   []string `json:"parents,omitempty" jsonschema:"ids of steps that must happen first; they must exist in this same plan"`
-	Title     string   `json:"title" jsonschema:"one line describing what this step does; a label, not a sentence; 80 characters is a hard limit the server enforces, aim well under it, no trailing period"`
-	Rationale string   `json:"rationale,omitempty" jsonschema:"why this step is needed, in one or two sentences. 280 characters is a hard limit the server enforces. Not a summary of what the blocks already show: if it needs a paragraph, it needs a block instead"`
-	Risk      string   `json:"risk,omitempty" jsonschema:"low, med or high; defaults to low"`
-	Refs      []string `json:"refs,omitempty" jsonschema:"files or symbols this step touches"`
-}
-
 type blockInput struct {
-	Step    string         `json:"step,omitempty" jsonschema:"id of the step this block belongs to; omit to attach it to the whole plan"`
 	Type    string         `json:"type" jsonschema:"one of: open_question, callout, risk, note, heading, diagram, api_contract, data_model, code, diff, file_tree, file_map, flow_ref"`
 	Payload map[string]any `json:"payload" jsonschema:"fields for this block type. open_question{q,options?,recommended?,answer?} where recommended must be one of options; callout{tone,title?,text} where tone is info, decision, warning, danger or success; risk{level,text} where level is low, med or high; note{text}; heading{text,level?} where level is 2 or 3 and names a section of the document; diagram{source,kind?,caption?} where source is Mermaid syntax and kind must be mermaid, raw HTML or SVG is rejected, every node and edge label must be wrapped in double quotes as in A[\"do (x)\"] -->|\"call()\"| B because a bare parenthesis in a label is a parse error, and colours are the theme's job so no style or classDef lines; api_contract{method,route,summary?,status?,auth?,parameters?,responses?,request?,response?} where status is the success code such as 201, auth is a boolean, parameters is [{name,in?,type?,required?,description?}] with in one of body, query, path, header or cookie, and responses is [{status,description?,example?}]; data_model{name,fields,relations?,notes?} where fields is [{name,type,required?,pk?,fk?,notes?}] with fk pointing at the referenced column such as posts.id and pk implying required, and relations is [{from,to,cardinality,notes?}]; code{content,language?,filename?,annotations?:[{line,note}]}; diff{filename,patch} with patch in unified diff format; file_tree{entries:[{path,kind?,note?}],root?}; file_map{create?,modify?,delete?}; flow_ref{entry,depth?}"`
 }
@@ -33,9 +23,8 @@ type blockInput struct {
 type createPlanInput struct {
 	SourceID     string       `json:"source_id" jsonschema:"id of the repository this plan is about, as returned by ensure_source; work it out from the repository you are in rather than asking the human"`
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
-	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences. 500 characters is a hard limit the server enforces. Not a table of contents for the steps below"`
+	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences. 500 characters is a hard limit the server enforces. Not a table of contents for the blocks below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
-	Steps        []stepInput  `json:"steps" jsonschema:"the steps as a DAG; at least one is required"`
 	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`
 	Publish      bool         `json:"publish,omitempty" jsonschema:"true sends it straight to review; false leaves it as a draft"`
 	AgentSession string       `json:"agent_session,omitempty" jsonschema:"identifier of your session, used to trace which run produced the plan"`
@@ -56,17 +45,6 @@ type feedbackInput struct {
 	Since  string `json:"since,omitempty" jsonschema:"RFC3339 timestamp; only comments created after it are returned"`
 }
 
-type updateStepInput struct {
-	PlanID    string        `json:"plan_id" jsonschema:"id of the plan to revise"`
-	StepID    string        `json:"step_id" jsonschema:"id of the step inside that plan"`
-	Title     *string       `json:"title,omitempty" jsonschema:"replaces the step title"`
-	Rationale *string       `json:"rationale,omitempty" jsonschema:"replaces the step rationale"`
-	Risk      *string       `json:"risk,omitempty" jsonschema:"replaces the risk: low, med or high"`
-	Refs      *[]string     `json:"refs,omitempty" jsonschema:"replaces the whole list of references"`
-	Parents   *[]string     `json:"parents,omitempty" jsonschema:"replaces the whole list of parent steps"`
-	Blocks    *[]blockInput `json:"blocks,omitempty" jsonschema:"replaces every block anchored to this step"`
-}
-
 type blockEditInput struct {
 	BlockID string         `json:"block_id" jsonschema:"id of the block, shown in square brackets by get_plan"`
 	Payload map[string]any `json:"payload" jsonschema:"the complete new payload for this block, in the shape its type requires; it replaces the old one, so send every field you want to keep"`
@@ -75,7 +53,7 @@ type blockEditInput struct {
 type updateBlocksInput struct {
 	PlanID string           `json:"plan_id" jsonschema:"id of the plan to revise"`
 	Edit   []blockEditInput `json:"edit,omitempty" jsonschema:"rewrite blocks that already exist; each keeps its id and its place in the document"`
-	Add    []blockInput     `json:"add,omitempty" jsonschema:"new plan-level blocks, appended after the existing ones; the step field is ignored here"`
+	Add    []blockInput     `json:"add,omitempty" jsonschema:"new blocks, appended to the end of the document"`
 	Remove []string         `json:"remove,omitempty" jsonschema:"ids of plan-level blocks that no longer belong in the plan"`
 }
 
@@ -180,7 +158,6 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 			Title:        in.Title,
 			Summary:      in.Summary,
 			Language:     in.Language,
-			Steps:        toStepDrafts(in.Steps),
 			Blocks:       blocks,
 			CreatedBy:    caller.ID,
 			AgentSession: in.AgentSession,
@@ -257,38 +234,8 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "update_plan_step",
-		Description: "Revise one step of a plan, and optionally replace the blocks anchored to it. " +
-			"Only fields you send are changed. Approved plans are frozen and cannot be edited.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateStepInput) (*mcp.CallToolResult, any, error) {
-		patch := plan.StepPatch{
-			Title:     in.Title,
-			Rationale: in.Rationale,
-			Refs:      in.Refs,
-			ParentIDs: in.Parents,
-		}
-		if in.Risk != nil {
-			risk := plan.Risk(*in.Risk)
-			patch.Risk = &risk
-		}
-		if in.Blocks != nil {
-			blocks, err := toBlockDrafts(*in.Blocks)
-			if err != nil {
-				return nil, nil, err
-			}
-			patch.Blocks = &blocks
-		}
-
-		updated, _, err := s.plans.UpdateStep(ctx, in.PlanID, in.StepID, patch)
-		if err != nil {
-			return nil, nil, err
-		}
-		return s.renderPlanResult(ctx, updated)
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
 		Name: "update_plan_blocks",
-		Description: "Revise the blocks that hang off the whole plan — the diagram, the data model, the API " +
+		Description: "Revise a plan's blocks — the diagram, the data model, the API " +
 			"contract, the file map. Send only the ones you are changing. Blocks anchored to a step belong " +
 			"to update_plan_step, and this tool refuses them. Approved plans are frozen and cannot be edited. " +
 			"After renaming anything the steps mention, check these too: leaving them on the old name is the " +
@@ -364,7 +311,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 				ID:            summary.ID,
 				Status:        string(summary.Status),
 				Title:         summary.Title,
-				Steps:         summary.StepCount,
+				Blocks:        summary.BlockCount,
 				OpenQuestions: summary.OpenQuestions,
 				Unresolved:    summary.UnresolvedComments,
 			})
@@ -388,21 +335,6 @@ func (s *Server) renderPlanResult(ctx context.Context, p *plan.Plan) (*mcp.CallT
 	return textResult(renderPlan(p, src, comments, s.userNames(ctx), s.plans.PlanURL(p.ID), s.clock.Now()))
 }
 
-func toStepDrafts(steps []stepInput) []plan.StepDraft {
-	out := make([]plan.StepDraft, 0, len(steps))
-	for _, s := range steps {
-		out = append(out, plan.StepDraft{
-			ID:        s.ID,
-			ParentIDs: s.Parents,
-			Title:     s.Title,
-			Rationale: s.Rationale,
-			Risk:      plan.Risk(s.Risk),
-			Refs:      s.Refs,
-		})
-	}
-	return out
-}
-
 func toBlockDrafts(blocks []blockInput) ([]plan.BlockDraft, error) {
 	out := make([]plan.BlockDraft, 0, len(blocks))
 	for i, b := range blocks {
@@ -411,7 +343,6 @@ func toBlockDrafts(blocks []blockInput) ([]plan.BlockDraft, error) {
 			return nil, fmt.Errorf("blocks[%d].payload: %w", i, err)
 		}
 		out = append(out, plan.BlockDraft{
-			StepID:  b.Step,
 			Type:    plan.BlockType(b.Type),
 			Payload: payload,
 		})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,12 +41,9 @@ func (h *harness) createPublished(t *testing.T) *plan.Plan {
 	p, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
 		SourceID: h.sourceID,
 		Title:    "Add idempotency to POST /payments",
-		Steps: []plan.StepDraft{
-			{ID: "s1", Title: "idempotency_keys table", Risk: plan.RiskLow},
-			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: plan.RiskMedium},
-		},
 		Blocks: []plan.BlockDraft{
-			{StepID: "s2", Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable?"}`)},
+			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable?"}`)},
 		},
 		CreatedBy: "u-agent",
 		Publish:   true,
@@ -66,7 +64,7 @@ func TestPlanFeedbackLoop(t *testing.T) {
 	}
 
 	comment, err := h.svc.AddComment(ctx, AddCommentInput{
-		PlanID: p.ID, StepID: "s2", AuthorID: "u-human",
+		PlanID: p.ID, BlockID: p.Blocks[0].ID, AuthorID: "u-human",
 		Body: "TTL must be configurable per client",
 	})
 	if err != nil {
@@ -81,17 +79,20 @@ func TestPlanFeedbackLoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading feedback: %v", err)
 	}
-	if len(pending) != 1 || pending[0].Anchor() != "step:s2" {
-		t.Fatalf("expected one comment anchored to step s2, got %+v", pending)
+	if len(pending) != 1 || pending[0].Anchor() != "block:"+p.Blocks[0].ID {
+		t.Fatalf("expected one comment anchored to the heading, got %+v", pending)
 	}
 
-	newTitle := "Idempotency middleware with configurable TTL"
-	_, step, err := h.svc.UpdateStep(ctx, p.ID, "s2", plan.StepPatch{Title: &newTitle})
+	// The agent answers the feedback by revising the block the reviewer commented on.
+	newTitle := `{"level":2,"text":"Idempotency middleware, TTL configurable"}`
+	revised, err := h.svc.UpdateBlocks(ctx, p.ID, plan.BlockPatch{
+		Edit: []plan.BlockEdit{{BlockID: p.Blocks[0].ID, Payload: json.RawMessage(newTitle)}},
+	})
 	if err != nil {
-		t.Fatalf("updating step: %v", err)
+		t.Fatalf("revising the block: %v", err)
 	}
-	if step.Title != newTitle {
-		t.Fatalf("step title not applied: %q", step.Title)
+	if !strings.Contains(string(revised.Blocks[0].Payload), "TTL configurable") {
+		t.Fatalf("the revision was not applied: %s", revised.Blocks[0].Payload)
 	}
 
 	if _, err := h.svc.ResolveComment(ctx, comment.ID, "Made it configurable, defaulting to 24h"); err != nil {
@@ -129,8 +130,8 @@ func TestApprovedPlanIsFrozen(t *testing.T) {
 		t.Fatalf("approving: %v", err)
 	}
 
-	title := "Sneaky rewrite"
-	if _, _, err := h.svc.UpdateStep(ctx, p.ID, "s2", plan.StepPatch{Title: &title}); err == nil {
+	sneaky := plan.BlockPatch{Edit: []plan.BlockEdit{{BlockID: p.Blocks[0].ID, Payload: json.RawMessage(`{"level":2,"text":"Sneaky rewrite"}`)}}}
+	if _, err := h.svc.UpdateBlocks(ctx, p.ID, sneaky); err == nil {
 		t.Fatal("expected editing an approved plan to be refused")
 	}
 }
@@ -140,19 +141,19 @@ func TestCreatePlanRejectsUnknownSource(t *testing.T) {
 	_, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
 		SourceID: "src-404",
 		Title:    "Whatever",
-		Steps:    []plan.StepDraft{{ID: "s1", Title: "Do it"}},
+		Blocks:   []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Do it"}`)}},
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
 
-func TestCommentCannotAnchorToUnknownStep(t *testing.T) {
+func TestCommentCannotAnchorToAnUnknownBlock(t *testing.T) {
 	h := newHarness(t)
 	p := h.createPublished(t)
 
 	_, err := h.svc.AddComment(context.Background(), AddCommentInput{
-		PlanID: p.ID, StepID: "s404", AuthorID: "u-human", Body: "?",
+		PlanID: p.ID, BlockID: "b404", AuthorID: "u-human", Body: "?",
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
@@ -282,11 +283,10 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 	p, err := h.svc.CreatePlan(ctx, CreatePlanInput{
 		SourceID: h.sourceID,
 		Title:    "Freeze part of the balance",
-		Steps:    []plan.StepDraft{{ID: "s1", Title: "Add the column", Risk: plan.RiskLow}},
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"the field is frozen_balance"}`)},
 			{Type: plan.BlockRisk, Payload: json.RawMessage(`{"level":"med","text":"concurrent payouts"}`)},
-			{StepID: "s1", Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"on the step"}`)},
+			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"first"}`)},
 		},
 		CreatedBy: "u-agent",
 		Publish:   true,
@@ -295,16 +295,7 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 		t.Fatalf("creating plan: %v", err)
 	}
 
-	planLevel := func(p *plan.Plan) []plan.Block {
-		var out []plan.Block
-		for _, b := range p.Blocks {
-			if b.StepID == "" {
-				out = append(out, b)
-			}
-		}
-		return out
-	}
-	first := planLevel(p)[0]
+	first := p.Blocks[0]
 
 	updated, err := h.svc.UpdateBlocks(ctx, p.ID, plan.BlockPatch{
 		Edit: []plan.BlockEdit{{BlockID: first.ID, Payload: json.RawMessage(`{"text":"the field is frozen_amount"}`)}},
@@ -313,8 +304,8 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateBlocks: %v", err)
 	}
-	if blocks := planLevel(updated); len(blocks) != 3 || blocks[0].ID != first.ID {
-		t.Fatalf("plan-level blocks = %+v, want the edited one kept and one appended", blocks)
+	if len(updated.Blocks) != 4 || updated.Blocks[0].ID != first.ID {
+		t.Fatalf("blocks = %+v, want the edited one kept in place and one appended", updated.Blocks)
 	}
 
 	changes, err := h.svc.ChangesSinceReview(ctx, updated)
@@ -335,7 +326,7 @@ func TestEditingABlockFromTheUIIsAlsoRecorded(t *testing.T) {
 	h := newHarness(t)
 	p := h.createPublished(t)
 
-	updated, _, err := h.svc.UpdateBlockPayload(ctx, p.ID, p.Blocks[0].ID,
+	updated, _, err := h.svc.UpdateBlockPayload(ctx, p.ID, p.Blocks[1].ID,
 		json.RawMessage(`{"q":"Key TTL: 24h, configurable, or per client?"}`))
 	if err != nil {
 		t.Fatalf("UpdateBlockPayload: %v", err)

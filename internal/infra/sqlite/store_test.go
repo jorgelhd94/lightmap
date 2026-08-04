@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -53,12 +54,9 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 	p, err := plan.NewPlan(plan.Draft{
 		SourceID: "src-1",
 		Title:    "Add idempotency to POST /payments",
-		Steps: []plan.StepDraft{
-			{ID: "s1", Title: "idempotency_keys table", Risk: plan.RiskLow},
-			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: plan.RiskHigh, Refs: []string{"internal/http/middleware.go"}},
-		},
 		Blocks: []plan.BlockDraft{
-			{StepID: "s2", Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"TTL?"}`)},
+			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"TTL?"}`)},
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Behind a flag"}`)},
 		},
 	}, plan.NewPlanParams{ID: "p-1", CreatedBy: "u-1", Now: now, MintBlockID: mint})
@@ -86,24 +84,16 @@ func TestPlanRoundTripPreservesGraphAndBlocks(t *testing.T) {
 	if loaded.Status != plan.StatusDraft {
 		t.Errorf("status = %s, want draft", loaded.Status)
 	}
-	if len(loaded.Steps) != 2 {
-		t.Fatalf("expected 2 steps, got %d", len(loaded.Steps))
+	if len(loaded.Blocks) != 3 {
+		t.Fatalf("expected 3 blocks, got %d", len(loaded.Blocks))
 	}
-	if loaded.Steps[0].ID != "s1" || loaded.Steps[1].ID != "s2" {
-		t.Errorf("steps not in topological order: %s, %s", loaded.Steps[0].ID, loaded.Steps[1].ID)
-	}
-	if got := loaded.Steps[1].ParentIDs; len(got) != 1 || got[0] != "s1" {
-		t.Errorf("parents not preserved: %v", got)
-	}
-	if got := loaded.Steps[1].Refs; len(got) != 1 || got[0] != "internal/http/middleware.go" {
-		t.Errorf("refs not preserved: %v", got)
-	}
-	if len(loaded.Blocks) != 2 {
-		t.Fatalf("expected 2 blocks, got %d", len(loaded.Blocks))
+	// Document order is the only structure, so position is what has to survive the round trip.
+	if loaded.Blocks[0].Type != plan.BlockHeading {
+		t.Errorf("first block = %s, want the heading that opens the document", loaded.Blocks[0].Type)
 	}
 
 	var payload map[string]any
-	if err := json.Unmarshal(loaded.Blocks[0].Payload, &payload); err != nil {
+	if err := json.Unmarshal(loaded.Blocks[1].Payload, &payload); err != nil {
 		t.Fatalf("block payload is not JSON: %v", err)
 	}
 	if payload["q"] != "TTL?" {
@@ -111,15 +101,15 @@ func TestPlanRoundTripPreservesGraphAndBlocks(t *testing.T) {
 	}
 }
 
-func TestSaveReplacesStepsAndKeepsPlanIdentity(t *testing.T) {
+func TestSaveReplacesBlocksAndKeepsPlanIdentity(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
 	p, repo := seedPlan(t, db)
 
-	title := "Idempotency middleware with configurable TTL"
-	mint := func() string { return "b-new" }
-	if _, err := p.UpdateStep("s2", plan.StepPatch{Title: &title}, mint, time.Now().UTC()); err != nil {
-		t.Fatalf("updating step: %v", err)
+	doc := &plan.Document{Title: p.Title, Summary: p.Summary, Language: p.Language}
+	doc.Add(plan.BlockDraft{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"rewritten"}`)})
+	if err := p.ApplyDocument(doc, func() string { return "b-new" }, time.Now().UTC()); err != nil {
+		t.Fatalf("applying document: %v", err)
 	}
 	if err := repo.Save(ctx, p); err != nil {
 		t.Fatalf("saving plan: %v", err)
@@ -129,15 +119,8 @@ func TestSaveReplacesStepsAndKeepsPlanIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loading plan: %v", err)
 	}
-	step, ok := loaded.Step("s2")
-	if !ok {
-		t.Fatal("step s2 disappeared")
-	}
-	if step.Title != title {
-		t.Errorf("title = %q, want %q", step.Title, title)
-	}
-	if len(loaded.Steps) != 2 {
-		t.Errorf("expected the plan to still have 2 steps, got %d", len(loaded.Steps))
+	if loaded.ID != "p-1" || len(loaded.Blocks) != 1 {
+		t.Fatalf("plan identity or blocks lost: %s with %d blocks", loaded.ID, len(loaded.Blocks))
 	}
 }
 
@@ -148,7 +131,7 @@ func TestReplacingBlocksDetachesOrphanedComments(t *testing.T) {
 
 	comments := NewCommentRepo(db)
 	anchored, err := plan.NewComment(plan.NewCommentParams{
-		ID: "c-1", PlanID: "p-1", StepID: "s2", BlockID: p.Blocks[0].ID,
+		ID: "c-1", PlanID: "p-1", BlockID: p.Blocks[0].ID,
 		AuthorID: "u-1", Body: "Make it configurable", Now: time.Now().UTC(),
 	})
 	if err != nil {
@@ -158,14 +141,16 @@ func TestReplacingBlocksDetachesOrphanedComments(t *testing.T) {
 		t.Fatalf("adding comment: %v", err)
 	}
 
-	replacement := []plan.BlockDraft{{StepID: "s2", Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"TTL is configurable"}`)}}
-	if _, err := p.UpdateStep("s2", plan.StepPatch{Blocks: &replacement}, func() string { return "b-9" }, time.Now().UTC()); err != nil {
+	doc := &plan.Document{Title: p.Title, Summary: p.Summary, Language: p.Language}
+	doc.Add(plan.BlockDraft{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"TTL is configurable"}`)})
+	if err := p.ApplyDocument(doc, func() string { return "b-9" }, time.Now().UTC()); err != nil {
 		t.Fatalf("replacing blocks: %v", err)
 	}
 	if err := repo.Save(ctx, p); err != nil {
 		t.Fatalf("saving plan: %v", err)
 	}
 
+	// The comment outlives the block it was anchored to: losing it would lose the feedback.
 	reloaded, err := comments.Get(ctx, "c-1")
 	if err != nil {
 		t.Fatalf("loading comment: %v", err)
@@ -173,8 +158,8 @@ func TestReplacingBlocksDetachesOrphanedComments(t *testing.T) {
 	if reloaded.BlockID != "" {
 		t.Errorf("expected the block anchor to be dropped, got %q", reloaded.BlockID)
 	}
-	if reloaded.StepID != "s2" {
-		t.Errorf("expected the step anchor to survive, got %q", reloaded.StepID)
+	if reloaded.Body != "Make it configurable" {
+		t.Errorf("the comment itself must survive, got %q", reloaded.Body)
 	}
 }
 
@@ -210,8 +195,8 @@ func TestListSummarizesRiskQuestionsAndFeedback(t *testing.T) {
 	if got.CreatedByName != "Jorge" {
 		t.Errorf("author name = %q", got.CreatedByName)
 	}
-	if got.StepCount != 2 {
-		t.Errorf("step count = %d, want 2", got.StepCount)
+	if got.BlockCount != 3 {
+		t.Errorf("block count = %d, want 3", got.BlockCount)
 	}
 	if got.OpenQuestions != 1 {
 		t.Errorf("open questions = %d, want 1", got.OpenQuestions)
@@ -219,8 +204,34 @@ func TestListSummarizesRiskQuestionsAndFeedback(t *testing.T) {
 	if got.UnresolvedComments != 1 {
 		t.Errorf("unresolved comments = %d, want 1", got.UnresolvedComments)
 	}
-	if got.HighestRisk != plan.RiskHigh {
-		t.Errorf("highest risk = %q, want high", got.HighestRisk)
+	// A plan that states no risk has none, and must not be laundered into "low".
+	if got.HighestRisk != nil {
+		t.Errorf("highest risk = %q, want nothing at all", *got.HighestRisk)
+	}
+}
+
+func TestHighestRiskComesFromTheRiskBlocks(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, repo := seedPlan(t, db)
+
+	doc := &plan.Document{Title: p.Title, Summary: p.Summary, Language: p.Language}
+	doc.Add(plan.BlockDraft{Type: plan.BlockRisk, Payload: json.RawMessage(`{"level":"med","text":"a retry could double-charge"}`)})
+	doc.Add(plan.BlockDraft{Type: plan.BlockRisk, Payload: json.RawMessage(`{"level":"high","text":"the key comparison is the safety property"}`)})
+	n := 0
+	if err := p.ApplyDocument(doc, func() string { n++; return fmt.Sprintf("b-risk-%d", n) }, time.Now().UTC()); err != nil {
+		t.Fatalf("applying document: %v", err)
+	}
+	if err := repo.Save(ctx, p); err != nil {
+		t.Fatalf("saving plan: %v", err)
+	}
+
+	summaries, err := repo.List(ctx, app.PlanFilter{Limit: 10})
+	if err != nil {
+		t.Fatalf("listing plans: %v", err)
+	}
+	if got := summaries[0].HighestRisk; got == nil || *got != plan.RiskHigh {
+		t.Fatalf("highest risk = %v, want high", got)
 	}
 }
 

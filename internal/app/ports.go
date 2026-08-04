@@ -35,13 +35,14 @@ type PlanSummary struct {
 	Status             plan.Status
 	CreatedBy          string
 	CreatedByName      string
-	StepCount          int
+	BlockCount         int
 	OpenQuestions      int
 	UnresolvedComments int
-	HighestRisk        plan.Risk
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	ArchivedAt         *time.Time
+	// nil when the plan states no risk at all: an absent assessment must not read as low.
+	HighestRisk *plan.Risk
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	ArchivedAt  *time.Time
 }
 
 type CommentFilter struct {

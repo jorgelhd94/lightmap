@@ -18,7 +18,7 @@ type planSummaryResponse struct {
 	Status             string     `json:"status"`
 	CreatedBy          string     `json:"createdBy"`
 	CreatedByName      string     `json:"createdByName"`
-	StepCount          int        `json:"stepCount"`
+	BlockCount         int        `json:"blockCount"`
 	OpenQuestions      int        `json:"openQuestions"`
 	UnresolvedComments int        `json:"unresolvedComments"`
 	HighestRisk        string     `json:"highestRisk"`
@@ -27,19 +27,8 @@ type planSummaryResponse struct {
 	ArchivedAt         *time.Time `json:"archivedAt,omitempty"`
 }
 
-type stepResponse struct {
-	ID        string   `json:"id"`
-	ParentIDs []string `json:"parentIds"`
-	Title     string   `json:"title"`
-	Rationale string   `json:"rationale"`
-	Risk      string   `json:"risk"`
-	Position  int      `json:"position"`
-	Refs      []string `json:"refs"`
-}
-
 type blockResponse struct {
 	ID       string          `json:"id"`
-	StepID   string          `json:"stepId"`
 	Type     string          `json:"type"`
 	Payload  json.RawMessage `json:"payload"`
 	Position int             `json:"position"`
@@ -47,7 +36,6 @@ type blockResponse struct {
 
 type commentResponse struct {
 	ID         string     `json:"id"`
-	StepID     string     `json:"stepId"`
 	BlockID    string     `json:"blockId"`
 	Anchor     string     `json:"anchor"`
 	AuthorID   string     `json:"authorId"`
@@ -92,7 +80,6 @@ type planResponse struct {
 	CreatedAt     time.Time         `json:"createdAt"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
 	ArchivedAt    *time.Time        `json:"archivedAt,omitempty"`
-	Steps         []stepResponse    `json:"steps"`
 	Blocks        []blockResponse   `json:"blocks"`
 	Comments      []commentResponse `json:"comments"`
 	Changes       []changeResponse  `json:"changes"`
@@ -102,8 +89,6 @@ type planResponse struct {
 type changeResponse struct {
 	ID        string    `json:"id"`
 	Kind      string    `json:"kind"`
-	StepID    string    `json:"stepId,omitempty"`
-	StepTitle string    `json:"stepTitle,omitempty"`
 	BlockID   string    `json:"blockId,omitempty"`
 	BlockType string    `json:"blockType,omitempty"`
 	Field     string    `json:"field,omitempty"`
@@ -149,10 +134,10 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 			Status:             string(s.Status),
 			CreatedBy:          s.CreatedBy,
 			CreatedByName:      s.CreatedByName,
-			StepCount:          s.StepCount,
+			BlockCount:         s.BlockCount,
 			OpenQuestions:      s.OpenQuestions,
 			UnresolvedComments: s.UnresolvedComments,
-			HighestRisk:        string(s.HighestRisk),
+			HighestRisk:        riskOrEmpty(s.HighestRisk),
 			CreatedAt:          s.CreatedAt,
 			UpdatedAt:          s.UpdatedAt,
 			ArchivedAt:         s.ArchivedAt,
@@ -162,24 +147,10 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 }
 
 func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, changes []plan.Change, names nameLookup) planResponse {
-	steps := make([]stepResponse, 0, len(p.Steps))
-	for _, s := range p.Steps {
-		steps = append(steps, stepResponse{
-			ID:        s.ID,
-			ParentIDs: emptyIfNil(s.ParentIDs),
-			Title:     s.Title,
-			Rationale: s.Rationale,
-			Risk:      string(s.Risk),
-			Position:  s.Position,
-			Refs:      emptyIfNil(s.Refs),
-		})
-	}
-
 	blocks := make([]blockResponse, 0, len(p.Blocks))
 	for _, b := range p.Blocks {
 		blocks = append(blocks, blockResponse{
 			ID:       b.ID,
-			StepID:   b.StepID,
 			Type:     string(b.Type),
 			Payload:  b.Payload,
 			Position: b.Position,
@@ -191,8 +162,6 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, ch
 		edits = append(edits, changeResponse{
 			ID:        c.ID,
 			Kind:      string(c.Kind),
-			StepID:    c.StepID,
-			StepTitle: c.StepTitle,
 			BlockID:   c.BlockID,
 			BlockType: string(c.BlockType),
 			Field:     c.Field,
@@ -220,7 +189,6 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, ch
 		CreatedAt:     p.CreatedAt,
 		UpdatedAt:     p.UpdatedAt,
 		ArchivedAt:    p.ArchivedAt,
-		Steps:         steps,
 		Blocks:        blocks,
 		Comments:      toComments(comments, names),
 		Changes:       edits,
@@ -233,7 +201,6 @@ func toComments(comments []plan.Comment, names nameLookup) []commentResponse {
 	for _, c := range comments {
 		out = append(out, commentResponse{
 			ID:         c.ID,
-			StepID:     c.StepID,
 			BlockID:    c.BlockID,
 			Anchor:     c.Anchor(),
 			AuthorID:   c.AuthorID,
@@ -293,4 +260,12 @@ func emptyIfNil(values []string) []string {
 		return []string{}
 	}
 	return values
+}
+
+// An absent risk assessment is not a low one, so it renders as nothing rather than as "low".
+func riskOrEmpty(r *plan.Risk) string {
+	if r == nil {
+		return ""
+	}
+	return string(*r)
 }
