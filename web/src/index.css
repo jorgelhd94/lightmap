@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
+@import './styles/document.css';
 
 /* Dark only, on purpose: this is a review surface people keep open next to an
    editor. The ramp is OKLCH so the steps are perceptually even instead of
@@ -73,6 +74,11 @@
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
   --text-2xs--letter-spacing: 0.01em;
+
+  /* The document measure and its body step, so the reading column is one decision. */
+  --container-doc: 46rem;
+  --text-doc: 1rem;
+  --text-doc--line-height: 1.75;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

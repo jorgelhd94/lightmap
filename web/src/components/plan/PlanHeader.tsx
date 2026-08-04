@@ -5,7 +5,6 @@ import {
   CircleSlash,
   ClipboardCopy,
   Download,
-  FileText,
   Lock,
   MessageSquarePlus,
   MoreHorizontal,
@@ -39,7 +38,6 @@ interface PlanHeaderProps {
   onArchive: () => void
   onUnarchive: () => void
   onDelete: () => void
-  onEditMarkdown: () => void
 }
 
 export function PlanHeader({
@@ -52,7 +50,6 @@ export function PlanHeader({
   onArchive,
   onUnarchive,
   onDelete,
-  onEditMarkdown,
 }: PlanHeaderProps) {
   const { actions } = plan
   const locked = !actions.canEditBlocks && !actions.canUnarchive
@@ -185,15 +182,6 @@ export function PlanHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {actions.canEditBlocks && (
-                <>
-                  <DropdownMenuItem onSelect={onEditMarkdown}>
-                    <FileText className="size-4" />
-                    Edit as markdown
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
               <DropdownMenuItem disabled={exportPlan.pending} onSelect={exportPlan.copy}>
                 <ClipboardCopy className="size-4" />
                 Copy as markdown

@@ -1,0 +1,51 @@
+/* The document surface. Notion's rule: the page has no cards, and controls live outside the
+   text measure so appearing never shifts the line. */
+
+.lm-doc {
+  outline: none;
+}
+
+.lm-node {
+  position: relative;
+}
+
+/* Blocks breathe by default; the ones that carry their own rhythm override it. */
+.lm-doc > .lm-node + .lm-node {
+  margin-top: 0.75rem;
+}
+
+.lm-doc > .lm-node[data-block-type='note'] + .lm-node[data-block-type='note'] {
+  margin-top: 0.5rem;
+}
+
+.lm-doc > .lm-node[data-block-type='code'],
+.lm-doc > .lm-node[data-block-type='diff'],
+.lm-doc > .lm-node[data-block-type='diagram'],
+.lm-doc > .lm-node[data-block-type='data_model'],
+.lm-doc > .lm-node[data-block-type='api_contract'],
+.lm-doc > .lm-node[data-block-type='file_tree'] {
+  margin-top: 1.25rem;
+}
+
+/* A heading owns the gap above it, so the generic rule must not stack with its own margin. */
+.lm-doc > .lm-node[data-block-type='heading'] + .lm-node {
+  margin-top: 0.25rem;
+}
+
+/* An outline, never a border: selection must not move the layout. */
+.lm-doc .ProseMirror-selectednode {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.lm-node[data-changed] {
+  box-shadow: inset 2px 0 0 var(--color-brand);
+  padding-left: 0.75rem;
+  margin-left: -0.75rem;
+}
+
+.lm-dropcursor {
+  background: var(--color-brand);
+  border-radius: 1px;
+}

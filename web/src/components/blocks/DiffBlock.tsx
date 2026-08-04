@@ -1,4 +1,6 @@
 import type { DiffPayload } from '@/api/types'
+import { BlockStrip } from '@/components/blocks/BlockStrip'
+import { CopyButton } from '@/components/common/CopyButton'
 import { classifyDiffLine, type DiffLineKind } from '@/lib/diff'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +15,12 @@ export function DiffBlock({ payload }: { payload: DiffPayload }) {
   const lines = payload.patch.split('\n')
 
   return (
-    <div className="-m-3 max-h-96 overflow-auto">
+    <div>
+      <BlockStrip
+        label={payload.filename}
+        actions={<CopyButton value={payload.patch} label="Copy patch" />}
+      />
+      <div className="max-h-96 overflow-auto rounded-lg bg-sunken py-3">
       <pre className="font-mono text-xs leading-[1.6]">
         {lines.map((line, index) => {
           const kind = classifyDiffLine(line)
@@ -30,6 +37,7 @@ export function DiffBlock({ payload }: { payload: DiffPayload }) {
           )
         })}
       </pre>
+      </div>
     </div>
   )
 }

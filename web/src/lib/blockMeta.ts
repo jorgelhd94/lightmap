@@ -5,6 +5,7 @@ import {
   FileDiff,
   FileStack,
   FolderTree,
+  Heading2,
   Megaphone,
   StickyNote,
   TriangleAlert,
@@ -72,6 +73,7 @@ export interface BlockMeta {
 
 export const BLOCK_META: Record<BlockType, BlockMeta> = {
   open_question: { label: 'Open question', icon: CircleHelp, accent: 'question' },
+  heading: { label: 'Heading', icon: Heading2, accent: 'neutral' },
   callout: { label: 'Callout', icon: Megaphone, accent: 'brand' },
   risk: { label: 'Risk', icon: TriangleAlert, accent: 'danger' },
   diagram: { label: 'Diagram', icon: Workflow, accent: 'flow' },

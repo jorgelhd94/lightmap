@@ -9,11 +9,16 @@ const KIND_LABEL: Record<ChangeKind, string> = {
   block_added: 'Added',
   block_edited: 'Rewritten',
   block_removed: 'Removed',
+  block_moved: 'Moved',
+  block_reordered: 'Reordered',
+  block_retyped: 'Now a',
+  step_reordered: 'Step moved',
 }
 
-export function changeTone(kind: ChangeKind): 'added' | 'removed' | 'edited' {
+export function changeTone(kind: ChangeKind): 'added' | 'removed' | 'edited' | 'moved' {
   if (kind === 'step_added' || kind === 'block_added') return 'added'
   if (kind === 'step_removed' || kind === 'block_removed') return 'removed'
+  if (kind === 'block_moved' || kind === 'block_reordered' || kind === 'step_reordered') return 'moved'
   return 'edited'
 }
 
@@ -35,7 +40,12 @@ export function changedStepIds(changes: PlanChange[]): Set<string> {
 export function changedBlockIds(changes: PlanChange[]): Set<string> {
   return new Set(
     changes
-      .filter((change) => change.kind === 'block_added' || change.kind === 'block_edited')
+      .filter(
+        (change) =>
+          change.kind === 'block_added' ||
+          change.kind === 'block_edited' ||
+          change.kind === 'block_retyped',
+      )
       .map((change) => change.blockId)
       .filter((id): id is string => Boolean(id)),
   )

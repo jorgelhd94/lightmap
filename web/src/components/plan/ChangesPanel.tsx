@@ -1,4 +1,4 @@
-import { GitCompareArrows, Minus, Pencil, Plus } from 'lucide-react'
+import { ArrowUpDown, GitCompareArrows, Minus, Pencil, Plus } from 'lucide-react'
 
 import type { PlanChange } from '@/api/types'
 import { changeLabel, changeTarget, changeTone } from '@/lib/changes'
@@ -8,6 +8,7 @@ const TONE = {
   added: { icon: Plus, className: 'text-success' },
   removed: { icon: Minus, className: 'text-danger' },
   edited: { icon: Pencil, className: 'text-brand-hi' },
+  moved: { icon: ArrowUpDown, className: 'text-ink-3' },
 } as const
 
 interface ChangesPanelProps {
@@ -19,18 +20,13 @@ export function ChangesPanel({ changes, onJumpToStep }: ChangesPanelProps) {
   if (changes.length === 0) return null
 
   return (
-    <section
-      id="changes"
-      className="scroll-mt-6 rounded-xl border border-brand/30 bg-brand-soft/30 p-4"
-    >
-      <header className="flex items-center gap-2">
-        <GitCompareArrows className="size-4 text-brand-hi" aria-hidden />
-        <h2 className="text-sm font-semibold tracking-tight text-ink">
-          {changes.length} {changes.length === 1 ? 'change' : 'changes'} since your review
-        </h2>
-      </header>
+    <section id="changes" className="mt-5 scroll-mt-6 border-l-2 border-brand pl-3">
+      <h2 className="flex items-center gap-2 text-2xs font-medium uppercase tracking-wider text-ink-3">
+        <GitCompareArrows className="size-3.5 text-brand-hi" aria-hidden />
+        {changes.length} {changes.length === 1 ? 'change' : 'changes'} since your review
+      </h2>
 
-      <ol className="mt-3 space-y-1">
+      <ol className="mt-2">
         {changes.map((change, index) => (
           <ChangeRow
             key={change.id}
@@ -61,7 +57,7 @@ function ChangeRow({
       <button
         type="button"
         onClick={() => onJump(change.stepId ?? '')}
-        className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-start gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-raised/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon className={cn('mt-0.5 size-3.5 shrink-0', className)} aria-hidden />
 

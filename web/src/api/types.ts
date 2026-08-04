@@ -21,6 +21,7 @@ export type BlockType =
   | 'data_model'
   | 'file_tree'
   | 'callout'
+  | 'heading'
 
 export interface OpenQuestionPayload {
   q: string
@@ -87,6 +88,12 @@ export interface RiskPayload {
 }
 
 export interface NotePayload {
+  text: string
+}
+
+export interface HeadingPayload {
+  /** 2 or 3; level 1 is the plan title. */
+  level: number
   text: string
 }
 
@@ -159,6 +166,7 @@ export type PlanBlock =
   | (BlockBase & { type: 'data_model'; payload: DataModelPayload })
   | (BlockBase & { type: 'file_tree'; payload: FileTreePayload })
   | (BlockBase & { type: 'callout'; payload: CalloutPayload })
+  | (BlockBase & { type: 'heading'; payload: HeadingPayload })
 
 export interface PlanStep {
   id: string
@@ -194,6 +202,10 @@ export type ChangeKind =
   | 'block_added'
   | 'block_edited'
   | 'block_removed'
+  | 'block_moved'
+  | 'block_reordered'
+  | 'block_retyped'
+  | 'step_reordered'
 
 /** One edit the agent made after the reviewer last decided; the server scopes the list. */
 export interface PlanChange {
@@ -230,6 +242,8 @@ export interface Plan {
   summary: string
   /** BCP 47 tag the prose is written in. The UI chrome stays English. */
   language: string
+  /** Counts whole-document writes; a save against a stale one is refused with 409. */
+  revision: number
   status: PlanStatus
   createdBy: string
   createdByName: string

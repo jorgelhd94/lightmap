@@ -1,4 +1,4 @@
-import { CircleCheckBig, Circle, Sparkles } from 'lucide-react'
+import { CircleCheckBig, Circle } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 
 import type { OpenQuestionPayload } from '@/api/types'
@@ -41,7 +41,7 @@ export function OpenQuestionBlock({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5 rounded-r-md border-l-2 border-question bg-question-soft/35 py-3 pl-4 pr-4">
       <Markdown className="text-sm font-medium text-ink">{payload.q}</Markdown>
 
       {options.length > 0 && (
@@ -58,11 +58,9 @@ export function OpenQuestionBlock({
                     setWriteIn('')
                   }}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors',
+                    'flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    active
-                      ? 'border-brand/50 bg-brand-soft'
-                      : 'border-line bg-sunken hover:border-line-strong',
+                    active ? 'text-ink' : 'hover:bg-raised/50',
                     !interactive && 'cursor-default',
                   )}
                 >
@@ -73,10 +71,7 @@ export function OpenQuestionBlock({
                   )}
                   <span className="min-w-0 flex-1 text-sm text-ink">{option}</span>
                   {payload.recommended === option && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded border border-success/25 bg-success-soft px-1.5 py-0.5 text-2xs font-medium text-success">
-                      <Sparkles className="size-2.5" aria-hidden />
-                      Recommended
-                    </span>
+                    <span className="shrink-0 text-2xs font-medium text-success">Recommended</span>
                   )}
                 </button>
               </li>
@@ -101,8 +96,8 @@ export function OpenQuestionBlock({
       )}
 
       {payload.answer ? (
-        <p className="flex items-center gap-1.5 rounded-md border border-success/25 bg-success-soft px-2.5 py-1.5 text-xs text-ink-2">
-          <CircleCheckBig className="size-3.5 shrink-0 text-success" aria-hidden />
+        <p className="flex items-start gap-1.5 text-sm text-ink-2">
+          <CircleCheckBig className="mt-0.5 size-3.5 shrink-0 text-success" aria-hidden />
           <span className="font-medium text-success">Answered:</span> {payload.answer}
         </p>
       ) : (

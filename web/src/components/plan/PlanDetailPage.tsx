@@ -15,17 +15,18 @@ import {
   useResolveComment,
   useUnarchivePlan,
   useUpdateBlock,
+  useUpdatePlanDetails,
+  useUpdateStep,
 } from '@/api/queries'
-import type { Decision, PlanBlock } from '@/api/types'
-import { BlockEditorDialog } from '@/components/blocks/editor/BlockEditorDialog'
+import type { Decision } from '@/api/types'
 import { anchorToComment, type CommentAnchor } from '@/components/comments/anchor'
 import { CommentActionsProvider } from '@/components/comments/CommentActionsProvider'
 import { CommentDialog } from '@/components/comments/CommentDialog'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { DeletePlanDialog } from '@/components/plan/DeletePlanDialog'
 import { PlanDocument } from '@/components/plan/PlanDocument'
+import { PlanEditingProvider } from '@/components/plan/edit/PlanEditingProvider'
 import { PlanHeader } from '@/components/plan/PlanHeader'
-import { PlanMarkdownEditor } from '@/components/plan/PlanMarkdownEditor'
 import { ARCHIVED_HREF } from '@/hooks/usePlanFilters'
 
 export function PlanDetailPage() {
@@ -34,9 +35,7 @@ export function PlanDetailPage() {
   const { data: plan, isPending, error } = usePlan(planId)
 
   const [commenting, setCommenting] = useState<CommentAnchor | null>(null)
-  const [editing, setEditing] = useState<PlanBlock | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [editingMarkdown, setEditingMarkdown] = useState(false)
 
   const decide = useDecidePlan(planId)
   const publish = usePublishPlan(planId)
@@ -49,6 +48,8 @@ export function PlanDetailPage() {
   const archive = useArchivePlan(planId)
   const unarchive = useUnarchivePlan(planId)
   const remove = useDeletePlan(planId)
+  const updateDetails = useUpdatePlanDetails(planId)
+  const updateStep = useUpdateStep(planId)
 
   if (isPending) return <Spinner label="Loading plan…" />
   if (error) return <ErrorState error={error} />
@@ -63,6 +64,8 @@ export function PlanDetailPage() {
     deleteComment.isPending ||
     answerQuestion.isPending ||
     updateBlock.isPending ||
+    updateDetails.isPending ||
+    updateStep.isPending ||
     archive.isPending ||
     unarchive.isPending
 
@@ -73,6 +76,8 @@ export function PlanDetailPage() {
     editComment.error ??
     deleteComment.error ??
     answerQuestion.error ??
+    updateDetails.error ??
+    updateStep.error ??
     archive.error ??
     unarchive.error
 
@@ -87,18 +92,6 @@ export function PlanDetailPage() {
     })
   }
 
-  const saveBlock = (blockId: string, payload: unknown) => {
-    updateBlock.mutate(
-      { blockId, payload },
-      {
-        onSuccess: () => {
-          setEditing(null)
-          toast.success('Block updated')
-        },
-      },
-    )
-  }
-
   const confirmDelete = () => {
     remove.mutate(undefined, {
       onSuccess: () => {
@@ -109,7 +102,17 @@ export function PlanDetailPage() {
     })
   }
 
+  const planEditing = {
+    enabled: plan.actions.canEditBlocks,
+    pending: mutating,
+    patchPlan: (patch: { title?: string; summary?: string }) => updateDetails.mutate(patch),
+    patchStep: (stepId: string, patch: { title?: string; rationale?: string }) =>
+      updateStep.mutate({ stepId, patch }),
+    patchBlock: (blockId: string, payload: unknown) => updateBlock.mutate({ blockId, payload }),
+  }
+
   return (
+    <PlanEditingProvider editing={planEditing}>
     <div className="flex h-full flex-col">
       <PlanHeader
         plan={plan}
@@ -125,7 +128,6 @@ export function PlanDetailPage() {
           unarchive.mutate(undefined, { onSuccess: () => toast.success('Plan restored') })
         }
         onDelete={() => setConfirmingDelete(true)}
-        onEditMarkdown={() => setEditingMarkdown(true)}
       />
 
       {mutationError && (
@@ -155,7 +157,6 @@ export function PlanDetailPage() {
             pending={mutating}
             onComment={setCommenting}
             onAnswer={(blockId, answer) => answerQuestion.mutate({ blockId, answer })}
-            onEditBlock={setEditing}
           />
         </CommentActionsProvider>
       </div>
@@ -170,23 +171,6 @@ export function PlanDetailPage() {
           addComment.reset()
           setCommenting(null)
         }}
-      />
-
-      <BlockEditorDialog
-        block={editing}
-        pending={updateBlock.isPending}
-        error={updateBlock.error}
-        onSave={saveBlock}
-        onClose={() => {
-          updateBlock.reset()
-          setEditing(null)
-        }}
-      />
-
-      <PlanMarkdownEditor
-        planId={plan.id}
-        open={editingMarkdown}
-        onOpenChange={setEditingMarkdown}
       />
 
       <DeletePlanDialog
@@ -208,5 +192,6 @@ export function PlanDetailPage() {
         }}
       />
     </div>
+    </PlanEditingProvider>
   )
 }

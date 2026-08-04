@@ -16,7 +16,7 @@ export function Markdown({
   return (
     <div className={cn(inline ? 'inline' : 'space-y-2 leading-relaxed', className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
         components={{
           p: ({ children }) =>
             inline ? <span>{children}</span> : <p className="leading-relaxed">{children}</p>,

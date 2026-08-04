@@ -1,10 +1,12 @@
 import type {
+  BlockType,
   CurrentUser,
   Decision,
   Plan,
   PlanComment,
   PlanStatus,
   PlanSummary,
+  Risk,
   Source,
 } from './types'
 
@@ -144,6 +146,54 @@ export function editComment(commentId: string, body: string): Promise<PlanCommen
 
 export function deleteComment(commentId: string): Promise<void> {
   return request<void>(`/comments/${commentId}`, { method: 'DELETE' })
+}
+
+export interface PlanDetailsPatch {
+  title?: string
+  summary?: string
+}
+
+export function updatePlanDetails(planId: string, patch: PlanDetailsPatch): Promise<Plan> {
+  return request<Plan>(`/plans/${planId}`, { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+export interface StepPatch {
+  title?: string
+  rationale?: string
+  risk?: string
+  refs?: string[]
+}
+
+export function updateStep(planId: string, stepId: string, patch: StepPatch): Promise<Plan> {
+  return request<Plan>(`/plans/${planId}/steps/${stepId}`, { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+export interface DocumentNode {
+  kind: 'step' | 'block'
+  /** Empty on a block the editor just created; the server mints it. */
+  id: string
+  type?: BlockType
+  payload?: unknown
+  title?: string
+  rationale?: string
+  risk?: Risk
+  refs?: string[]
+  parents?: string[]
+}
+
+export interface PlanDocumentBody {
+  revision: number
+  title: string
+  summary: string
+  language: string
+  nodes: DocumentNode[]
+}
+
+export function savePlanDocument(planId: string, body: PlanDocumentBody): Promise<Plan> {
+  return request<Plan>(`/plans/${planId}/document`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  })
 }
 
 export function savePlanMarkdown(planId: string, markdown: string): Promise<Plan> {

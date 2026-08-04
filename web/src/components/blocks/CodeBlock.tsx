@@ -1,5 +1,8 @@
 import { Highlight } from 'prism-react-renderer'
 
+import { BlockStrip } from '@/components/blocks/BlockStrip'
+import { CopyButton } from '@/components/common/CopyButton'
+
 import type { CodePayload } from '@/api/types'
 import { codeTheme, prismLanguage } from '@/lib/codeTheme'
 import { cn } from '@/lib/utils'
@@ -11,7 +14,12 @@ export function CodeBlock({ payload }: { payload: CodePayload }) {
   }
 
   return (
-    <div className="-m-3 max-h-96 overflow-auto">
+    <div>
+      <BlockStrip
+        label={payload.filename}
+        actions={<CopyButton value={payload.content} label="Copy snippet" />}
+      />
+      <div className="max-h-96 overflow-auto rounded-lg bg-sunken py-3">
       <Highlight
         code={payload.content.replace(/\n$/, '')}
         language={prismLanguage(payload.language)}
@@ -48,6 +56,7 @@ export function CodeBlock({ payload }: { payload: CodePayload }) {
           </table>
         )}
       </Highlight>
+      </div>
     </div>
   )
 }

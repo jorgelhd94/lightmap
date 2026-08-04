@@ -14,9 +14,15 @@ import {
   fetchSources,
   publishPlan,
   resolveComment,
+  savePlanDocument,
   savePlanMarkdown,
   unarchivePlan,
   updateBlock,
+  updatePlanDetails,
+  updateStep,
+  type PlanDetailsPatch,
+  type PlanDocumentBody,
+  type StepPatch,
   type NewComment,
   type PlanListParams,
 } from './client'
@@ -134,6 +140,31 @@ export function useResolveComment(planId: string) {
   return useMutation({
     mutationFn: ({ commentId, reply }: { commentId: string; reply: string }) =>
       resolveComment(commentId, reply),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdatePlanDetails(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: (patch: PlanDetailsPatch) => updatePlanDetails(planId, patch),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateStep(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: ({ stepId, patch }: { stepId: string; patch: StepPatch }) =>
+      updateStep(planId, stepId, patch),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSavePlanDocument(planId: string) {
+  const invalidate = useInvalidatePlan(planId)
+  return useMutation({
+    mutationFn: (body: PlanDocumentBody) => savePlanDocument(planId, body),
     onSuccess: invalidate,
   })
 }
