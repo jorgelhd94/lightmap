@@ -1,33 +1,36 @@
 # LightMap
 
-Reviewable plans for AI agents. An agent writes a plan over MCP; a human reads it as a graph
-of steps with typed blocks, comments on the exact step or block that is wrong, and approves.
-Only an approved plan is meant to unlock writing code.
+Reviewable plans for AI agents. An agent writes a plan over MCP; a human reads it as a document
+of typed blocks, comments on the exact block that is wrong, and approves. Only an approved plan
+is meant to unlock writing code.
 
 This repository currently implements the **plan viewer** half of [idea.md](idea.md).
 The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a later version.
 
 ## What works today
 
-- **Plan model** — a DAG of steps plus twelve typed block types, validated server-side. A
-  malformed plan is rejected at the edge and never reaches the UI.
+- **Plan model** — one ordered list of thirteen typed block types, validated server-side. A
+  malformed plan is rejected at the edge and never reaches the UI. Document order is the whole
+  structure; `heading` blocks name its parts, and the outline is derived from them on every read.
 - **Review lifecycle** — `draft → in_review → changes_requested ⇄ in_review → approved → done`,
   with `rejected` as an exit. An approved plan is frozen: the agent can no longer edit it.
   Archiving is deliberately *orthogonal* to this — an archived plan keeps whatever status it had.
-- **Comments anchored** to a block, a step, or the plan, each resolved with a written reply.
+- **Comments anchored** to a block or to the plan, each resolved with a written reply. A comment
+  on a `heading` is a comment on the section it opens.
 - **Archive, then delete** — archiving takes a plan out of the list and out of the agent's reach
   without touching the decision it records; an archived plan can be restored, or deleted for good.
   Deleting is refused on anything that was not archived first, so the one destructive action in
   the product takes two deliberate steps.
-- **The plan as a document** — a sidebar with the review queue and a ⌘K palette, then the plan
-  itself: a numbered spine of steps, the step DAG at the top, typed blocks rendered one
-  component per type, a table of contents that tracks where you are, and one Open questions
-  section collecting everything still awaiting a decision. Dark theme throughout.
-- **Editing in place** — any block can be edited from the UI, through a typed form where one
-  exists and a JSON editor everywhere else. Both go through the same server-side validation the
-  agent's input does, and both are refused once a plan is approved.
-- **Hand-drawn diagrams** — Mermaid stays the stored format; Excalidraw renders it as a sketch,
-  toggleable per reader. Fonts ship in the binary, so nothing is fetched from a CDN.
+- **The review queue** — a sidebar of plans with a ⌘K palette, filters by source and status, and
+  per-row signals: block count, open questions, unresolved comments and the highest risk the plan
+  states. Dark theme throughout, fonts in the binary, nothing fetched from a CDN.
+
+**The plan view is being rebuilt from zero** and is the one thing here that does not work yet.
+The block editor (Tiptap over ProseMirror) currently owns `heading` and `note`; every other block
+type is shown as a placeholder and carried through the save untouched, so nothing is lost while
+the renderers are written one at a time. Whole-document saves are guarded by a revision number:
+a write against a document someone else has since changed is refused with a 409 rather than
+silently overwriting it.
 - **The plan is in the reviewer's language.** The agent infers it from the conversation and
   stores a BCP 47 tag on the plan; the UI marks it and sets `lang` on the document. Prose
   follows the reviewer, identifiers never do — paths, symbols, routes and field names stay as
@@ -51,13 +54,13 @@ it. Do not put this on a network. Real authentication arrives with the GitHub Ap
 | `diff` | A unified diff, rendered with added and removed lines coloured |
 | `file_tree` | Directory structure with per-entry notes |
 | `file_map` | Files grouped into create / modify / delete |
-| `flow_ref` | The call-graph flow a step touches (lights up with the code map) |
+| `flow_ref` | The call-graph flow the change touches (lights up with the code map) |
+| `heading` | Names a part of the document; level 2 is a section, 3 a subsection |
 | `risk` | A targeted risk callout |
 | `note` | A plain note |
 
 Blocks are typed JSON validated against the domain, never MDX and never agent-authored HTML —
-`diagram` accepts Mermaid only, rendered with scripting disabled. Prose fields are markdown
-without `rehype-raw`, so embedded HTML is dropped rather than rendered. This is the deliberate
+`diagram` accepts Mermaid only, and raw HTML or SVG is refused by the validator. This is the deliberate
 difference from MDX-based plan tools: nothing the agent writes is executed by the viewer.
 
 ## Quick start
@@ -153,12 +156,13 @@ the state machine.
 ### Storage
 
 SQLite on `/data`, WAL mode, foreign keys on. Backups are a copy of the volume.
-Deleting a plan relies on the `ON DELETE CASCADE` declared on its steps, blocks and comments,
-so nothing is left orphaned.
+Deleting a plan relies on the `ON DELETE CASCADE` declared on its blocks and comments,
+so nothing is left orphaned. Replacing a plan's blocks detaches the comments anchored to the ones
+that went, rather than deleting them — losing the feedback would defeat the point of the review.
 `schema.sql` runs on every start and only creates what is missing, so a new column on an
 existing table is added by the idempotent `addColumn` steps in `migrate`.
-`plan_steps.refs` holds plain file paths for now; it becomes a join onto indexed symbols
-(`step_refs` in the design doc) once the code map exists.
+Blocks carry no hand-authored refs; anchoring them to indexed symbols (`block_refs` in the design
+doc) is derived from their payloads once the code map exists.
 
 ## Development
 

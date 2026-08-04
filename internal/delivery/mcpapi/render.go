@@ -215,13 +215,27 @@ func renderFeedback(p *plan.Plan, comments []plan.Comment, names map[string]stri
 	sort.Strings(anchors)
 
 	for _, anchor := range anchors {
-		fmt.Fprintf(&b, "%s\n", anchor)
+		fmt.Fprintf(&b, "%s%s\n", anchor, locate(p, byAnchor[anchor][0].BlockID))
 		for _, c := range byAnchor[anchor] {
 			fmt.Fprintf(&b, "  %s by %s: %s\n", c.ID, displayName(names, c.AuthorID), c.Body)
 		}
 	}
 	b.WriteString("\nfix the plan with update_plan_blocks, then close each comment with resolve_comment(comment_id, reply).\n")
 	return b.String()
+}
+
+// A bare block id makes the agent re-read the plan to find out what was criticised, so the
+// anchor carries the block's kind and the section it sits under.
+func locate(p *plan.Plan, blockID string) string {
+	block, ok := p.Block(blockID)
+	if !ok {
+		return ""
+	}
+	section, found := p.SectionOf(blockID)
+	if !found || section.Title() == "" {
+		return fmt.Sprintf("  (%s)", block.Type)
+	}
+	return fmt.Sprintf("  (%s, under %q)", block.Type, section.Title())
 }
 
 func renderPlanList(summaries []planListItem) string {

@@ -91,6 +91,8 @@ The system does not connect "repos": it connects **sources**. A source is any in
 
 ## 7. Data model (SQLite)
 
+> **Superseded in part by §16.** `plan_steps` and `step_refs` do not exist: a plan is one ordered list of blocks, `plan_blocks` has no `step_id`, and refs are derived from block payloads rather than authored. The rest of this section stands.
+
 ```sql
 sources(id, kind, name, location, default_branch, last_indexed_at, index_status)
 files(id, source_id, path, hash)
@@ -101,20 +103,22 @@ entry_points(symbol_id, kind, route)           -- kind: main | http | grpc | kaf
 
 plans(id, source_id, title, status, created_by, agent_session, created_at, updated_at)
   -- status: draft | in_review | changes_requested | approved | done | rejected
-plan_steps(id, plan_id, parent_ids, title, rationale, risk, status, position)
-plan_blocks(id, plan_id, step_id, type, payload, position)  -- payload: schema-validated JSON
-step_refs(step_id, symbol_id, file_id)         -- anchors steps to graph nodes
+plan_blocks(id, plan_id, type, payload, position)   -- payload: schema-validated JSON
+block_refs(block_id, symbol_id, file_id)            -- P4: derived from payloads, never authored
 
-comments(id, plan_id, step_id, block_id, author_id, body, resolved, created_at)
+comments(id, plan_id, block_id, author_id, body, resolved, created_at)
 users(id, github_login, name, avatar_url)
-tokens(id, user_id, token_hash, scope, expires_at)   -- scope: mcp | cli | ui
 ```
 
-`step_refs` is the table that joins both worlds: it lets the UI render the plan *on top of* the map (which areas each step touches) and lets the agent reason about real impact.
+`block_refs` is the table that joins both worlds: it lets the UI render the plan *on top of* the map (which areas the change touches) and lets the agent reason about real impact. It is P4 work and nothing is built yet — what has to hold today is that a block never carries a hand-authored refs field, so the derivation stays possible (§16.2).
 
 ## 8. MCP API
 
-Transport: **Streamable HTTP** at `/mcp`, with `Authorization: Bearer <token>` (per-developer token, issued after GitHub login). Living in a container rules out stdio.
+> **Superseded in part by §16.** `update_plan_step` is deleted; `update_plan_blocks` owns every block and takes `edit` / `add` / `move` / `remove`, where `add` and `move` carry an `after` anchor. Nothing takes a `step_id`.
+>
+> **Superseded by the owner's decision on authentication:** there is none, anywhere. The server binds to `127.0.0.1` and `/mcp` takes no token.
+
+Transport: **Streamable HTTP** at `/mcp`. Living in a container rules out stdio.
 
 **Graph family** (context for the agent):
 
@@ -131,10 +135,10 @@ Transport: **Streamable HTTP** at `/mcp`, with `Authorization: Bearer <token>` (
 
 | Tool | Input | Output |
 |---|---|---|
-| `create_plan` | `source_id`, `title`, `steps[]`, `blocks[]` | `plan_id` + URL for the human |
+| `create_plan` | `source_id`, `title`, `summary`, `blocks[]` | `plan_id` + URL for the human |
 | `get_plan_status` | `plan_id` | Current status |
-| `get_plan_feedback` | `plan_id`, `since?` | Unresolved comments, anchored to step/block |
-| `update_plan_step` | `plan_id`, `step_id`, `patch` | Updated step |
+| `get_plan_feedback` | `plan_id`, `since?` | Unresolved comments, anchored to a block or the plan |
+| `update_plan_blocks` | `plan_id`, `edit[]`, `add[]`, `move[]`, `remove[]` | The revised plan |
 | `resolve_comment` | `comment_id`, `reply` | Comment marked resolved with a reply |
 
 Tool design rules:
@@ -144,13 +148,15 @@ Tool design rules:
 
 ## 9. Plan schema
 
-A plan is a **DAG of steps** + **typed blocks**. No MDX and no executable content: the agent produces validated JSON, and the UI renders it with its own fixed components. Same visual benefit as visual-plan, zero execution of generated content.
+> **Superseded by §16.** A plan is **one ordered list of typed blocks**, and document order is its only structure. Steps, `parents`, per-step risk and per-step refs are gone; `heading` blocks name the document's parts and the outline derives from them.
+
+A plan is **typed blocks in order**. No MDX and no executable content: the agent produces validated JSON, and the UI renders it with its own components. Same visual benefit as visual-plan, zero execution of generated content.
 
 Block types (v1):
 
-- `step` — DAG node: title, one-line rationale, risk (low/med/high), refs to symbols/files.
+- `heading` — names a part of the document: level 2 a section, level 3 a subsection. The outline derives from these and nothing else.
 - `open_question` — a decision the plan needs from the human. First-class, not a lost paragraph.
-- `flow_ref` — reference to a graph trace ("this step modifies the flow POST /payments → ProcessPayment → Ledger.Commit"). The UI paints it on the map.
+- `flow_ref` — reference to a graph trace ("this modifies the flow POST /payments → ProcessPayment → Ledger.Commit"). The UI paints it on the map.
 - `api_contract` — affected endpoint/message: method, route, request/response.
 - `file_map` — files to create/modify/delete, grouped.
 - `risk` / `note` — targeted callouts.
@@ -160,17 +166,16 @@ Minimal example:
 ```json
 {
   "title": "Add idempotency to POST /payments",
-  "steps": [
-    {"id": "s1", "title": "idempotency_keys table", "risk": "low",
-     "refs": ["internal/storage/schema.go"]},
-    {"id": "s2", "parents": ["s1"], "title": "Idempotency middleware",
-     "risk": "med", "refs": ["internal/http/middleware.go"]}
-  ],
+  "summary": "A retried charge bills twice. A key on the request makes the second one a no-op.",
   "blocks": [
-    {"type": "open_question", "step": "s2",
-     "payload": {"q": "Key TTL: 24h or configurable per client?"}},
-    {"type": "flow_ref", "step": "s2",
-     "payload": {"entry": "POST /payments", "depth": 3}}
+    {"type": "heading", "payload": {"level": 2, "text": "The change"}},
+    {"type": "file_map",
+     "payload": {"create": ["internal/storage/idempotency.go"],
+                 "modify": ["internal/http/middleware.go"]}},
+    {"type": "flow_ref", "payload": {"entry": "POST /payments", "depth": 3}},
+    {"type": "heading", "payload": {"level": 2, "text": "Open questions"}},
+    {"type": "open_question",
+     "payload": {"q": "Key TTL: 24h or configurable per client?"}}
   ]
 }
 ```
@@ -179,9 +184,11 @@ Status lifecycle: the agent creates in `draft` and publishes to `in_review`; the
 
 ## 10. Web UI
 
+> **Superseded in part by §16 and by the editor rebuild.** There is no step DAG view; the plan is a document and its outline comes from `heading` blocks. The plan view described here was deleted and is being rewritten from zero, one block type at a time — see §10.1.
+
 Three views, in build order:
 
-1. **Plans** — list and detail: step DAG, rendered blocks, comments anchored per step/block, approve / request-changes button. The view that replaces the wall of text.
+1. **Plans** — list and detail: the document with its derived outline, rendered blocks, comments anchored per block, approve / request-changes button. The view that replaces the wall of text.
 2. **Map** — packages → flows from entry points → functions. Symbol search, impact view ("if I touch this, what is affected?"). Active plans overlay as layers.
 3. **Reports** — dead code per source, and weekly drift (diff between index snapshots: what appeared, what died, what became orphaned).
 
@@ -216,6 +223,8 @@ The rule for what gets taken is the same as everywhere else here: **take the dep
 the patterns, and copy code only where the licence plainly allows it.**
 
 ## 11. Authentication and identity
+
+> **Not built, and deliberately so.** The owner's decision is that the product has **no authentication anywhere**: it binds to `127.0.0.1` on their own machine, the UI acts as a fixed local user and MCP writes are attributed to a fixed agent user. Everything below is the design for the day this is shared with a team; do not implement any of it unasked.
 
 - **GitHub App** (not a plain OAuth App): `contents:read` + `metadata:read` permissions, `push` webhook. Short-lived installation tokens for cloning. Configurable base URL → supports GitHub Enterprise Server with the same code.
 - **User login** via the same App's user-to-server flow. Every action (comment, approval) is tied to a real GitHub identity — traceability of who approved what.
@@ -263,7 +272,7 @@ Each phase delivers standalone value:
 | Risk | Mitigation |
 |---|---|
 | Stale index (the historical killer of these tools) | Per-package incremental + watch + freshness visible in the UI and in every MCP response |
-| Process fatigue: every change requires a plan | Hook threshold, path whitelist, single-step plans allowed |
+| Process fatigue: every change requires a plan | Hook threshold, path whitelist, a plan may be two blocks long |
 | VTA slow on a large monorepo | Per-module/service indexing, SSA cache, measure in P1 before committing |
 | Team adoption | Start read-only (map + dead code deliver value asking nothing); the gate arrives in P3, not day one |
 | Webhooks cannot reach the internal network (github.com) | Configurable polling per source |

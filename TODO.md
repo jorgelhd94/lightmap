@@ -6,6 +6,10 @@ already exists, so picking one up does not mean re-deriving the context.
 > **Stale links below item 1.** The plan view was deleted, so entries 2, 3 and 6 still describe
 > work that is wanted but link to files that no longer exist. Read them for the intent, and find
 > the code they name in commit `9b2116d`. They get rewritten as the editor is rebuilt.
+>
+> **Steps are gone too** (idea.md §16). Any entry below that names a step, `plan_steps`,
+> `step_refs` or `update_plan_step` is describing a model the product no longer has; the ones
+> whose *problem* survived are marked in place.
 
 ---
 
@@ -97,8 +101,8 @@ this is a tab or a second panel there, not a new layout.
 
 The owner's note that *"if it were a markdown file it would be easier to see the line number"*
 is the real dependency: line numbers need a text projection of the plan, which is item 1.
-Anchors (`plan` / `step:<id>` / `block:<id>`) are what exist until then, and `Markdown()` now
-gives the text those line numbers would count.
+Anchors (`plan` / `block:<id>`) are what exist until then, and `Markdown()` now gives the text
+those line numbers would count.
 
 ### The model to copy: a code review, not a comment box
 
@@ -108,8 +112,8 @@ when the anchored text changes underneath. That is exactly the check the reviewe
 the agent change what I asked, and did it change it correctly?* Three things are missing today:
 
 - **A quoted anchor, not just an id.** Store the text the comment was made against alongside
-  `step_id` / `block_id`. The rail then shows what was said about *what*, and the plan detail
-  can render the quote even after the block moved.
+  `block_id`. The rail then shows what was said about *what*, and the plan detail can render the
+  quote even after the block moved.
 - **Outdated.** A comment whose anchored text no longer matches is stale: the agent touched it.
   This is derivable — `plan_changes` already records every edit with the block id — so the
   state is computed, not stored, and cannot drift. Three states then: open, resolved, outdated.
@@ -134,8 +138,9 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
   `search_symbols`, `get_conventions`
 - Real sources: `github` (App clone + push webhook), `local_mount` (fsnotify),
   `local_push` (`lightmap watch`). Today `sources` only holds placeholder rows.
-- `plan_steps.refs` currently stores plain path strings. It becomes the `step_refs` join onto
-  indexed symbols — that table is what lets the UI paint a plan onto the map.
+- Blocks carry no refs field. `block_refs` is derived from block payloads — the paths in a
+  `file_map`, the route in an `api_contract` — and that table is what lets the UI paint a plan
+  onto the map (§16.2).
 - `flow_ref` blocks already store and render the intent; they light up when this exists.
 - When the indexer lands, the final Docker stage must move from `alpine` back to
   `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
@@ -180,8 +185,10 @@ on the wire and rendered through `AvatarImage`.
 ## Considered and deliberately not done
 
 - **Checklist block.** The reference tool has interactive checkboxes for implementation steps.
-  LightMap's `steps` already are the ordered work; a second checklist would duplicate them.
-  Revisit only if steps turn out to be too coarse.
+  Its stated reason for refusal died with steps (§16.8), and it now stands on a different one: a
+  plan is a document a human approves, not a tracker. State that changes after approval belongs
+  to whatever executes the plan, not to the record of what was agreed. Revisit after the editor
+  lands, if someone asks for it.
 
 - **Wireframe / canvas surface.** Their canvas holds artboards of product screens for UI-heavy
   plans. Their own `exemplar.md` says backend-architecture plans get **no canvas**, which is
@@ -221,24 +228,24 @@ on the wire and rendered through `AvatarImage`.
 
 ## Smaller things
 
-- ~~**The change list is noise when a step's blocks are rewritten.**~~ **Scheduled: item 1,
-  slice 0.** A real revision reported *15 changes*: `Removed Code`, `Added Callout`,
-  `Removed Callout`, `Added Code`… because `update_plan_step` mints a fresh id for every block
-  of the step, so `plan.Diff` falls back to position matching and any insertion or removal
-  shifts everything after it. The fix is in the design: `UpdateStep` reuses the existing id when
-  the incoming block matches by index and type, and the differ drops positional matching
-  altogether in favour of global id maps plus an LCS for the reorder rows.
+- ~~**The change list is noise when a run of blocks is rewritten.**~~ **Done.** A real revision
+  reported *15 changes* — `Removed Code`, `Added Callout`, `Removed Callout`, `Added Code`… —
+  because the tool that rewrote a step's blocks minted fresh ids, so `plan.Diff` fell back to
+  position matching and any insertion shifted everything after it. `plan.Diff` now matches by id
+  with no positional fallback, `Draft.Validate` refuses a repeated id so the match cannot be
+  ambiguous, and reorder rows come from an LCS over the block list.
 
-- `plan_steps` has no `status` column, though `plan_steps.status` appears in idea.md §7.
-  Steps are currently derived-state only. Decide whether per-step progress is worth it.
+- ~~`plan_steps.status` and per-step progress.~~ **Answered no, permanently** (idea.md §16.8).
+  No unit remains at which *this part is done* could be recorded, which also forecloses a P3
+  hook that checks how much of an approved plan has been executed.
 - Nothing purges archived plans on a schedule. If the archive ever grows past being useful, a
   retention sweep would go in the use-case layer next to `DeletePlan`, reusing the same gate.
 - No pagination in the UI plan list — the API takes `limit` / `offset`, the UI ignores them.
 - `web/` has no test setup. Domain and use cases are covered in Go; the UI is verified by
   hand and by Playwright scripts kept outside the repo.
-- `update_plan_step` cannot change a plan's `language`, so switching a plan to another language
-  after the fact means the agent rewrites the prose but the tag stays. Add it to the step tool,
-  or a small `set_plan_language`, when someone actually asks.
+- No MCP tool can change a plan's `language`, so switching a plan to another language after the
+  fact means the agent rewrites the prose but the tag stays. Add it to `update_plan_blocks`, or a
+  small `set_plan_language`, when someone actually asks.
 - The main JS chunk is past Vite's 500 kB warning. mermaid and Excalidraw are both already
   lazy; the rest is React plus Radix. Worth a `manualChunks` pass only if first paint suffers.
 - Excalidraw logs `Failed to use workers for subsetting` on the console and falls back to the

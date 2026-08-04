@@ -1,5 +1,10 @@
 <!-- Design record for TODO item 1. Written Aug 2026, before slice 0. -->
 
+> **Historical.** Written while a plan was still a DAG of steps. The library choice (§1) and the
+> OKLCH calibration (§5b) stand and are why the editor is Tiptap; everything that anchors a block
+> to a step is superseded by idea.md §16. This record is not maintained — read it for the
+> reasoning, not for the current shape.
+
 # LightMap plan document — Notion-style block editor architecture
 
 ## 1. Editor library
