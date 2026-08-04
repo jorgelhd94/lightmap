@@ -49,13 +49,24 @@ export const HeadingBlock = Heading.extend({
   },
 }).configure({ levels: [2, 3] })
 
-/** A step boundary. Inert for now, but it owns the blocks below it, so it must survive a save. */
+/**
+ * A step owns the blocks below it. Its fields ride on the node rather than being read from the
+ * plan at save time, so the document save stays the only writer and nothing can race it.
+ */
 export const StepMarker = Node.create({
   name: 'stepMarker',
   group: 'block',
   atom: true,
   selectable: false,
-  addAttributes: () => ({ stepId: { default: '' }, ordinal: { default: 1 } }),
+  addAttributes: () => ({
+    stepId: { default: '' },
+    ordinal: { default: 1 },
+    title: { default: '' },
+    rationale: { default: '' },
+    risk: { default: 'low' },
+    refs: { default: [] as string[] },
+    parents: { default: [] as string[] },
+  }),
   parseHTML: () => [{ tag: 'div[data-step-marker]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', { 'data-step-marker': HTMLAttributes.stepId }],
   addNodeView: () => ReactNodeViewRenderer(StepMarkerView),

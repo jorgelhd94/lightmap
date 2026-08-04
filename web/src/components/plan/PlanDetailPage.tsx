@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import { ErrorState, Spinner } from '@/components/common/States'
-import { PlanTitle } from '@/components/plan/PlanTitle'
+import { ProseField } from '@/components/plan/ProseField'
 import { PlanDocProvider } from '@/editor/PlanDocContext'
 import { PlanEditor } from '@/editor/PlanEditor'
 
@@ -22,17 +22,19 @@ export function PlanDetailPage() {
   return (
     <div className="h-full overflow-y-auto bg-canvas">
       <article className="mx-auto max-w-doc px-6 pb-32 pt-12" lang={plan.language}>
-        <PlanTitle
+        <ProseField
           value={plan.title}
           editable={editable}
           placeholder="Untitled plan"
+          maxLength={200}
           className="text-[1.875rem] font-semibold leading-[1.2] tracking-[-0.021em] text-ink"
           onSave={(title) => title && save({ title })}
         />
-        <PlanTitle
+        <ProseField
           value={plan.summary}
           editable={editable}
           placeholder="The problem and the outcome, in two or three sentences"
+          maxLength={500}
           className="mt-3 text-[1.0625rem] leading-[1.7] text-ink-2"
           onSave={(summary) => save({ summary })}
         />

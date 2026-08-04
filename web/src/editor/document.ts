@@ -17,7 +17,18 @@ export function toProseMirror(plan: Plan): JSONContent {
     if (!block.stepId) content.push(nodeFor(block))
   }
   plan.steps.forEach((step, index) => {
-    content.push({ type: 'stepMarker', attrs: { stepId: step.id, ordinal: index + 1 } })
+    content.push({
+      type: 'stepMarker',
+      attrs: {
+        stepId: step.id,
+        ordinal: index + 1,
+        title: step.title,
+        rationale: step.rationale,
+        risk: step.risk,
+        refs: step.refs,
+        parents: step.parentIds,
+      },
+    })
     for (const block of plan.blocks) {
       if (block.stepId === step.id) content.push(nodeFor(block))
     }
@@ -57,16 +68,16 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
     const id = String(node.attrs?.blockId ?? '')
 
     if (node.type === 'stepMarker') {
-      const step = steps.get(String(node.attrs?.stepId ?? ''))
-      if (!step) continue
+      const stepId = String(node.attrs?.stepId ?? '')
+      if (!steps.has(stepId)) continue
       nodes.push({
         kind: 'step',
-        id: step.id,
-        title: step.title,
-        rationale: step.rationale,
-        risk: step.risk,
-        refs: step.refs,
-        parents: step.parentIds,
+        id: stepId,
+        title: String(node.attrs?.title ?? ''),
+        rationale: String(node.attrs?.rationale ?? ''),
+        risk: node.attrs?.risk,
+        refs: node.attrs?.refs ?? [],
+        parents: node.attrs?.parents ?? [],
       })
       continue
     }
