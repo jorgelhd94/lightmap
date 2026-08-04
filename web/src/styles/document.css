@@ -38,10 +38,9 @@
   margin-top: 0;
 }
 
-/* Where a dragged block would land. The editable box reaches 8rem past the text, so the
-   indicator is pulled back to the reading column instead of spanning the padding too. */
+/* Where a dragged block would land. It is positioned absolutely with left and width already
+   measured off the block, so any margin here shifts it instead of insetting it. */
 .lm-drop {
-  margin-inline: var(--doc-gutter);
   border-radius: 1px;
   background: var(--brand);
 }
