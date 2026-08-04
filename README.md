@@ -26,11 +26,12 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   states. Dark theme throughout, fonts in the binary, nothing fetched from a CDN.
 
 **The plan view is being rebuilt from zero** and is the one thing here that does not work yet.
-The block editor (Tiptap over ProseMirror) currently owns `heading` and `note`; every other block
-type is shown as a placeholder and carried through the save untouched, so nothing is lost while
-the renderers are written one at a time. Whole-document saves are guarded by a revision number:
-a write against a document someone else has since changed is refused with a 409 rather than
-silently overwriting it.
+The block editor (Tiptap over ProseMirror) currently owns `heading` and `note`, and everything on
+the page is editable — which means a block of any other type is left out of the document and
+dropped by the next save. Renderers are being added one type at a time; until they are, do not
+open a plan you care about. Whole-document saves are guarded by a revision number: a write
+against a document someone else has since changed is refused with a 409 rather than silently
+overwriting it.
 - **The plan is in the reviewer's language.** The agent infers it from the conversation and
   stores a BCP 47 tag on the plan; the UI marks it and sets `lang` on the document. Prose
   follows the reviewer, identifiers never do — paths, symbols, routes and field names stay as

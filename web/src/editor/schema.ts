@@ -2,9 +2,6 @@ import { InputRule, Node } from '@tiptap/core'
 import { Heading } from '@tiptap/extension-heading'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
-import { ReactNodeViewRenderer } from '@tiptap/react'
-
-import { PendingBlockView } from '@/editor/nodeviews/PendingBlockView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -48,19 +45,4 @@ export const HeadingBlock = Heading.extend({
   },
 }).configure({ levels: [2, 3] })
 
-/**
- * Every kind not built yet. The save writes the whole document, so these have to ride through it
- * untouched — omitting them would delete them.
- */
-export const PendingBlock = Node.create({
-  name: 'pendingBlock',
-  group: 'block',
-  atom: true,
-  selectable: false,
-  addAttributes: () => ({ blockId: { default: '' }, kind: { default: '' } }),
-  parseHTML: () => [{ tag: 'div[data-pending-block]' }],
-  renderHTML: ({ HTMLAttributes }) => ['div', { 'data-pending-block': HTMLAttributes.blockId }],
-  addNodeView: () => ReactNodeViewRenderer(PendingBlockView),
-})
-
-export const planSchema = [DocNode, Text, ParagraphBlock, HeadingBlock, PendingBlock]
+export const planSchema = [DocNode, Text, ParagraphBlock, HeadingBlock]

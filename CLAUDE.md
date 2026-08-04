@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 P2 in progress: the plan loop works end to end. A Go module, a React UI embedded through `embed.FS`, SQLite storage, the MCP tool surface and a Docker image all exist and run. The indexer (P1) does not — sources are `placeholder` and there is no code map yet.
 
-The plan **document editor** is mid-rebuild. The whole frontend plan view was deleted on purpose and is being rewritten from zero under the owner's direction, one block type at a time; `heading` and `note` are what the editor owns today, and every other block rides through the save untouched. Do not restore what was deleted or add block renderers unasked.
+The plan **document editor** is mid-rebuild. The whole frontend plan view was deleted on purpose and is being rewritten from zero under the owner's direction, one block type at a time. `heading` and `note` are what it owns today, and **a block of any other type is not put into the document — so a save deletes it**, because everything on the page has to be editable. That is temporary and deliberate; it stops being acceptable the moment a real plan is opened in it. Do not restore what was deleted or add block renderers unasked.
 
 [idea.md](idea.md) is the source of truth for scope and architecture. Read it before starting any implementation task. Its closing paragraph (§15) lists decisions that are **closed**, and **§16 supersedes §7–§10 wherever they disagree** — it is the record of removing steps from the plan model. Do not re-litigate either; re-open only if the user asks.
 

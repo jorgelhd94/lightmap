@@ -3,22 +3,21 @@ import type { JSONContent } from '@tiptap/core'
 import type { DocumentBlock, PlanDocumentBody } from '@/api/client'
 import type { Plan, PlanBlock } from '@/api/types'
 
-/** The two kinds this editor owns. Everything else rides through untouched. */
+/**
+ * The kinds this editor owns. A block of any other type has no renderer yet, so it is not put
+ * into the document — and since a save writes the whole document, it does not survive one.
+ */
 const EDITABLE = new Set(['note', 'heading'])
 
 /** A plan is one flat list of blocks, and the order they are in is the whole structure. */
 export function toProseMirror(plan: Plan): JSONContent {
-  const content = plan.blocks.map(nodeFor)
+  const content = plan.blocks.filter((block) => EDITABLE.has(block.type)).map(nodeFor)
 
   // A document may never be empty, and an empty one is a plan waiting to be written into.
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }
 }
 
 function nodeFor(block: PlanBlock): JSONContent {
-  if (!EDITABLE.has(block.type)) {
-    return { type: 'pendingBlock', attrs: { blockId: block.id, kind: block.type } }
-  }
-
   const text = 'text' in block.payload ? block.payload.text : ''
   const content = text ? [{ type: 'text', text }] : undefined
 
@@ -31,19 +30,12 @@ function nodeFor(block: PlanBlock): JSONContent {
 
 /** Back onto the wire, in document order — which is the order the server stores them in. */
 export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
-  const known = new Map(plan.blocks.map((block) => [block.id, block]))
   const blocks: DocumentBlock[] = []
   // Enter splits a block, and both halves briefly claim the same id until the save answers.
   const claimed = new Set<string>()
 
   for (const node of doc.content ?? []) {
     const id = String(node.attrs?.blockId ?? '')
-
-    if (node.type === 'pendingBlock') {
-      const block = known.get(id)
-      if (block) blocks.push({ id: block.id, type: block.type, payload: block.payload })
-      continue
-    }
 
     if (node.type !== 'paragraph' && node.type !== 'heading') continue
 
