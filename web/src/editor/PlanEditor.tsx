@@ -3,6 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useCallback, useMemo, useRef } from 'react'
 
 import type { Plan } from '@/api/types'
+import { BlockGutter } from '@/editor/BlockGutter'
 import { toProseMirror } from '@/editor/document'
 import { planSchema } from '@/editor/schema'
 import { useDocumentSave } from '@/editor/useDocumentSave'
@@ -34,5 +35,10 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
     onUpdate: ({ editor: updated }) => onChange(updated.getJSON()),
   })
 
-  return <EditorContent editor={editor} />
+  return (
+    <>
+      <EditorContent editor={editor} />
+      {editor && editable && <BlockGutter editor={editor} />}
+    </>
+  )
 }
