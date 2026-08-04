@@ -1,29 +1,48 @@
 import { useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 
-import { usePlan } from '@/api/queries'
+import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import { ErrorState, Spinner } from '@/components/common/States'
+import { PlanTitle } from '@/components/plan/PlanTitle'
+import { PlanDocProvider } from '@/editor/PlanDocContext'
+import { PlanEditor } from '@/editor/PlanEditor'
 
-/**
- * The mounting point for the plan document, deliberately empty. The previous editor was deleted
- * because it grew three editing mechanisms that contradicted each other; see idea.md §10.1 for
- * the three references to study before choosing what replaces it.
- */
 export function PlanDetailPage() {
   const { planId = '' } = useParams()
   const { data: plan, isPending, error } = usePlan(planId)
+  const details = useUpdatePlanDetails(planId)
 
   if (isPending) return <Spinner label="Loading the plan" />
   if (error) return <ErrorState error={error} />
 
+  const editable = plan.actions.canEditBlocks
+  const save = (patch: { title?: string; summary?: string }) =>
+    details.mutate(patch, { onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not save') })
+
   return (
-    <div className="mx-auto max-w-2xl px-6 py-16">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">{plan.title}</h1>
-      <p className="mt-2 text-sm text-ink-3">
-        {plan.steps.length} steps · {plan.blocks.length} blocks · revision {plan.revision}
-      </p>
-      <p className="mt-8 rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-2">
-        The plan document is being rebuilt. The API below it is unchanged.
-      </p>
+    <div className="h-full overflow-y-auto bg-canvas">
+      <article className="mx-auto max-w-doc px-6 pb-32 pt-12" lang={plan.language}>
+        <PlanTitle
+          value={plan.title}
+          editable={editable}
+          placeholder="Untitled plan"
+          className="text-[1.875rem] font-semibold leading-[1.2] tracking-[-0.021em] text-ink"
+          onSave={(title) => title && save({ title })}
+        />
+        <PlanTitle
+          value={plan.summary}
+          editable={editable}
+          placeholder="The problem and the outcome, in two or three sentences"
+          className="mt-3 text-[1.0625rem] leading-[1.7] text-ink-2"
+          onSave={(summary) => save({ summary })}
+        />
+
+        <div className="mt-10">
+          <PlanDocProvider plan={plan}>
+            <PlanEditor key={plan.id} plan={plan} editable={editable} />
+          </PlanDocProvider>
+        </div>
+      </article>
     </div>
   )
 }

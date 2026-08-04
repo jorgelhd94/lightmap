@@ -1,0 +1,43 @@
+/* Tailwind's Preflight flattens headings and margins, so the document restates its own rhythm.
+   Measured against the owner's Notion screenshots — see docs/plan-editor.md §5b. */
+
+.lm-doc {
+  outline: none;
+}
+
+.lm-doc p {
+  margin-top: 0.5rem;
+  font-size: var(--text-doc);
+  line-height: var(--text-doc--line-height);
+  color: var(--ink);
+}
+
+.lm-doc h2 {
+  margin-top: 2.5rem;
+  margin-bottom: 0.25rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.lm-doc h3 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.125rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lm-doc > :first-child {
+  margin-top: 0;
+}
+
+/* The placeholder shows on the focused empty block only, the way Notion does it. */
+.lm-doc .is-empty.has-focus::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-3);
+}
