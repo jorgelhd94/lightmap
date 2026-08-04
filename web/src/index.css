@@ -83,6 +83,9 @@
   --container-doc: 46rem;
   --text-doc: 1rem;
   --text-doc--line-height: 1.75;
+  /* How far past the text a block still answers the pointer: half the page margin at the
+     document's measure, so the whole line is a hover target the way a block editor's is. */
+  --doc-gutter: 8rem;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

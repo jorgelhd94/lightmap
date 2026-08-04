@@ -1,7 +1,12 @@
 /* Tailwind's Preflight flattens headings and margins, so the document restates its own rhythm.
    Measured against the owner's Notion screenshots — see docs/plan-editor.md §5b. */
 
+/* The gutter's mousemove only fires over the editor's own element, so the editable box reaches
+   past the text on both sides and the padding puts the text back where it was. Without this the
+   controls appear only over the words, not anywhere on their line. */
 .lm-doc {
+  margin-inline: calc(var(--doc-gutter) * -1);
+  padding-inline: var(--doc-gutter);
   outline: none;
 }
 
