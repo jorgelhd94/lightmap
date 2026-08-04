@@ -53,8 +53,8 @@
   background: var(--brand);
 }
 
-/* The placeholder shows on the focused empty block only, the way Notion does it. */
-.lm-doc .is-empty.has-focus::before {
+/* Placeholder marks only the block the caret is in, so this needs no focus class of its own. */
+.lm-doc p.is-empty::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;

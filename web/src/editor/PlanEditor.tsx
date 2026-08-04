@@ -6,6 +6,8 @@ import type { Plan } from '@/api/types'
 import { BlockGutter } from '@/editor/BlockGutter'
 import { toProseMirror } from '@/editor/document'
 import { planSchema } from '@/editor/schema'
+import { SlashCommand } from '@/editor/slashCommand'
+import { useSlashMenu } from '@/editor/SlashMenu'
 import { useDocumentSave } from '@/editor/useDocumentSave'
 
 export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }) {
@@ -13,6 +15,7 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
   const instance = useRef<Editor | null>(null)
   const getEditor = useCallback(() => instance.current, [])
   const { onChange } = useDocumentSave(plan, getEditor)
+  const { handlers, menu } = useSlashMenu()
 
   // Keyed on plan.id by the caller, so the content is built once and the cursor is never reset.
   const content = useMemo(() => toProseMirror(plan), [plan.id])
@@ -22,9 +25,10 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
     immediatelyRender: true,
     extensions: [
       ...planSchema,
+      SlashCommand.configure({ handlers }),
       Placeholder.configure({
         placeholder: ({ node }) =>
-          node.type.name === 'heading' ? 'Heading' : 'Write something, or press Enter',
+          node.type.name === 'heading' ? 'Heading' : "Type '/' for commands…",
       }),
     ],
     content,
@@ -39,6 +43,7 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
     <>
       <EditorContent editor={editor} />
       {editor && editable && <BlockGutter editor={editor} />}
+      {editable && menu}
     </>
   )
 }
