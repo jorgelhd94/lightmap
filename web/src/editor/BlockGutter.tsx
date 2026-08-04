@@ -21,9 +21,20 @@ export function BlockGutter({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false)
   const target = useRef<Target | null>(null)
 
+  // The plugin hides the grip the moment the pointer leaves the block, which would take the
+  // menu's own anchor away with it. Locking freezes the grip where it is until the menu closes.
+  // The lock travels as transaction meta rather than a command: those come from the extension,
+  // and the React component builds its plugin without them.
+  const show = (next: boolean) => {
+    setOpen(next)
+    editor.view.dispatch(
+      editor.state.tr.setMeta('lockDragHandle', next).setMeta('addToHistory', false),
+    )
+  }
+
   const act = (run: (at: Target) => void) => () => {
     const at = target.current
-    setOpen(false)
+    show(false)
     if (at) run(at)
   }
 
@@ -49,10 +60,10 @@ export function BlockGutter({ editor }: { editor: Editor }) {
   })
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={show}>
       <DragHandle
         editor={editor}
-        className="lm-gutter"
+        className={open ? 'lm-gutter lm-gutter-open' : 'lm-gutter'}
         // Frozen while the menu is open: the pointer travels over other blocks on its way there,
         // and the action has to land on the block it was opened from.
         onNodeChange={({ node, pos }) => {
@@ -64,7 +75,7 @@ export function BlockGutter({ editor }: { editor: Editor }) {
           <PopoverAnchor asChild>
             <span
               aria-label="Block actions"
-              onClick={() => setOpen((current) => !current)}
+              onClick={() => show(!open)}
               className="grid size-6 cursor-grab place-items-center rounded text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:cursor-grabbing"
             >
               <GripVertical className="size-4" aria-hidden />

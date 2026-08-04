@@ -59,6 +59,12 @@
   background: var(--brand);
 }
 
+/* The drag handle hides itself on the very click that opens its menu, writing visibility inline,
+   which is why beating it takes !important. Without this the menu floats with no grip beside it. */
+.lm-gutter-open {
+  visibility: visible !important;
+}
+
 /* Placeholder marks only the block the caret is in, so this needs no focus class of its own. */
 .lm-doc p.is-empty::before {
   content: attr(data-placeholder);
