@@ -3,240 +3,58 @@
 Known gaps, in rough priority order. Each entry says where the work lands and what
 already exists, so picking one up does not mean re-deriving the context.
 
+> **Stale links below item 1.** The plan view was deleted, so entries 2, 3 and 6 still describe
+> work that is wanted but link to files that no longer exist. Read them for the intent, and find
+> the code they name in commit `9b2116d`. They get rewritten as the editor is rebuilt.
+
 ---
 
-## 1. The plan as a Notion-style block document
+## 1. The plan document — deleted, to be rebuilt step by step
 
-**The design is closed and written down: [docs/plan-editor.md](docs/plan-editor.md).** Read it
-before picking up any slice below — it holds the document model, the per-kind treatment, the Go
-changes layer by layer, and the visual spec down to the token. This entry is only the sequence.
+**The plan view was removed from the frontend (Aug 2026).** The last working state is commit
+`9b2116d`, whose message says plainly what was worth keeping and what was wrong. Nothing here is
+lost; it is parked.
 
-### Why the previous attempt was thrown away
+### Why it was deleted rather than repaired
 
-The owner rejected it in these words: *everything is separated into little boxes, and Notion,
-Obsidian and Confluence do not work like that.* He was right, and the cause was structural, not
-cosmetic: `PlanSection` boxed each section, `BlockShell` boxed each block with a header naming
-its type, and `StepSection` boxed each step — three levels of nested card. A separate markdown
-editor dialog was also tried and called *unusable*: the ask is in-place editing **in the
-document**, with `/` to insert and drag handles to reorder, the way Visual Plan does it.
+The editing layer grew **three mechanisms that contradict each other**, each correct for the slice
+that introduced it:
 
-### Decided, do not re-litigate
+1. `EditableProse` edited a block through a textarea and a per-block `PATCH`.
+2. A keymap drove Enter and `/` from a ProseMirror node selection.
+3. Prose blocks became real text nodes — but only in edit mode, so the same document had two
+   schemas.
 
-- **Tiptap 3, pinned at 3.29.2, every `@tiptap/*` on the exact same version** (their peers are
-  exact pins; one drifting package breaks `pnpm install`). MIT. Headless, so it forces **zero
-  CSS** on us and the OKLCH tokens stay the only colour system.
-  - Not **BlockNote**: block props are capped at `boolean | number | string`, which turns every
-    `ApiContractPayload` into a JSON string blob and kills the compiler-checked dispatch.
-  - Not **Plate**: its drag handle is peer-bound to `react-dnd@16`, unmaintained, with open
-    React 19 ref-typing issues — unacceptable under `strict` with no `any`.
-  - Not **BlockSuite** (AFFiNE's editor): Lit 3 web components, not React. AFFiNE itself — a
-    React app — maintains a private ~11 KB fork of `@lit/react` plus a portal to render React
-    back *inside* Lit blocks, and its shadow DOM is a wall Tailwind classes do not cross. npm
-    is ~13 months behind the monorepo; `@blocksuite/react` has been dead three years.
-- **Docmost is the reference implementation, and it is AGPL-3.0-only.** Read it, take its
-  dependency list and its patterns, copy **zero lines**. Copying a file makes LightMap AGPL as a
-  whole, permanently, and §13 fires on internal self-hosting (it keys on *modifying* plus users
-  over a network, not on distributing). `apps/*/src/ee` and `packages/ee` are proprietary with
-  no compliance path at all — stay out entirely. Its `extensions/drag-handle.ts` is a trap: an
-  unattributed fork of an MIT package we can just install.
-- **Patterns taken from docmost** (ideas, not code): the schema/view split, where a `Node` takes
-  its React component as an option and mounts it via `ReactNodeViewRenderer`; the four-file
-  slash menu over `@tiptap/suggestion` + `@floating-ui/dom`, with the item list *derived* from
-  `blockMeta.ts` so a new kind gets its command for free; `allow()` refusing the menu inside
-  code blocks; reading mode as a distinct component with a trimmed extension list.
-- **No Yjs, no collaboration.** It is the bulk of docmost's editor complexity and solves a
-  problem one author and one reviewer do not have. Worse, a CRDT has no *state it was loaded
-  in*, which is exactly what `saveWithChanges` diffs against. Concurrency is an optimistic
-  `revision` and a 409. (`yjs` still gets installed: `extension-drag-handle` statically imports
-  `isChangeOrigin` and `ySyncPluginKey` and declares no `peerDependenciesMeta`. Never register
-  the `Collaboration` extension.)
-- **Typed JSON stays the stored form — the "never MDX" rule in idea.md §15 survives intact.**
-  Markdown remains export and paste-in (`GET`/`PUT /markdown`); the editor writes typed JSON.
-  Building the editor on the markdown round-trip would inherit every parser gap as data loss.
+The third removed the reason the second existed without removing the second. On landing, the
+reader got a read-only document with no affordances at all. The lesson worth carrying: **when a
+slice invalidates an earlier decision, delete the earlier one in that same slice.**
 
-### Closed decisions this *does* break, deliberately
+### What was kept
 
-- **"Plan-level blocks are the document's sections."** `planSections.ts` and `sections.go` are
-  deleted along with the seven derived groups. The rule existed because a reviewer-authored
-  heading had nowhere to be stored; a `heading` block kind now gives it one. Author order plus
-  real headings replace the grouping, and `Block.Position` — which already preserved author
-  order and was thrown away by it — finally means something.
-- **`TopologicalOrder` overwrites `Step.Position` on every write**, which makes dragging a step
-  unrepresentable. It goes, replaced by *document order is the order, and it must be a linear
-  extension of `parents`*. A cycle can never be a linear extension, so this subsumes cycle
-  detection; keep `ErrCycle` as the error value.
+- **The whole Go side.** `Document.Nodes` + `Flatten`, document order as a linear extension,
+  `Revision` with a 409, the id-based differ with its LCS reorder rows, change folding, and
+  `PUT /api/plans/{id}/document`. Tested and verified against the running server.
+- **The design tokens** in [index.css](web/src/index.css), the plan list, the app shell, and the
+  shadcn primitives.
+- **[docs/plan-editor.md](docs/plan-editor.md)**, including §5b — the OKLCH calibration measured
+  against the owner's own Notion screenshots. That survives whatever library is chosen.
+- `web/src/api/` — the contract with Go, including `revision` and the document wire format.
 
-Update CLAUDE.md's closed-decision list as each of these actually lands, not before.
+### What was removed
 
-### Slice 0 — Go: the whole-document write path
+`web/src/editor/`, `components/plan/` (bar an empty `PlanDetailPage` as the mounting point),
+`components/blocks/`, `components/comments/`, `styles/document.css`, and the helpers only those
+used: `blastRadius`, `changes`, `blockMeta`, `diff`, `mermaid`, `stepGraph`, `useActiveSection`,
+`usePlanExport`, `Markdown`, `CodeFence`, `CopyButton`, `codeTheme`, `color`, `language`.
 
-No UI. `heading` block kind; `document.go` (`Document` gains an ordered `Nodes` list and loses
-its parallel slices, so ownership is position, exactly like the markdown parser's cursor
-already works); `order.go` (linear-extension check + LCS); `Revision` on `plans` with optimistic
-concurrency; **the rewritten differ**; `UpdateDocument`; `PUT /api/plans/{id}/document`.
+With them went every dependency left without an importer: the whole `@tiptap/*` family,
+`@excalidraw/*`, `mermaid`, `dagre`, `react-markdown`, `remark-gfm` and `prism-react-renderer` —
+plus the Excalidraw font-copying plugin in `vite.config.ts` that existed only to serve them. The
+bundle went from ~1.1 MB to **512 kB**.
 
-This is the TDD slice — domain plus use case, no infrastructure needed. It also fixes the
-*Smaller things* entry below on its own: identity becomes id-based everywhere, the positional
-fallback that turned one removal into a cascade is deleted, and `block_moved` /
-`block_reordered` / `block_retyped` join the change kinds. Reordering one block in a 40-block
-document must produce exactly **one** row.
-
-**Done.** `go test ./...` green. `document.go` (`Document.Nodes` + `Flatten`), `order.go`
-(`assertLinearExtension` + `movedIDs` over an LCS), `blocks.go` gained `heading`, the differ is
-rewritten onto global id maps, `UpdateStep` reuses block ids via `spliceStepBlocks`, `Revision`
-is persisted and migrated, and `PUT /api/plans/{id}/document` is live. `sections.go` and the
-`## Label` emission are gone; an unanchored `##`/`###` now parses into a `heading` block instead
-of being a hard error. Four use-case tests cover it: a no-op save records nothing and keeps every
-id, one drag is one `block_reordered`, a cross-owner drag is one `block_moved` naming both
-owners, and a stale revision is refused.
-
-Two things deliberately left for later, both noted so they are not lost:
-
-- **Autosave dedup.** With a debounce, editing one paragraph three times writes three rows.
-  `ChangeRepository.Append` should become an upsert keyed on
-  `(plan_id, kind, step_id, block_id, field)` bounded by `plans.decided_at` — earliest
-  `prev_value` kept, latest `next_value` wins. **Moved to slice 2**, where autosave exists and
-  it can actually be demonstrated.
-- **The revision check lives in the use case, not in SQL.** `UpdateDocument` compares against the
-  loaded revision and returns `ErrStaleRevision` → 409, which is what the editor needs. A
-  `WHERE id = ? AND revision = ?` compare-and-swap in `Save` would close the TOCTOU window, but
-  every other write path (approve, comment, archive) shares that statement without touching
-  `Revision`, so it is not a one-line change. Worth doing if a second writer ever exists.
-
-### Slice 1 — the reading view
-
-Tiptap mounted `editable: false` with every node view, the full visual spec in
-[docs/plan-editor.md](docs/plan-editor.md) §5, comments as a rail rather than cards, the brief
-as one derived line under the title, the outline on the right. `PlanSection.tsx`,
-`BlockShell.tsx` and `planSections.ts` deleted — with them go every block header bar and every
-block-type label; "Note", "Diagram", "Endpoint" appear only in the slash menu.
-
-Borders survive **only** where content is a different medium (`code`, `diff`, and the tables
-inside `data_model` / `api_contract`); `callout`, `risk` and `open_question` become a 2 px left
-rail on a tinted surface; everything else loses its border entirely.
-
-**This is the slice that answers the complaint** — the same plan, one column, no boxes.
-
-### Slice 2 — structural editing
-
-**Partly done.** What landed: the left gutter (`+` then `⠿`, Notion's order), the block picker
-(grouped, icon left, hint right — derived from `blockMeta.ts` so a new type gets its command
-free), insertion with a `seedPayload` that is **valid by construction**, autosave on a 1.2 s
-debounce through `PUT /document`, a 409 that stops and says so rather than overwriting, and the
-save indicator. `Dropcursor`/`Gapcursor`/`UndoRedo` register **only** in edit mode.
-
-Verified against the running server: inserting a Callout from the picker produced 18 blocks from
-17, **0 lost ids**, one `block_added callout`; swapping two blocks produced exactly one
-`block_reordered` naming the block and its step; restoring gave back the identical order.
-
-`@tiptap/extension-drag-handle` and the whole yjs peer set were **removed**: node views get
-dragging from `draggable: true` + `data-drag-handle`, which is built in. The design's warning
-about the static yjs import stands if that package is ever reintroduced.
-
-The block menu landed too: **Turn into / Duplicate / Delete**, in the gutter next to the handle.
-Turn into offers prose→prose only (`note`, `heading`, `callout`, `risk`) because turning a code
-block into an endpoint has no meaningful payload mapping, and the menu does not pretend it does.
-A pending edit rides on the node's `draft` attribute until the save answers, which is what lets a
-retype keep the block's id — and therefore its comment thread.
-
-Verified through the UI against the container: Duplicate 17→18 with an identical payload, Delete
-18→17 with every original intact, Turn into `callout`→`risk` keeping the id and recording exactly
-one `block_retyped`.
-
-**The autosave dedup is done** (`ChangeRepository.Append` now folds on
-`(plan_id, kind, step_id, block_id, field)` bounded by `plans.decided_at`, earliest `prev_value`
-kept, latest `next_value` wins). The fake in `fakes_test.go` folds the same way, or the tests
-would prove something the product does not do.
-
-### Slice 2b — the editor feels like an editor (DONE, with one cost to pay off)
-
-**The owner's words, Aug 2026:** *it works, but the editor doesn't have the freedom other editors
-have — it isn't easy to edit something or add something new, or press Enter for a new line, or
-add a text or a component with `/`.*
-
-**The cause is one decision, taken deliberately in slice 1 and now due:** every block is an
-`atom`. Prose does not live in the ProseMirror document, it lives in React components behind a
-click-to-edit textarea. So there is no text to type into, Enter has nothing to split, and `/`
-has nowhere to be typed — the picker only opens from the `+` button.
-
-**The fix, and it does not need a new architecture — the schema already differs by mode**
-(`editable ? [...] : planNodes`), so read and edit can carry different node specs for the same
-plan:
-
-- Read mode keeps `planBlock` as an atom rendering markdown, exactly as today.
-- Edit mode splits the prose kinds out into text-bearing nodes — `content: 'inline*'`, seeded
-  from `payload.text` as **raw markdown shown as plain text**, which is what Obsidian's source
-  mode does and what avoids building a markdown↔ProseMirror bridge for a first pass.
-- `documentOf(plan, editable)` emits text content only in edit mode; `toDocument` reads
-  `node.textContent` back for those kinds. Structured kinds (`code`, `diff`, `diagram`,
-  `data_model`, `api_contract`, `file_tree`, `file_map`, `flow_ref`, `open_question`) stay atoms
-  in both modes and keep the click-to-edit form — that part of the design is unchanged.
-- Enter then splits a paragraph for free, because that is what ProseMirror does with a text
-  block, and `@tiptap/suggestion` gets somewhere to watch for `/`.
-
-Do this before step CRUD or the depends-on popover. It is the difference between a document with
-editable fields and an editor.
-
-**Built exactly as described.** [ProseBlockNode](web/src/editor/schema.ts) carries
-`content: 'inline*'` with `blockId: { keepOnSplit: false }` — the half Enter creates is a new
-block, and copying the id would make two nodes claim to be the same one; `toDocument` also drops
-a duplicate claim, belt and braces. [ProseBlockView](web/src/editor/nodeviews/ProseBlockView.tsx)
-keeps the reading view's chrome (callout tint, risk rail, heading scale) around a
-`NodeViewContent`. What the payload carries besides text rides on a `meta` attribute so a save
-can rebuild it. Verified through the UI: 11 prose nodes mount in edit mode, typing into one saves
-its text, and Enter split a block 17 → 18 with the new half correctly owned by its step.
-
-**The cost, and it is real:** edit mode shows the **markdown source** — `**bold**` reads as
-asterisks. That is Obsidian's source mode and it is what avoided building a markdown↔ProseMirror
-bridge in the first pass, but it is the wrong thing to *read*. So editing is now a deliberate
-state: [ModeToggle](web/src/components/plan/ModeToggle.tsx) defaults to **Read**, and the editor
-is keyed on the mode so each gets a clean instance with its own schema. Verified: read mounts 0
-prose nodes and is not editable, edit mounts 11 and is, switching either way is clean.
-
-**Paid off.** [markdown.ts](web/src/editor/markdown.ts) uses **`@tiptap/markdown`** — first party,
-already at 3.29.2, and it replaces the `marked` + `turndown` pair docmost needs for its clipboard.
-`new MarkdownManager({ extensions: inlineMarks })` with **only the marks** registered; `parse()`
-gives back one paragraph whose inline content is what an `inline*` node wants, and `renderNodes`
-plus `decodeHtmlEntities` gives the markdown back. Marks: bold, italic, code, strike, link.
-
-**The trap worth knowing, because it would have poisoned the change list:** serialising escapes
-`_ * [ ] ~`, so re-writing an untouched block changes its bytes and invents a diff.
-`proseText()` in [toDocument.ts](web/src/editor/toDocument.ts) compares the parsed inline run
-against the stored text and returns the **stored string verbatim** when they match.
-
-Verified against the real plan: edit mode renders 18 `<strong>` and 70 `<code>` with **zero**
-literal `**`, and entering edit mode left the revision untouched with **0 blocks drifted**.
-
-`@tiptap/html`, `marked`, `turndown`, `turndown-plugin-gfm` and the standalone document/paragraph
-/text extensions were installed on a first attempt and then removed — none of them is needed.
-
-[keymap.ts](web/src/editor/keymap.ts) still handles the *atom* blocks, which have no text to
-type into: select one with the drag handle, then **Enter** appends a note below and **`/`** opens
-the picker by clicking the gutter's own `+`, so the menu anchors where the reviewer is looking.
-
-Still open in this slice:
-
-- **Drag-to-reorder is unverified.** The DOM is right — `draggable="true"` on every `planBlock`
-  wrapper, the handle present, ProseMirror editable, dropcursor registered — and it matches
-  Tiptap's documented node-view pattern. But Playwright would not synthesize HTML5 drag-and-drop
-  repeatably, so it has only been proven through the API, never through an actual drag. **Try it
-  by hand before trusting it.**
-- Step create, delete and reorder; the Depends-on popover.
-- The prose budget as a **live counter that turns `danger` at 900**, so the reviewer hits Enter
-  instead of a save error. The budgets stay in the domain; only the failure mode moves.
-
-### Slice 3 — structured blocks editable
-
-Inline editors for `code`, `diff`, `diagram`, `open_question`, `file_map`, `file_tree`,
-`flow_ref`; dedicated form panels for `api_contract` and `data_model` — the two "genuinely rich
-payloads" the owner said could wait. This absorbs item 6 below.
-
-**Demo:** author a whole plan from an empty document without touching MCP.
-
-### Slice 4 — polish
-
-The step DAG behind a **Map** popover in the header, markdown paste-in through the document
-endpoint, keyboard shortcuts, undo/redo across saves.
+**The library choice is reopened.** idea.md §10.1 lists the three references to study first —
+AppFlowy, AFFiNE and Docmost — and the five questions the comparison has to answer about each.
+Nothing gets installed until that is settled.
 
 ## 2. Diagrams: full screen, editable, exportable
 

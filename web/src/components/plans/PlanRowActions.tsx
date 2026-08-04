@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 
 import { useArchivePlan, useDeletePlan, useUnarchivePlan } from '@/api/queries'
 import type { PlanSummary } from '@/api/types'
-import { DeletePlanDialog } from '@/components/plan/DeletePlanDialog'
+import { DeletePlanDialog } from '@/components/plans/DeletePlanDialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
