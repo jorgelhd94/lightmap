@@ -149,7 +149,6 @@ export interface FileTreePayload {
 
 interface BlockBase {
   id: string
-  stepId: string
   position: number
 }
 
@@ -168,19 +167,8 @@ export type PlanBlock =
   | (BlockBase & { type: 'callout'; payload: CalloutPayload })
   | (BlockBase & { type: 'heading'; payload: HeadingPayload })
 
-export interface PlanStep {
-  id: string
-  parentIds: string[]
-  title: string
-  rationale: string
-  risk: Risk
-  position: number
-  refs: string[]
-}
-
 export interface PlanComment {
   id: string
-  stepId: string
   blockId: string
   anchor: string
   authorId: string
@@ -196,23 +184,16 @@ export interface PlanComment {
 
 export type ChangeKind =
   | 'plan_edited'
-  | 'step_added'
-  | 'step_edited'
-  | 'step_removed'
   | 'block_added'
   | 'block_edited'
   | 'block_removed'
-  | 'block_moved'
   | 'block_reordered'
   | 'block_retyped'
-  | 'step_reordered'
 
 /** One edit the agent made after the reviewer last decided; the server scopes the list. */
 export interface PlanChange {
   id: string
   kind: ChangeKind
-  stepId?: string
-  stepTitle?: string
   blockId?: string
   blockType?: BlockType
   field?: string
@@ -254,7 +235,6 @@ export interface Plan {
   createdAt: string
   updatedAt: string
   archivedAt?: string
-  steps: PlanStep[]
   blocks: PlanBlock[]
   comments: PlanComment[]
   changes: PlanChange[]
@@ -269,10 +249,11 @@ export interface PlanSummary {
   status: PlanStatus
   createdBy: string
   createdByName: string
-  stepCount: number
+  blockCount: number
   openQuestions: number
   unresolvedComments: number
-  highestRisk: Risk
+  /** Absent when the plan states no risk at all, which must not be read as low. */
+  highestRisk?: Risk
   createdAt: string
   updatedAt: string
   archivedAt?: string

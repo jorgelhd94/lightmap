@@ -19,10 +19,8 @@ import {
   unarchivePlan,
   updateBlock,
   updatePlanDetails,
-  updateStep,
   type PlanDetailsPatch,
   type PlanDocumentBody,
-  type StepPatch,
   type NewComment,
   type PlanListParams,
 } from './client'
@@ -148,15 +146,6 @@ export function useUpdatePlanDetails(planId: string) {
   const invalidate = useInvalidatePlan(planId)
   return useMutation({
     mutationFn: (patch: PlanDetailsPatch) => updatePlanDetails(planId, patch),
-    onSuccess: invalidate,
-  })
-}
-
-export function useUpdateStep(planId: string) {
-  const invalidate = useInvalidatePlan(planId)
-  return useMutation({
-    mutationFn: ({ stepId, patch }: { stepId: string; patch: StepPatch }) =>
-      updateStep(planId, stepId, patch),
     onSuccess: invalidate,
   })
 }

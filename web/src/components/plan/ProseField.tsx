@@ -11,8 +11,8 @@ interface ProseFieldProps {
 }
 
 /**
- * A field of an entity rather than a block of the document: the plan's title and summary, and a
- * step's title and rationale. Enter commits instead of making a line — blocks live below.
+ * A field of the plan rather than a block of the document: the title and the summary, which is
+ * why they live above the editor. Enter commits instead of making a line — blocks live below.
  */
 export function ProseField({
   value,

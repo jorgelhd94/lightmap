@@ -74,7 +74,7 @@ export function PlanRowActions({ plan }: { plan: PlanSummary }) {
 
       <DeletePlanDialog
         title={plan.title}
-        parts={[`${plan.stepCount} step${plan.stepCount === 1 ? '' : 's'}`, 'every block and comment']}
+        parts={[`${plan.blockCount} block${plan.blockCount === 1 ? '' : 's'}`, 'every comment on them']}
         open={confirming}
         pending={remove.isPending}
         error={remove.error}

@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { ProseField } from '@/components/plan/ProseField'
-import { PlanDocProvider } from '@/editor/PlanDocContext'
 import { PlanEditor } from '@/editor/PlanEditor'
 
 export function PlanDetailPage() {
@@ -40,9 +39,7 @@ export function PlanDetailPage() {
         />
 
         <div className="mt-10">
-          <PlanDocProvider plan={plan}>
-            <PlanEditor key={plan.id} plan={plan} editable={editable} />
-          </PlanDocProvider>
+          <PlanEditor key={plan.id} plan={plan} editable={editable} />
         </div>
       </article>
     </div>

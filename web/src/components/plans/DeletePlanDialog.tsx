@@ -12,7 +12,7 @@ import {
 
 interface DeletePlanDialogProps {
   title: string
-  /** What goes with it, already pluralised: "7 steps", "23 blocks". */
+  /** What goes with it, already pluralised: "23 blocks", "every comment on them". */
   parts: string[]
   open: boolean
   pending: boolean

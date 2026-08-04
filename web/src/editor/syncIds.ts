@@ -15,7 +15,6 @@ export function syncIds(editor: Editor, saved: Plan) {
   const assignments: { pos: number; id: string }[] = []
 
   editor.state.doc.forEach((node, pos) => {
-    if (node.type.name === 'stepMarker') return
     if (node.type.name === 'paragraph' || node.type.name === 'heading') {
       // An empty block was dropped from the wire, so it consumes no id.
       if (!node.textContent.trim()) return

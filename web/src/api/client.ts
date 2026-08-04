@@ -6,7 +6,6 @@ import type {
   PlanComment,
   PlanStatus,
   PlanSummary,
-  Risk,
   Source,
 } from './types'
 
@@ -100,7 +99,6 @@ export function deletePlan(planId: string): Promise<void> {
 }
 
 export interface NewComment {
-  stepId?: string
   blockId?: string
   body: string
 }
@@ -108,11 +106,7 @@ export interface NewComment {
 export function addComment(planId: string, comment: NewComment): Promise<PlanComment> {
   return request<PlanComment>(`/plans/${planId}/comments`, {
     method: 'POST',
-    body: JSON.stringify({
-      stepId: comment.stepId ?? '',
-      blockId: comment.blockId ?? '',
-      body: comment.body,
-    }),
+    body: JSON.stringify({ blockId: comment.blockId ?? '', body: comment.body }),
   })
 }
 
@@ -157,28 +151,11 @@ export function updatePlanDetails(planId: string, patch: PlanDetailsPatch): Prom
   return request<Plan>(`/plans/${planId}`, { method: 'PATCH', body: JSON.stringify(patch) })
 }
 
-export interface StepPatch {
-  title?: string
-  rationale?: string
-  risk?: string
-  refs?: string[]
-}
-
-export function updateStep(planId: string, stepId: string, patch: StepPatch): Promise<Plan> {
-  return request<Plan>(`/plans/${planId}/steps/${stepId}`, { method: 'PATCH', body: JSON.stringify(patch) })
-}
-
-export interface DocumentNode {
-  kind: 'step' | 'block'
+export interface DocumentBlock {
   /** Empty on a block the editor just created; the server mints it. */
   id: string
-  type?: BlockType
-  payload?: unknown
-  title?: string
-  rationale?: string
-  risk?: Risk
-  refs?: string[]
-  parents?: string[]
+  type: BlockType
+  payload: unknown
 }
 
 export interface PlanDocumentBody {
@@ -186,7 +163,7 @@ export interface PlanDocumentBody {
   title: string
   summary: string
   language: string
-  nodes: DocumentNode[]
+  blocks: DocumentBlock[]
 }
 
 export function savePlanDocument(planId: string, body: PlanDocumentBody): Promise<Plan> {

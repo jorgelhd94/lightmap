@@ -53,8 +53,8 @@ type blockEditInput struct {
 type updateBlocksInput struct {
 	PlanID string           `json:"plan_id" jsonschema:"id of the plan to revise"`
 	Edit   []blockEditInput `json:"edit,omitempty" jsonschema:"rewrite blocks that already exist; each keeps its id and its place in the document"`
-	Add    []blockInput     `json:"add,omitempty" jsonschema:"new blocks, appended to the end of the document"`
-	Remove []string         `json:"remove,omitempty" jsonschema:"ids of plan-level blocks that no longer belong in the plan"`
+	Add    []blockInput     `json:"add,omitempty" jsonschema:"new blocks, appended to the end of the document; there is no way to insert one earlier, so get the order right when you write the plan"`
+	Remove []string         `json:"remove,omitempty" jsonschema:"ids of blocks that no longer belong in the plan"`
 }
 
 type resolveCommentInput struct {
@@ -119,32 +119,36 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "create_plan",
-		Description: "Create a reviewable plan as a DAG of steps with typed blocks, rendered as a document the human reads top to bottom. " +
+		Description: "Create a reviewable plan: one document of typed blocks, read top to bottom in the order you send them. " +
 			"Use it before implementing anything non-trivial: the human approves here, and only an approved plan unlocks writing code.\n\n" +
 			"Write it to be SCANNED, not read. A reviewer gives this ninety seconds before deciding whether to trust it. " +
 			"Prose is the most expensive thing on the page and the first thing they skip, so every sentence has to earn its line:\n" +
-			"- Hard budget. Summary: 3 sentences. Step rationale: 1, occasionally 2. Nothing else in prose at all.\n" +
+			"- Hard budget. Summary: 3 sentences. A note: a short paragraph. Nothing else in prose at all.\n" +
 			"- If you are explaining a mechanism, you wanted a block. A diagram, a data_model, a code snippet or a diff " +
 			"says it faster and is what the reviewer actually looks at.\n" +
-			"- Never restate a block in prose. The rationale says WHY the step exists; the blocks show WHAT it does.\n" +
+			"- Never restate a block in prose. A note says WHY; the block beside it shows WHAT.\n" +
 			"- Cut every hedge, every \"note that\", every sentence that would survive being deleted.\n\n" +
+			"Order and headings are the plan's only structure, so they carry the weight a step list used to. " +
+			"Put the work in the order it happens, open each part with a heading block that names it in at most 80 " +
+			"characters, and let the blocks that follow the heading be that part. Level 2 is a section, level 3 is a " +
+			"subsection, and a document with no headings is one the reviewer cannot navigate.\n\n" +
 			"What makes a plan worth reviewing:\n" +
 			"- Standalone. It reads without the chat that produced it. No \"as discussed\" and no \"this revision changes\".\n" +
 			"- Concrete. Real file names, real symbols, real data shapes taken from the codebase, never invented examples.\n" +
 			"- Outcome first. Say what changes for the user, then put the mechanics in blocks.\n" +
 			"- Committed. Resolve options down to one direction with a rationale; do not hand over a menu.\n" +
 			"- Surface the irreversible bets early: wire formats, public ids, data-model shape, auth boundaries.\n" +
-			"- Say what each step reuses before what it adds.\n\n" +
+			"- Say what the change reuses before what it adds.\n\n" +
 			"Reach for the visual blocks rather than prose: diagram for architecture and flow, data_model for schemas, " +
 			"diff and annotated code for the change itself, file_tree and file_map for where it lands, api_contract for endpoints, " +
 			"callout to make one decision or warning impossible to miss. " +
 			"Put every unresolved decision in an open_question block, with options and the one you recommend; the UI collects them " +
 			"all into a single Open questions section, so never scatter asks into the chat instead.\n\n" +
-			"Prose renders as markdown: the plan summary, every step rationale, and the text of note, risk, callout, open_question " +
+			"Prose renders as markdown: the plan summary and the text of note, risk, callout, open_question " +
 			"and data_model blocks. Use bold lead-ins, inline `code` for symbols and paths, and short lists. Raw HTML is never rendered.\n\n" +
 			"Write the prose in the user's language, and set `language` to match. Infer it from the language they are speaking to " +
-			"you in, and switch if they ask you to. This covers the title, the summary, step titles and rationales, and the text " +
-			"inside blocks — the reviewer reads them. It does not cover identifiers: file paths, symbol names, step ids, HTTP " +
+			"you in, and switch if they ask you to. This covers the title, the summary, heading text and the text " +
+			"inside blocks — the reviewer reads them. It does not cover identifiers: file paths, symbol names, block ids, HTTP " +
 			"methods and routes, field names in data_model and api_contract, and code and diff contents stay exactly as they are " +
 			"in the codebase.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createPlanInput) (*mcp.CallToolResult, any, error) {
@@ -182,7 +186,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_plan",
-		Description: "Read a plan back: its steps, blocks and how much feedback is still open.",
+		Description: "Read a plan back: every block in document order with the id that addresses it, and how much feedback is still open.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in planIDInput) (*mcp.CallToolResult, any, error) {
 		p, err := s.plans.GetPlan(ctx, in.PlanID)
 		if err != nil {
@@ -210,7 +214,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_plan_feedback",
-		Description: "Read the unresolved review comments, anchored to the step or block they are about. " +
+		Description: "Read the unresolved review comments, anchored to the block they are about. " +
 			"Call this when a plan comes back as changes_requested.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in feedbackInput) (*mcp.CallToolResult, any, error) {
 		var since *time.Time
@@ -235,11 +239,10 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "update_plan_blocks",
-		Description: "Revise a plan's blocks — the diagram, the data model, the API " +
-			"contract, the file map. Send only the ones you are changing. Blocks anchored to a step belong " +
-			"to update_plan_step, and this tool refuses them. Approved plans are frozen and cannot be edited. " +
-			"After renaming anything the steps mention, check these too: leaving them on the old name is the " +
-			"most common way a revised plan ends up contradicting itself.",
+		Description: "Revise a plan's blocks — the heading, the note, the diagram, the data model, the API " +
+			"contract, the file map. It owns every block in the document; send only the ones you are changing. " +
+			"Approved plans are frozen and cannot be edited. After renaming anything, check every block that " +
+			"mentions it: leaving one on the old name is the most common way a revised plan contradicts itself.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateBlocksInput) (*mcp.CallToolResult, any, error) {
 		patch := plan.BlockPatch{Remove: in.Remove}
 		for i, edit := range in.Edit {

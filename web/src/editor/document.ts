@@ -1,38 +1,14 @@
 import type { JSONContent } from '@tiptap/core'
 
-import type { DocumentNode, PlanDocumentBody } from '@/api/client'
+import type { DocumentBlock, PlanDocumentBody } from '@/api/client'
 import type { Plan, PlanBlock } from '@/api/types'
 
 /** The two kinds this editor owns. Everything else rides through untouched. */
 const EDITABLE = new Set(['note', 'heading'])
 
-/**
- * A plan becomes one flat list of nodes: plan-level blocks, then each step followed by its own.
- * Ownership is position — the same walk the server does when it reads the document back.
- */
+/** A plan is one flat list of blocks, and the order they are in is the whole structure. */
 export function toProseMirror(plan: Plan): JSONContent {
-  const content: JSONContent[] = []
-
-  for (const block of plan.blocks) {
-    if (!block.stepId) content.push(nodeFor(block))
-  }
-  plan.steps.forEach((step, index) => {
-    content.push({
-      type: 'stepMarker',
-      attrs: {
-        stepId: step.id,
-        ordinal: index + 1,
-        title: step.title,
-        rationale: step.rationale,
-        risk: step.risk,
-        refs: step.refs,
-        parents: step.parentIds,
-      },
-    })
-    for (const block of plan.blocks) {
-      if (block.stepId === step.id) content.push(nodeFor(block))
-    }
-  })
+  const content = plan.blocks.map(nodeFor)
 
   // A document may never be empty, and an empty one is a plan waiting to be written into.
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }
@@ -53,38 +29,19 @@ function nodeFor(block: PlanBlock): JSONContent {
   return { type: 'paragraph', attrs: { blockId: block.id }, content }
 }
 
-/**
- * Back onto the wire. A block never states its owner: the server derives it from the step above,
- * so the document and the stored ownership cannot disagree.
- */
+/** Back onto the wire, in document order — which is the order the server stores them in. */
 export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
   const known = new Map(plan.blocks.map((block) => [block.id, block]))
-  const steps = new Map(plan.steps.map((step) => [step.id, step]))
-  const nodes: DocumentNode[] = []
+  const blocks: DocumentBlock[] = []
   // Enter splits a block, and both halves briefly claim the same id until the save answers.
   const claimed = new Set<string>()
 
   for (const node of doc.content ?? []) {
     const id = String(node.attrs?.blockId ?? '')
 
-    if (node.type === 'stepMarker') {
-      const stepId = String(node.attrs?.stepId ?? '')
-      if (!steps.has(stepId)) continue
-      nodes.push({
-        kind: 'step',
-        id: stepId,
-        title: String(node.attrs?.title ?? ''),
-        rationale: String(node.attrs?.rationale ?? ''),
-        risk: node.attrs?.risk,
-        refs: node.attrs?.refs ?? [],
-        parents: node.attrs?.parents ?? [],
-      })
-      continue
-    }
-
     if (node.type === 'pendingBlock') {
       const block = known.get(id)
-      if (block) nodes.push({ kind: 'block', id: block.id, type: block.type, payload: block.payload })
+      if (block) blocks.push({ id: block.id, type: block.type, payload: block.payload })
       continue
     }
 
@@ -97,8 +54,7 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
     const fresh = !id || claimed.has(id)
     if (!fresh) claimed.add(id)
 
-    nodes.push({
-      kind: 'block',
+    blocks.push({
       id: fresh ? '' : id,
       type: node.type === 'heading' ? 'heading' : 'note',
       payload:
@@ -113,7 +69,7 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
     title: plan.title,
     summary: plan.summary,
     language: plan.language,
-    nodes,
+    blocks,
   }
 }
 

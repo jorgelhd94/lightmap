@@ -51,6 +51,8 @@ func renderBlock(b plan.Block) string {
 	fields := decodePayload(b.Payload)
 
 	switch b.Type {
+	case plan.BlockHeading:
+		return fmt.Sprintf("[%s] h%s: %s", b.ID, text(fields["level"]), text(fields["text"]))
 	case plan.BlockOpenQuestion:
 		answer := text(fields["answer"])
 		if answer != "" {

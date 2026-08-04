@@ -107,13 +107,14 @@ distinguishes what the agent wrote from what you decided.
 
 | Tool | What it is for |
 |---|---|
-| `list_sources` | Get a `source_id` before creating a plan |
-| `create_plan` | Create the plan as steps + typed blocks; optionally publish it |
+| `ensure_source` | Resolve the `source_id` for the repository the agent is in, creating it once |
+| `list_sources` | List the sources plans are filed under |
+| `create_plan` | Create the plan as one ordered document of typed blocks; optionally publish it |
 | `publish_plan` | Send a draft for review |
-| `get_plan` | Read the plan back |
+| `get_plan` | Read the plan back, every block with the id that addresses it |
 | `get_plan_status` | Poll while waiting for a decision |
-| `get_plan_feedback` | Unresolved comments, anchored to step or block |
-| `update_plan_step` | Revise one step, and optionally its blocks |
+| `get_plan_feedback` | Unresolved comments, anchored to the block they are about |
+| `update_plan_blocks` | Revise the document: edit, add or remove blocks by id |
 | `resolve_comment` | Close a comment with the reply describing the fix |
 | `list_plans` | Find plans by source, status or title (archived ones are left out) |
 

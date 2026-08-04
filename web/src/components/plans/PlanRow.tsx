@@ -1,4 +1,4 @@
-import { CircleHelp, GitBranch, ListChecks, MessageSquare } from 'lucide-react'
+import { CircleHelp, GitBranch, LayoutList, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
@@ -47,8 +47,8 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
             {plan.sourceName}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <ListChecks className="size-3.5" aria-hidden />
-            {plan.stepCount} step{plan.stepCount === 1 ? '' : 's'}
+            <LayoutList className="size-3.5" aria-hidden />
+            {plan.blockCount} block{plan.blockCount === 1 ? '' : 's'}
           </span>
           <span className="hidden sm:inline">
             {plan.createdByName || plan.createdBy} ·{' '}
@@ -72,7 +72,10 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
           label="unresolved comment"
           className="border-brand/30 bg-brand-soft text-brand-hi"
         />
-        <RiskBadge risk={plan.highestRisk} compact className="hidden md:inline-flex" />
+        {/* No risk block is no assessment, and an empty slot says that better than a "Low" badge. */}
+        {plan.highestRisk && (
+          <RiskBadge risk={plan.highestRisk} compact className="hidden md:inline-flex" />
+        )}
       </div>
 
       <div className="relative shrink-0">

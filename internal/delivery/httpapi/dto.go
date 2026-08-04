@@ -21,7 +21,7 @@ type planSummaryResponse struct {
 	BlockCount         int        `json:"blockCount"`
 	OpenQuestions      int        `json:"openQuestions"`
 	UnresolvedComments int        `json:"unresolvedComments"`
-	HighestRisk        string     `json:"highestRisk"`
+	HighestRisk        string     `json:"highestRisk,omitempty"`
 	CreatedAt          time.Time  `json:"createdAt"`
 	UpdatedAt          time.Time  `json:"updatedAt"`
 	ArchivedAt         *time.Time `json:"archivedAt,omitempty"`
