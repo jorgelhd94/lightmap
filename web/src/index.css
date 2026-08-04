@@ -11,19 +11,23 @@
 :root {
   --radius: 0.625rem;
 
-  --canvas: oklch(0.155 0.009 267);
-  --surface: oklch(0.187 0.011 267);
-  --raised: oklch(0.223 0.013 267);
-  --sunken: oklch(0.132 0.008 267);
-  --overlay: oklch(0.205 0.013 267);
+  /* Anchored on --canvas = #212121, the owner's choice, which is a neutral grey —
+     so the surfaces carry no chroma and the depth order survives. The steps are
+     the ones the ramp always had, lifted together; moving one alone would put a
+     card behind the page it sits on. */
+  --canvas: oklch(0.248 0 0);
+  --surface: oklch(0.28 0 0);
+  --raised: oklch(0.316 0 0);
+  --sunken: oklch(0.225 0 0);
+  --overlay: oklch(0.298 0 0);
 
-  --line: oklch(0.268 0.013 267);
-  --line-strong: oklch(0.338 0.015 267);
+  --line: oklch(0.361 0 0);
+  --line-strong: oklch(0.431 0 0);
 
-  /* Measured against --surface: ink 16.9:1, ink-2 9.9:1, ink-3 6.0:1. ink-3 used
-     to sit at 4.2:1, under the 4.5 AA needs for body text, and ink-2 read washed
-     out over a paragraph even though it passed. Long prose is what this app is,
-     so the ramp is lighter than a dark theme usually gets away with. */
+  /* Measured against --surface: ink 13.3:1, ink-2 7.8:1, ink-3 4.7:1. Lifting the
+     surfaces cost every one of them about 3 points, which leaves ink-3 the tight
+     one — it is the floor for body text at 4.5 AA, so a further lift of the
+     surfaces has to raise the ink with it. Long prose is what this app is. */
   --ink: oklch(0.968 0.004 267);
   --ink-2: oklch(0.800 0.016 267);
   --ink-3: oklch(0.660 0.018 267);
