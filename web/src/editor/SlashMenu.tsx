@@ -6,10 +6,7 @@ import type { SlashHandlers, SlashState } from '@/editor/slashCommand'
 
 const NAV_KEYS = ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']
 
-/**
- * The menu "/" opens. It follows the caret rather than a trigger element, so it is placed by
- * hand instead of by a popover — a caret is not a DOM node to anchor to.
- */
+/** The menu "/" opens. A caret is not a DOM node, so it is placed from coordinates by hand. */
 export function useSlashMenu(): { handlers: SlashHandlers; menu: React.ReactNode } {
   const [state, setState] = useState<SlashState | null>(null)
   const [active, setActive] = useState(0)

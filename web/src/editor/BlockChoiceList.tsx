@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils'
 interface BlockChoiceListProps {
   groups: BlockGroup[]
   onChoose: (choice: BlockChoice) => void
-  /** Index into the flattened choices, for the keyboard. Undefined when there is no keyboard. */
-  active?: number
+  /** Index into the flattened choices, which is what the arrow keys move. */
+  active: number
 }
 
-/** The same list behind the + and behind "/", so the two can never drift apart. */
+/** The choices "/" offers, in the groups they belong to. */
 export function BlockChoiceList({ groups, onChoose, active }: BlockChoiceListProps) {
   let index = -1
 
