@@ -45,6 +45,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+/** A plan that is gone is an expected answer, not a failure — the caller offers a way back. */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 export interface PlanListParams {
   status?: PlanStatus[]
   source?: string
