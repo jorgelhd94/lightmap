@@ -4,19 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 )
 
 // Document is a plan read back out of its markdown form.
-type Document struct {
-	PlanID   string
-	Title    string
-	Summary  string
-	Language string
-	Steps    []StepDraft
-	Blocks   []BlockDraft
-}
-
 const anchorPrefix = "<!-- lightmap "
 
 // ParseMarkdown reads the document Markdown produced. Blocks that still carry their anchor keep
@@ -96,14 +86,11 @@ func (p *markdownParser) run() error {
 			p.doc.Title = strings.TrimSpace(strings.TrimPrefix(trimmed, "# "))
 			p.at++
 
-		case strings.HasPrefix(trimmed, "## "):
-			// Section headings are derived from block types, so they carry nothing to keep.
+		// A heading a reviewer typed has nowhere else to live, so it becomes a heading block
+		// rather than the parse error it used to be.
+		case strings.HasPrefix(trimmed, "## "), strings.HasPrefix(trimmed, "### "):
 			p.at++
-			p.proseIsFor = p.looseNote
-
-		case strings.HasPrefix(trimmed, "### "):
-			return newFieldError("markdown", fmt.Sprintf(
-				"the step heading %q lost its <!-- lightmap step=... --> line; keep it so the step is not recreated", trimmed), nil)
+			p.looseHeading(trimmed)
 
 		default:
 			p.proseIsFor(p.readParagraph())
@@ -145,10 +132,10 @@ func (p *markdownParser) readStep(id, after string) error {
 	if after != "" {
 		step.ParentIDs = splitList(after)
 	}
-	p.doc.Steps = append(p.doc.Steps, step)
+	p.doc.Add(StepNode(step))
 	p.stepID, p.stepSeen = id, true
 
-	current := &p.doc.Steps[len(p.doc.Steps)-1]
+	current := p.doc.Nodes[len(p.doc.Nodes)-1].Step
 	p.proseIsFor = func(text string) {
 		if risk, refs, ok := parseStepMeta(text); ok {
 			current.Risk, current.Refs = risk, refs
@@ -165,10 +152,19 @@ func (p *markdownParser) readBlock(id string, kind BlockType) error {
 	if err != nil {
 		return newFieldError("markdown", fmt.Sprintf("block %s (%s): %s", id, kind, fieldMessage(err)), nil)
 	}
-	p.doc.Blocks = append(p.doc.Blocks, BlockDraft{StepID: p.stepID, Type: kind, Payload: payload, id: id})
+	p.doc.Add(BlockNode(BlockDraft{Type: kind, Payload: payload, id: id}))
 	// Prose after a block is a new note, never more rationale.
 	p.proseIsFor = p.looseNote
 	return nil
+}
+
+func (p *markdownParser) looseHeading(line string) {
+	payload, err := parseBlockMarkdown(BlockHeading, line)
+	if err != nil {
+		return
+	}
+	p.doc.Add(BlockNode(BlockDraft{Type: BlockHeading, Payload: payload}))
+	p.proseIsFor = p.looseNote
 }
 
 func (p *markdownParser) looseNote(text string) {
@@ -176,7 +172,7 @@ func (p *markdownParser) looseNote(text string) {
 	if err != nil {
 		return
 	}
-	p.doc.Blocks = append(p.doc.Blocks, BlockDraft{StepID: p.stepID, Type: BlockNote, Payload: payload})
+	p.doc.Add(BlockNode(BlockDraft{Type: BlockNote, Payload: payload}))
 }
 
 // readParagraph takes lines up to the next blank line, anchor or heading.
@@ -306,61 +302,4 @@ func leadingTicks(line string) string {
 		return ""
 	}
 	return line[:ticks]
-}
-
-// ApplyDocument replaces the plan's content with what the reviewer wrote, keeping the id of
-// every block whose anchor survived so the change list reads as edits rather than churn.
-func (p *Plan) ApplyDocument(doc *Document, mintID IDMinter, now time.Time) error {
-	if err := p.assertLive(); err != nil {
-		return err
-	}
-	if !p.Status.AllowsEditing() {
-		return fmt.Errorf("%w: %s", ErrNotEditable, p.Status)
-	}
-
-	draft := Draft{
-		SourceID: p.SourceID,
-		Title:    doc.Title,
-		Summary:  doc.Summary,
-		Language: doc.Language,
-		Steps:    doc.Steps,
-		Blocks:   doc.Blocks,
-	}
-	if err := draft.Validate(); err != nil {
-		return err
-	}
-	order, err := draft.TopologicalOrder()
-	if err != nil {
-		return err
-	}
-	position := make(map[string]int, len(order))
-	for i, id := range order {
-		position[id] = i
-	}
-
-	steps := make([]Step, len(draft.Steps))
-	for i, s := range draft.Steps {
-		steps[i] = Step{
-			ID: s.ID, ParentIDs: s.ParentIDs, Title: s.Title, Rationale: s.Rationale,
-			Risk: s.Risk, Refs: s.Refs, Position: position[s.ID],
-		}
-	}
-	sortStepsByPosition(steps)
-
-	blocks := make([]Block, len(draft.Blocks))
-	for i, b := range draft.Blocks {
-		id := b.id
-		if id == "" {
-			id = mintID()
-		}
-		blocks[i] = Block{ID: id, StepID: b.StepID, Type: b.Type, Payload: b.Payload, Position: i}
-	}
-
-	p.Title = draft.Title
-	p.Summary = draft.Summary
-	p.Language = draft.Language
-	p.Steps = steps
-	p.Blocks = blocks
-	p.UpdatedAt = now
-	return nil
 }

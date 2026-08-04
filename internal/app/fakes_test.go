@@ -222,10 +222,30 @@ type memChanges struct {
 
 func newMemChanges() *memChanges { return &memChanges{} }
 
-func (m *memChanges) Append(_ context.Context, changes []plan.Change) error {
+// Folds like the SQLite repository does, or a test would prove something the product does not do.
+func (m *memChanges) Append(_ context.Context, since *time.Time, changes []plan.Change) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.records = append(m.records, changes...)
+
+	for _, c := range changes {
+		folded := false
+		for i := range m.records {
+			r := &m.records[i]
+			if r.PlanID != c.PlanID || r.Kind != c.Kind || r.StepID != c.StepID ||
+				r.BlockID != c.BlockID || r.Field != c.Field {
+				continue
+			}
+			if since != nil && !r.CreatedAt.After(*since) {
+				continue
+			}
+			r.After, r.StepTitle, r.CreatedAt = c.After, c.StepTitle, c.CreatedAt
+			folded = true
+			break
+		}
+		if !folded {
+			m.records = append(m.records, c)
+		}
+	}
 	return nil
 }
 

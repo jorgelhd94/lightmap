@@ -28,22 +28,21 @@ func TestDraftFromDesignDocIsAccepted(t *testing.T) {
 	}
 }
 
-func TestStepsAreOrderedParentsBeforeChildren(t *testing.T) {
+// Document order is the order now, so a child declared above its parent is a real error rather
+// than something a topological sort quietly repaired behind the author's back.
+func TestStepsMustBeDeclaredParentsBeforeChildren(t *testing.T) {
 	d := draftFromDoc()
 	d.Steps = []StepDraft{
 		{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: RiskMedium},
 		{ID: "s1", Title: "idempotency_keys table", Risk: RiskLow},
 	}
-	if err := d.Validate(); err != nil {
-		t.Fatalf("declaration order should not matter, got %v", err)
+	if err := d.Validate(); err == nil {
+		t.Fatal("expected a child declared above its parent to be rejected")
 	}
 
-	order, err := d.TopologicalOrder()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if order[0] != "s1" || order[1] != "s2" {
-		t.Fatalf("expected s1 before s2, got %v", order)
+	d.Steps[0], d.Steps[1] = d.Steps[1], d.Steps[0]
+	if err := d.Validate(); err != nil {
+		t.Fatalf("parents before children must validate, got %v", err)
 	}
 }
 

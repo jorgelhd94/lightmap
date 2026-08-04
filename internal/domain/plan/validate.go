@@ -46,6 +46,16 @@ type BlockDraft struct {
 	id string
 }
 
+// WithID pins an existing block's id, which a whole-document write carries and a fresh draft
+// never does — an agent proposing a plan must not get to choose the ids it will be diffed by.
+func (b BlockDraft) WithID(id string) BlockDraft {
+	b.id = id
+	return b
+}
+
+// ID reports the block this draft stands in for, empty when it is new.
+func (b BlockDraft) ID() string { return b.id }
+
 func (d *Draft) Validate() error {
 	var c validationCollector
 
@@ -93,8 +103,8 @@ func (d *Draft) Validate() error {
 	}
 
 	if len(c.errs) == 0 {
-		if _, err := d.TopologicalOrder(); err != nil {
-			c.addCause("steps", "form a cycle", ErrCycle)
+		if err := assertLinearExtension(d.Steps); err != nil {
+			c.absorb(err)
 		}
 	}
 
@@ -169,45 +179,6 @@ func (d *Draft) validateBlock(c *validationCollector, i int, known map[string]bo
 		return
 	}
 	b.Payload = normalized
-}
-
-func (d *Draft) TopologicalOrder() ([]string, error) {
-	indegree := make(map[string]int, len(d.Steps))
-	children := make(map[string][]string, len(d.Steps))
-	order := make([]string, 0, len(d.Steps))
-
-	for _, s := range d.Steps {
-		indegree[s.ID] = len(s.ParentIDs)
-	}
-	for _, s := range d.Steps {
-		for _, parent := range s.ParentIDs {
-			children[parent] = append(children[parent], s.ID)
-		}
-	}
-
-	queue := make([]string, 0, len(d.Steps))
-	for _, s := range d.Steps {
-		if indegree[s.ID] == 0 {
-			queue = append(queue, s.ID)
-		}
-	}
-
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-		order = append(order, current)
-		for _, child := range children[current] {
-			indegree[child]--
-			if indegree[child] == 0 {
-				queue = append(queue, child)
-			}
-		}
-	}
-
-	if len(order) != len(d.Steps) {
-		return nil, ErrCycle
-	}
-	return order, nil
 }
 
 func dedupe(values []string) []string {

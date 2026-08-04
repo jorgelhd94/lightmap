@@ -64,6 +64,7 @@ func writeError(w http.ResponseWriter, err error) {
 		errors.Is(err, plan.ErrArchived),
 		errors.Is(err, plan.ErrNotArchived),
 		errors.Is(err, plan.ErrCommentResolved),
+		errors.Is(err, plan.ErrStaleRevision),
 		errors.Is(err, app.ErrConflict):
 		writeJSON(w, http.StatusConflict, errorResponse{Error: err.Error()})
 	case errors.Is(err, app.ErrValidation),

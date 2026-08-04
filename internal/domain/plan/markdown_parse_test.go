@@ -60,10 +60,15 @@ func TestMarkdownRoundTripsEveryBlockType(t *testing.T) {
 		t.Errorf("language = %q, want %q", doc.Language, original.Language)
 	}
 
-	if len(doc.Steps) != len(original.Steps) {
-		t.Fatalf("steps = %d, want %d", len(doc.Steps), len(original.Steps))
+	steps, blocks, err := doc.Flatten()
+	if err != nil {
+		t.Fatalf("Flatten: %v", err)
 	}
-	for i, step := range doc.Steps {
+
+	if len(steps) != len(original.Steps) {
+		t.Fatalf("steps = %d, want %d", len(steps), len(original.Steps))
+	}
+	for i, step := range steps {
 		was := original.Steps[i]
 		if step.ID != was.ID || step.Title != was.Title || step.Rationale != was.Rationale {
 			t.Errorf("step %d = %+v, want id/title/rationale of %+v", i, step, was)
@@ -79,14 +84,14 @@ func TestMarkdownRoundTripsEveryBlockType(t *testing.T) {
 		}
 	}
 
-	if len(doc.Blocks) != len(original.Blocks) {
-		t.Fatalf("blocks = %d, want %d\n%s", len(doc.Blocks), len(original.Blocks), original.Markdown("revo"))
+	if len(blocks) != len(original.Blocks) {
+		t.Fatalf("blocks = %d, want %d\n%s", len(blocks), len(original.Blocks), original.Markdown("revo"))
 	}
 	byID := map[string]Block{}
 	for _, block := range original.Blocks {
 		byID[block.ID] = block
 	}
-	for i, draft := range doc.Blocks {
+	for i, draft := range blocks {
 		was, ok := byID[draft.id]
 		if !ok {
 			t.Errorf("block %d has unknown id %q", i, draft.id)
@@ -135,19 +140,25 @@ func TestParseTreatsLooseProseAsOneNotePerParagraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseMarkdown: %v", err)
 	}
-
-	if len(doc.Blocks) != 2 {
-		t.Fatalf("blocks = %d, want one note per paragraph: %+v", len(doc.Blocks), doc.Blocks)
+	_, blocks, err := doc.Flatten()
+	if err != nil {
+		t.Fatalf("Flatten: %v", err)
 	}
+
+	// The "## Context" heading is a block of its own now, so it leads the two notes.
+	if len(blocks) != 3 || blocks[0].Type != BlockHeading {
+		t.Fatalf("blocks = %d, want a heading then one note per paragraph: %+v", len(blocks), blocks)
+	}
+	blocks = blocks[1:]
 	for i, want := range []string{"Un párrafo que el humano escribió.", "Y otro distinto."} {
-		if doc.Blocks[i].Type != BlockNote {
-			t.Errorf("block %d type = %s, want note", i, doc.Blocks[i].Type)
+		if blocks[i].Type != BlockNote {
+			t.Errorf("block %d type = %s, want note", i, blocks[i].Type)
 		}
-		if doc.Blocks[i].id != "" {
-			t.Errorf("block %d kept an id %q; new prose has none yet", i, doc.Blocks[i].id)
+		if blocks[i].id != "" {
+			t.Errorf("block %d kept an id %q; new prose has none yet", i, blocks[i].id)
 		}
-		if !strings.Contains(string(doc.Blocks[i].Payload), want) {
-			t.Errorf("block %d = %s, want %q", i, doc.Blocks[i].Payload, want)
+		if !strings.Contains(string(blocks[i].Payload), want) {
+			t.Errorf("block %d = %s, want %q", i, blocks[i].Payload, want)
 		}
 	}
 }

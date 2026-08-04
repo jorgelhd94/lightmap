@@ -60,7 +60,8 @@ type PlanRepository interface {
 }
 
 type ChangeRepository interface {
-	Append(ctx context.Context, changes []plan.Change) error
+	// since bounds the fold: only rows the reviewer has not seen yet may be collapsed into.
+	Append(ctx context.Context, since *time.Time, changes []plan.Change) error
 	Since(ctx context.Context, planID string, since *time.Time) ([]plan.Change, error)
 }
 

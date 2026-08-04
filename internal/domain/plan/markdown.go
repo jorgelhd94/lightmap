@@ -28,16 +28,13 @@ func (p *Plan) Markdown(sourceName string) string {
 		fmt.Fprintf(&b, "%s\n\n", p.Summary)
 	}
 
-	for _, section := range p.PlanSections() {
-		fmt.Fprintf(&b, "## %s\n\n", section.Label)
-		for _, block := range section.Blocks {
+	// Author order, not derived groups: a heading a reviewer wrote is a block like any other.
+	for _, block := range p.Blocks {
+		if block.StepID == "" {
 			writeBlock(&b, block)
 		}
 	}
 
-	if len(p.Steps) > 0 {
-		b.WriteString("## Steps\n\n")
-	}
 	for i, step := range p.Steps {
 		// The visible meta line below is for reading; dependencies live here so an edit to the
 		// prose cannot silently rewire the graph.
@@ -99,6 +96,10 @@ func renderBlockMarkdown(block Block) string {
 	switch block.Type {
 	case BlockNote:
 		return payloadOf[notePayload](block).Text
+
+	case BlockHeading:
+		p := payloadOf[headingPayload](block)
+		return strings.Repeat("#", p.Level) + " " + p.Text
 
 	case BlockRisk:
 		p := payloadOf[riskPayload](block)

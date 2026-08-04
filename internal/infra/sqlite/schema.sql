@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS plans (
     status        TEXT NOT NULL,
     created_by    TEXT NOT NULL DEFAULT '',
     agent_session TEXT NOT NULL DEFAULT '',
+    revision      INTEGER NOT NULL DEFAULT 0,
     decided_by    TEXT NOT NULL DEFAULT '',
     decided_at    TEXT,
     archived_at   TEXT,

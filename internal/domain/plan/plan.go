@@ -3,6 +3,7 @@ package plan
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -43,8 +44,10 @@ type Plan struct {
 	ArchivedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
-	Steps        []Step
-	Blocks       []Block
+	// Revision counts whole-document writes, so an editor that loaded stale content is refused.
+	Revision int
+	Steps    []Step
+	Blocks   []Block
 }
 
 type Step struct {
@@ -77,15 +80,6 @@ func NewPlan(d Draft, p NewPlanParams) (*Plan, error) {
 	if err := d.Validate(); err != nil {
 		return nil, err
 	}
-	order, err := d.TopologicalOrder()
-	if err != nil {
-		return nil, err
-	}
-
-	position := make(map[string]int, len(order))
-	for i, id := range order {
-		position[id] = i
-	}
 
 	steps := make([]Step, len(d.Steps))
 	for i, s := range d.Steps {
@@ -95,11 +89,10 @@ func NewPlan(d Draft, p NewPlanParams) (*Plan, error) {
 			Title:     s.Title,
 			Rationale: s.Rationale,
 			Risk:      s.Risk,
-			Position:  position[s.ID],
+			Position:  i,
 			Refs:      s.Refs,
 		}
 	}
-	sortStepsByPosition(steps)
 
 	blocks := make([]Block, len(d.Blocks))
 	for i, b := range d.Blocks {
@@ -231,30 +224,12 @@ func (p *Plan) UpdateStep(stepID string, patch StepPatch, mintBlockID IDMinter, 
 
 	draft := p.toDraft()
 	if patch.Blocks != nil {
-		draft.Blocks = draft.Blocks[:0]
-		for _, b := range p.Blocks {
-			if b.StepID != stepID {
-				draft.Blocks = append(draft.Blocks, BlockDraft{StepID: b.StepID, Type: b.Type, Payload: b.Payload, id: b.ID})
-			}
-		}
-		// A patch replaces the blocks of this step, so it owns them whatever the draft says.
-		for _, b := range *patch.Blocks {
-			b.StepID = stepID
-			draft.Blocks = append(draft.Blocks, b)
-		}
+		draft.Blocks = p.spliceStepBlocks(stepID, *patch.Blocks)
 	}
 	if err := draft.Validate(); err != nil {
 		return nil, err
 	}
-	order, err := draft.TopologicalOrder()
-	if err != nil {
-		return nil, err
-	}
 
-	position := make(map[string]int, len(order))
-	for i, id := range order {
-		position[id] = i
-	}
 	for i, s := range draft.Steps {
 		p.Steps[i].ID = s.ID
 		p.Steps[i].ParentIDs = s.ParentIDs
@@ -262,9 +237,8 @@ func (p *Plan) UpdateStep(stepID string, patch StepPatch, mintBlockID IDMinter, 
 		p.Steps[i].Rationale = s.Rationale
 		p.Steps[i].Risk = s.Risk
 		p.Steps[i].Refs = s.Refs
-		p.Steps[i].Position = position[s.ID]
+		p.Steps[i].Position = i
 	}
-	sortStepsByPosition(p.Steps)
 
 	if patch.Blocks != nil {
 		blocks := make([]Block, len(draft.Blocks))
@@ -344,6 +318,56 @@ func (p *Plan) ReplaceBlockPayload(blockID string, payload json.RawMessage, now 
 	return nil, fmt.Errorf("%w: block %q", ErrNotFound, blockID)
 }
 
+// spliceStepBlocks replaces one step's blocks in place. An incoming block inherits the id of the
+// one it stands in for when the type still matches: minting fresh ids is what made a single
+// insertion read as every later block being removed and re-added.
+func (p *Plan) spliceStepBlocks(stepID string, incoming []BlockDraft) []BlockDraft {
+	existing := p.BlocksForStep(stepID)
+	replacement := make([]BlockDraft, len(incoming))
+	for i, b := range incoming {
+		b.StepID = stepID
+		if i < len(existing) && existing[i].Type == b.Type {
+			b.id = existing[i].ID
+		}
+		replacement[i] = b
+	}
+
+	kept := make([]BlockDraft, 0, len(p.Blocks))
+	insertAt := -1
+	for _, b := range p.Blocks {
+		if b.StepID == stepID {
+			if insertAt < 0 {
+				insertAt = len(kept)
+			}
+			continue
+		}
+		if insertAt < 0 && p.stepFollows(b.StepID, stepID) {
+			insertAt = len(kept)
+		}
+		kept = append(kept, BlockDraft{StepID: b.StepID, Type: b.Type, Payload: b.Payload, id: b.ID})
+	}
+	if insertAt < 0 {
+		insertAt = len(kept)
+	}
+	return slices.Insert(kept, insertAt, replacement...)
+}
+
+func (p *Plan) stepFollows(owner, stepID string) bool {
+	if owner == "" {
+		return false
+	}
+	return p.stepIndex(owner) > p.stepIndex(stepID)
+}
+
+func (p *Plan) stepIndex(id string) int {
+	for i := range p.Steps {
+		if p.Steps[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
 func (p *Plan) toDraft() Draft {
 	d := Draft{SourceID: p.SourceID, Title: p.Title, Summary: p.Summary}
 	for _, s := range p.Steps {
@@ -360,14 +384,6 @@ func (p *Plan) toDraft() Draft {
 		d.Blocks = append(d.Blocks, BlockDraft{StepID: b.StepID, Type: b.Type, Payload: b.Payload, id: b.ID})
 	}
 	return d
-}
-
-func sortStepsByPosition(steps []Step) {
-	for i := 1; i < len(steps); i++ {
-		for j := i; j > 0 && steps[j].Position < steps[j-1].Position; j-- {
-			steps[j], steps[j-1] = steps[j-1], steps[j]
-		}
-	}
 }
 
 // MoveTo refiles a plan under another source. Filing is not content, so a decided or

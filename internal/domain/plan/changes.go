@@ -9,14 +9,21 @@ import (
 type ChangeKind string
 
 const (
-	ChangePlanEdited   ChangeKind = "plan_edited"
-	ChangeStepAdded    ChangeKind = "step_added"
-	ChangeStepEdited   ChangeKind = "step_edited"
-	ChangeStepRemoved  ChangeKind = "step_removed"
-	ChangeBlockAdded   ChangeKind = "block_added"
-	ChangeBlockEdited  ChangeKind = "block_edited"
-	ChangeBlockRemoved ChangeKind = "block_removed"
+	ChangePlanEdited     ChangeKind = "plan_edited"
+	ChangeStepAdded      ChangeKind = "step_added"
+	ChangeStepEdited     ChangeKind = "step_edited"
+	ChangeStepRemoved    ChangeKind = "step_removed"
+	ChangeStepReordered  ChangeKind = "step_reordered"
+	ChangeBlockAdded     ChangeKind = "block_added"
+	ChangeBlockEdited    ChangeKind = "block_edited"
+	ChangeBlockRemoved   ChangeKind = "block_removed"
+	ChangeBlockMoved     ChangeKind = "block_moved"
+	ChangeBlockReordered ChangeKind = "block_reordered"
+	ChangeBlockRetyped   ChangeKind = "block_retyped"
 )
+
+// planBody is what a block that belongs to no step is called in a change row.
+const planBody = "the plan body"
 
 // Change is one edit an agent made to a plan its reviewer had already read.
 type Change struct {
@@ -94,96 +101,132 @@ func (d *differ) steps(before, after *Plan) {
 			d.push(Change{Kind: ChangeStepRemoved, StepID: step.ID, StepTitle: step.Title, Before: step.Title})
 		}
 	}
-}
 
-func (d *differ) blocks(before, after *Plan) {
-	owners := map[string]bool{}
-	old, current := blocksByOwner(before), blocksByOwner(after)
-	for owner := range old {
-		owners[owner] = true
-	}
-	for owner := range current {
-		owners[owner] = true
-	}
-
+	titles := make(map[string]string, len(after.Steps))
 	for _, step := range after.Steps {
-		d.blocksOf(step.ID, step.Title, old[step.ID], current[step.ID])
-		delete(owners, step.ID)
+		titles[step.ID] = step.Title
 	}
-	for owner := range owners {
-		d.blocksOf(owner, "", old[owner], current[owner])
+	for _, id := range movedIDs(stepIDs(before.Steps), stepIDs(after.Steps)) {
+		d.push(Change{Kind: ChangeStepReordered, StepID: id, StepTitle: titles[id]})
 	}
 }
 
-// Rewriting a step mints fresh block ids, so an owner with none in common is matched by
-// position; anything that kept its ids is matched by id, or one removal reads as a cascade.
-func (d *differ) blocksOf(stepID, stepTitle string, before, after []Block) {
-	if sharesBlockIDs(before, after) {
-		d.blocksByID(stepID, stepTitle, before, after)
-		return
-	}
-	d.blocksByPosition(stepID, stepTitle, before, after)
-}
-
-func (d *differ) blocksByID(stepID, stepTitle string, before, after []Block) {
-	old := make(map[string]Block, len(before))
-	for _, block := range before {
+// Identity is the block id, everywhere. Matching by position is what turned one removal into a
+// cascade of phantom edits, so there is no positional fallback left to fall into.
+func (d *differ) blocks(before, after *Plan) {
+	old := make(map[string]Block, len(before.Blocks))
+	for _, block := range before.Blocks {
 		old[block.ID] = block
 	}
+	owner := ownerNames(before, after)
 
-	for _, block := range after {
+	for _, block := range after.Blocks {
 		was, existed := old[block.ID]
+		if !existed {
+			d.push(d.blockChange(ChangeBlockAdded, after, block))
+			continue
+		}
 		switch {
-		case !existed:
-			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
 		case was.Type != block.Type:
-			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: was.ID, BlockType: was.Type})
-			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+			change := d.blockChange(ChangeBlockRetyped, after, block)
+			change.Before, change.After = string(was.Type), string(block.Type)
+			d.push(change)
 		case !bytes.Equal(was.Payload, block.Payload):
-			d.push(Change{Kind: ChangeBlockEdited, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+			d.push(d.blockChange(ChangeBlockEdited, after, block))
+		}
+		if was.StepID != block.StepID {
+			change := d.blockChange(ChangeBlockMoved, after, block)
+			change.Before, change.After = owner[was.StepID], owner[block.StepID]
+			d.push(change)
 		}
 	}
 
-	live := make(map[string]bool, len(after))
-	for _, block := range after {
+	live := make(map[string]bool, len(after.Blocks))
+	for _, block := range after.Blocks {
 		live[block.ID] = true
 	}
-	for _, block := range before {
+	for _, block := range before.Blocks {
 		if !live[block.ID] {
-			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
+			d.push(d.blockChange(ChangeBlockRemoved, before, block))
+		}
+	}
+
+	d.reorders(before, after)
+}
+
+// A reorder is only meaningful inside one owner: a block that changed step already reads as moved.
+func (d *differ) reorders(before, after *Plan) {
+	was := blocksByOwner(before)
+	for _, owner := range ownersInOrder(after) {
+		kept := map[string]bool{}
+		for _, block := range after.Blocks {
+			if block.StepID == owner {
+				kept[block.ID] = true
+			}
+		}
+
+		var previous []string
+		for _, block := range was[owner] {
+			if kept[block.ID] {
+				previous = append(previous, block.ID)
+			}
+		}
+
+		var current []string
+		for _, block := range after.Blocks {
+			if block.StepID == owner {
+				current = append(current, block.ID)
+			}
+		}
+
+		for _, id := range movedIDs(previous, current) {
+			for _, block := range after.Blocks {
+				if block.ID == id {
+					d.push(d.blockChange(ChangeBlockReordered, after, block))
+					break
+				}
+			}
 		}
 	}
 }
 
-func (d *differ) blocksByPosition(stepID, stepTitle string, before, after []Block) {
-	for i := 0; i < len(before) || i < len(after); i++ {
-		switch {
-		case i >= len(before):
-			block := after[i]
-			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
-		case i >= len(after):
-			block := before[i]
-			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: block.ID, BlockType: block.Type})
-		case before[i].Type != after[i].Type:
-			d.push(Change{Kind: ChangeBlockRemoved, StepID: stepID, StepTitle: stepTitle, BlockID: before[i].ID, BlockType: before[i].Type})
-			d.push(Change{Kind: ChangeBlockAdded, StepID: stepID, StepTitle: stepTitle, BlockID: after[i].ID, BlockType: after[i].Type})
-		case !bytes.Equal(before[i].Payload, after[i].Payload):
-			d.push(Change{Kind: ChangeBlockEdited, StepID: stepID, StepTitle: stepTitle, BlockID: after[i].ID, BlockType: after[i].Type})
-		}
+func (d *differ) blockChange(kind ChangeKind, p *Plan, block Block) Change {
+	change := Change{Kind: kind, StepID: block.StepID, BlockID: block.ID, BlockType: block.Type}
+	if step, ok := p.Step(block.StepID); ok {
+		change.StepTitle = step.Title
 	}
+	return change
 }
 
-func sharesBlockIDs(before, after []Block) bool {
-	seen := make(map[string]bool, len(before))
-	for _, block := range before {
-		seen[block.ID] = true
+func ownerNames(before, after *Plan) map[string]string {
+	names := map[string]string{"": planBody}
+	for _, step := range before.Steps {
+		names[step.ID] = step.Title
 	}
-	for _, block := range after {
-		if seen[block.ID] {
-			return true
+	for _, step := range after.Steps {
+		names[step.ID] = step.Title
+	}
+	return names
+}
+
+func ownersInOrder(p *Plan) []string {
+	seen := map[string]bool{}
+	owners := []string{""}
+	for _, block := range p.Blocks {
+		if block.StepID != "" && !seen[block.StepID] {
+			seen[block.StepID] = true
+			owners = append(owners, block.StepID)
 		}
 	}
-	return false
+	return owners
+}
+
+func stepIDs(steps []Step) []string {
+	ids := make([]string, len(steps))
+	for i, step := range steps {
+		ids[i] = step.ID
+	}
+	return ids
 }
 
 func blocksByOwner(p *Plan) map[string][]Block {

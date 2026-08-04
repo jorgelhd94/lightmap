@@ -81,6 +81,7 @@ type planResponse struct {
 	Title         string            `json:"title"`
 	Summary       string            `json:"summary"`
 	Language      string            `json:"language"`
+	Revision      int               `json:"revision"`
 	Status        string            `json:"status"`
 	CreatedBy     string            `json:"createdBy"`
 	CreatedByName string            `json:"createdByName"`
@@ -208,6 +209,7 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, ch
 		Title:         p.Title,
 		Summary:       p.Summary,
 		Language:      p.Language,
+		Revision:      p.Revision,
 		Status:        string(p.Status),
 		CreatedBy:     p.CreatedBy,
 		CreatedByName: names.of(p.CreatedBy),

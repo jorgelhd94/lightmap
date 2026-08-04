@@ -159,6 +159,51 @@ func (h *Handler) getPlanMarkdown(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+type updatePlanRequest struct {
+	Title   *string `json:"title,omitempty"`
+	Summary *string `json:"summary,omitempty"`
+}
+
+func (h *Handler) updatePlan(w http.ResponseWriter, r *http.Request) {
+	var body updatePlanRequest
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	p, err := h.plans.UpdateDetails(r.Context(), chi.URLParam(r, "planID"),
+		plan.PlanPatch{Title: body.Title, Summary: body.Summary})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	h.respondWithPlan(w, r, p)
+}
+
+type updateStepRequest struct {
+	Title     *string   `json:"title,omitempty"`
+	Rationale *string   `json:"rationale,omitempty"`
+	Risk      *string   `json:"risk,omitempty"`
+	Refs      *[]string `json:"refs,omitempty"`
+}
+
+func (h *Handler) updateStep(w http.ResponseWriter, r *http.Request) {
+	var body updateStepRequest
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	patch := plan.StepPatch{Title: body.Title, Rationale: body.Rationale, Refs: body.Refs}
+	if body.Risk != nil {
+		risk := plan.Risk(*body.Risk)
+		patch.Risk = &risk
+	}
+
+	p, _, err := h.plans.UpdateStep(r.Context(), chi.URLParam(r, "planID"), chi.URLParam(r, "stepID"), patch)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	h.respondWithPlan(w, r, p)
+}
+
 type updateMarkdownRequest struct {
 	Markdown string `json:"markdown"`
 }

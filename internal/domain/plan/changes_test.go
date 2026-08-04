@@ -107,20 +107,24 @@ func TestDiffReportsAddedAndRemovedSteps(t *testing.T) {
 	}
 }
 
-// update_plan_step mints a fresh id for every block of the step, so none of them can be
-// matched by id and the whole owner falls back to position.
-func TestDiffMatchesRewrittenBlocksByPositionSoTheyReadAsEdits(t *testing.T) {
-	change := onlyChange(t, diffOf(t, func(p *Plan) {
-		p.Blocks[0].ID = "minted-fresh"
-		p.Blocks[0].Payload = json.RawMessage(`{"text":"rewritten"}`)
-		p.Blocks[1].ID = "minted-too"
-	}))
+// The whole point of spliceStepBlocks: rewriting a step's blocks reuses their ids, so a single
+// edit reads as one edit instead of the owner being removed and re-added wholesale.
+func TestRewritingAStepKeepsItsBlockIDs(t *testing.T) {
+	p := samplePlan()
+	p.SourceID, p.Status = "src-1", StatusInReview
+	before := p.Clone()
 
-	if change.Kind != ChangeBlockEdited {
-		t.Fatalf("a rewritten block with a new id must read as an edit, got %+v", change)
+	rewritten := []BlockDraft{
+		{Type: BlockNote, Payload: json.RawMessage(`{"text":"rewritten"}`)},
+		{Type: BlockRisk, Payload: json.RawMessage(`{"level":"low","text":"x"}`)},
 	}
-	if change.StepID != "s1" || change.BlockType != BlockNote || change.BlockID != "minted-fresh" {
-		t.Fatalf("edit lost its anchor: %+v", change)
+	if _, err := p.UpdateStep("s1", StepPatch{Blocks: &rewritten}, func() string { return "must-not-mint" }, time.Unix(0, 0)); err != nil {
+		t.Fatalf("UpdateStep: %v", err)
+	}
+
+	change := onlyChange(t, Diff(before, p, time.Unix(0, 0), fixedIDs()))
+	if change.Kind != ChangeBlockEdited || change.BlockID != "b1" {
+		t.Fatalf("expected b1 edited, got %+v", change)
 	}
 }
 
@@ -149,11 +153,12 @@ func TestDiffReportsAddedRemovedAndRetypedBlocks(t *testing.T) {
 		t.Fatalf("expected b2 removed, got %+v", removed)
 	}
 
-	retyped := diffOf(t, func(p *Plan) {
+	// A block that keeps its id keeps its comments, so a retype is one change, not a death and a birth.
+	retyped := onlyChange(t, diffOf(t, func(p *Plan) {
 		p.Blocks[1].Type = BlockCallout
-	})
-	if len(retyped) != 2 || retyped[0].Kind != ChangeBlockRemoved || retyped[1].Kind != ChangeBlockAdded {
-		t.Fatalf("a retyped block must read as remove then add, got %+v", retyped)
+	}))
+	if retyped.Kind != ChangeBlockRetyped || retyped.BlockID != "b2" {
+		t.Fatalf("expected b2 retyped, got %+v", retyped)
 	}
 }
 

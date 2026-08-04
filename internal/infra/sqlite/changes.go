@@ -14,9 +14,17 @@ type ChangeRepo struct {
 
 func NewChangeRepo(db *DB) *ChangeRepo { return &ChangeRepo{db: db} }
 
-func (r *ChangeRepo) Append(ctx context.Context, changes []plan.Change) error {
+// Append folds a repeated edit into the row already standing for it, so autosaving a paragraph
+// three times reads as one change. The earliest prev_value is kept and the latest next_value
+// wins; only rows made after the reviewer's last decision are eligible.
+func (r *ChangeRepo) Append(ctx context.Context, since *time.Time, changes []plan.Change) error {
 	if len(changes) == 0 {
 		return nil
+	}
+
+	boundary := ""
+	if since != nil {
+		boundary = formatTime(*since)
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -26,7 +34,20 @@ func (r *ChangeRepo) Append(ctx context.Context, changes []plan.Change) error {
 	defer tx.Rollback()
 
 	for _, c := range changes {
-		_, err := tx.ExecContext(ctx, `
+		res, err := tx.ExecContext(ctx, `
+			UPDATE plan_changes SET next_value = ?, step_title = ?, created_at = ?
+			WHERE plan_id = ? AND kind = ? AND step_id = ? AND block_id = ? AND field = ?
+			  AND created_at > ?`,
+			c.After, c.StepTitle, formatTime(c.CreatedAt),
+			c.PlanID, string(c.Kind), c.StepID, c.BlockID, c.Field, boundary)
+		if err != nil {
+			return fmt.Errorf("folding change: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			continue
+		}
+
+		_, err = tx.ExecContext(ctx, `
 			INSERT INTO plan_changes (id, plan_id, kind, step_id, step_title, block_id, block_type, field, prev_value, next_value, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			c.ID, c.PlanID, string(c.Kind), c.StepID, c.StepTitle, c.BlockID, string(c.BlockType),

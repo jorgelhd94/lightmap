@@ -22,10 +22,10 @@ func (r *PlanRepo) Create(ctx context.Context, p *plan.Plan) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO plans (id, source_id, title, summary, language, status, created_by, agent_session,
-			                   decided_by, decided_at, archived_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			                   revision, decided_by, decided_at, archived_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			p.ID, p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.CreatedBy, p.AgentSession,
-			p.DecidedBy, formatNullableTime(p.DecidedAt), formatNullableTime(p.ArchivedAt),
+			p.Revision, p.DecidedBy, formatNullableTime(p.DecidedAt), formatNullableTime(p.ArchivedAt),
 			formatTime(p.CreatedAt), formatTime(p.UpdatedAt))
 		if err != nil {
 			return fmt.Errorf("inserting plan: %w", err)
@@ -37,10 +37,10 @@ func (r *PlanRepo) Create(ctx context.Context, p *plan.Plan) error {
 func (r *PlanRepo) Save(ctx context.Context, p *plan.Plan) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `
-			UPDATE plans SET source_id = ?, title = ?, summary = ?, language = ?, status = ?, decided_by = ?,
+			UPDATE plans SET source_id = ?, title = ?, summary = ?, language = ?, status = ?, revision = ?, decided_by = ?,
 			                 decided_at = ?, archived_at = ?, updated_at = ?
 			WHERE id = ?`,
-			p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.DecidedBy, formatNullableTime(p.DecidedAt),
+			p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.Revision, p.DecidedBy, formatNullableTime(p.DecidedAt),
 			formatNullableTime(p.ArchivedAt), formatTime(p.UpdatedAt), p.ID)
 		if err != nil {
 			return fmt.Errorf("updating plan: %w", err)
@@ -127,10 +127,10 @@ func (r *PlanRepo) Get(ctx context.Context, id string) (*plan.Plan, error) {
 	)
 	err := r.db.QueryRowContext(ctx, `
 		SELECT id, source_id, title, summary, language, status, created_by, agent_session,
-		       decided_by, decided_at, archived_at, created_at, updated_at
+		       revision, decided_by, decided_at, archived_at, created_at, updated_at
 		FROM plans WHERE id = ?`, id).
 		Scan(&p.ID, &p.SourceID, &p.Title, &p.Summary, &p.Language, &status, &p.CreatedBy, &p.AgentSession,
-			&p.DecidedBy, &decidedAt, &archivedAt, &createdAt, &updatedAt)
+			&p.Revision, &p.DecidedBy, &decidedAt, &archivedAt, &createdAt, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, plan.ErrNotFound
 	}

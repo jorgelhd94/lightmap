@@ -23,7 +23,11 @@ const (
 	BlockDataModel    BlockType = "data_model"
 	BlockFileTree     BlockType = "file_tree"
 	BlockCallout      BlockType = "callout"
+	BlockHeading      BlockType = "heading"
 )
+
+// A heading is structure, not prose, so it carries the title budget rather than the prose one.
+var headingLevels = map[int]bool{2: true, 3: true}
 
 // CalloutTone drives the colour of the rail down the side of a callout.
 var calloutTones = map[string]bool{
@@ -51,6 +55,7 @@ func AllBlockTypes() []BlockType {
 	return []BlockType{
 		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockFileMap, BlockRisk, BlockNote,
 		BlockDiagram, BlockCode, BlockDiff, BlockDataModel, BlockFileTree, BlockCallout,
+		BlockHeading,
 	}
 }
 
@@ -95,6 +100,11 @@ type apiContractPayload struct {
 	Responses  []apiResponse  `json:"responses,omitempty"`
 	Request    string         `json:"request,omitempty"`
 	Response   string         `json:"response,omitempty"`
+}
+
+type headingPayload struct {
+	Level int    `json:"level"`
+	Text  string `json:"text"`
 }
 
 type calloutPayload struct {
@@ -276,6 +286,26 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		}
 		p.Request = strings.TrimSpace(p.Request)
 		p.Response = strings.TrimSpace(p.Response)
+		return encodePayload(p)
+
+	case BlockHeading:
+		p, err := decodePayload[headingPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		if p.Level == 0 {
+			p.Level = 2
+		}
+		if !headingLevels[p.Level] {
+			return nil, newFieldError("level", "must be 2 or 3; level 1 is the plan title", nil)
+		}
+		p.Text = strings.TrimSpace(p.Text)
+		switch {
+		case p.Text == "":
+			return nil, newFieldError("text", "must not be empty", nil)
+		case len(p.Text) > MaxTitleLen:
+			return nil, newFieldError("text", fmt.Sprintf("must be at most %d characters", MaxTitleLen), nil)
+		}
 		return encodePayload(p)
 
 	case BlockCallout:

@@ -283,6 +283,21 @@ func (s *PlanService) UpdateBlocks(ctx context.Context, planID string, patch pla
 	return p, nil
 }
 
+func (s *PlanService) UpdateDetails(ctx context.Context, planID string, patch plan.PlanPatch) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	before := p.Clone()
+	if err := p.UpdateDetails(patch, s.clock.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.saveWithChanges(ctx, before, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
 // UpdatePlanFromMarkdown applies the document a reviewer edited by hand.
 func (s *PlanService) UpdatePlanFromMarkdown(ctx context.Context, planID, markdown string) (*plan.Plan, error) {
 	doc, err := plan.ParseMarkdown(markdown)
@@ -298,10 +313,29 @@ func (s *PlanService) UpdatePlanFromMarkdown(ctx context.Context, planID, markdo
 		return nil, fmt.Errorf("%w: this document belongs to plan %s", ErrValidation, doc.PlanID)
 	}
 
+	return s.applyDocument(ctx, p, doc)
+}
+
+// UpdateDocument is the whole-document write the editor uses. A revision the caller did not load
+// means someone else saved in between, and overwriting it silently is the one thing a review
+// tool must not do.
+func (s *PlanService) UpdateDocument(ctx context.Context, planID string, doc *plan.Document, revision int) (*plan.Plan, error) {
+	p, err := s.GetPlan(ctx, planID)
+	if err != nil {
+		return nil, err
+	}
+	if revision != p.Revision {
+		return nil, fmt.Errorf("%w: the plan moved to revision %d while you were editing", plan.ErrStaleRevision, p.Revision)
+	}
+	return s.applyDocument(ctx, p, doc)
+}
+
+func (s *PlanService) applyDocument(ctx context.Context, p *plan.Plan, doc *plan.Document) (*plan.Plan, error) {
 	before := p.Clone()
 	if err := p.ApplyDocument(doc, s.ids.NewID, s.clock.Now()); err != nil {
 		return nil, err
 	}
+	p.Revision++
 	if err := s.saveWithChanges(ctx, before, p); err != nil {
 		return nil, err
 	}
@@ -312,7 +346,7 @@ func (s *PlanService) saveWithChanges(ctx context.Context, before, after *plan.P
 	if err := s.plans.Save(ctx, after); err != nil {
 		return err
 	}
-	return s.changes.Append(ctx, plan.Diff(before, after, s.clock.Now(), s.ids.NewID))
+	return s.changes.Append(ctx, after.DecidedAt, plan.Diff(before, after, s.clock.Now(), s.ids.NewID))
 }
 
 type AddCommentInput struct {

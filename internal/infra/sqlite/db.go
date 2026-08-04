@@ -63,6 +63,7 @@ func (db *DB) migrate(ctx context.Context) error {
 		{"plans", "language", "TEXT NOT NULL DEFAULT 'en'"},
 		{"plans", "archived_at", "TEXT"},
 		{"comments", "edited_at", "TEXT"},
+		{"plans", "revision", "INTEGER NOT NULL DEFAULT 0"},
 	}
 	for _, c := range columns {
 		if err := db.addColumn(ctx, c.table, c.column, c.definition); err != nil {

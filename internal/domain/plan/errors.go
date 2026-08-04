@@ -14,6 +14,7 @@ var (
 	ErrArchived         = errors.New("plan is archived")
 	ErrNotArchived      = errors.New("plan must be archived before it can be deleted")
 	ErrCommentResolved  = errors.New("comment is resolved: write a new one instead of rewriting a closed thread")
+	ErrStaleRevision    = errors.New("the plan changed since it was loaded")
 	ErrValidation       = errors.New("invalid input")
 )
 
@@ -73,6 +74,20 @@ func (c *validationCollector) add(field, message string) {
 
 func (c *validationCollector) addCause(field, message string, cause error) {
 	c.errs = append(c.errs, newFieldError(field, message, cause))
+}
+
+func (c *validationCollector) absorb(err error) {
+	var collected ValidationErrors
+	if errors.As(err, &collected) {
+		c.errs = append(c.errs, collected...)
+		return
+	}
+	var single *FieldError
+	if errors.As(err, &single) {
+		c.errs = append(c.errs, single)
+		return
+	}
+	c.errs = append(c.errs, newFieldError("", err.Error(), err))
 }
 
 func (c *validationCollector) result() error {

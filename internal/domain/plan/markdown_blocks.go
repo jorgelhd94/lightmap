@@ -13,6 +13,17 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 	case BlockNote:
 		return encodePayload(notePayload{Text: body})
 
+	case BlockHeading:
+		level, text := 2, strings.TrimSpace(body)
+		for strings.HasPrefix(text, "#") {
+			text = text[1:]
+			level++
+		}
+		if level > 2 {
+			level--
+		}
+		return encodePayload(headingPayload{Level: level, Text: strings.TrimSpace(text)})
+
 	case BlockRisk:
 		title, text := splitAlert(body)
 		return encodePayload(riskPayload{

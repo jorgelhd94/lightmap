@@ -187,6 +187,34 @@ Three views, in build order:
 
 Stack: light SPA embedded in the binary. DAG rendering with dagre; the map with hierarchical per-package layout via ELK (avoid pure force-directed: pretty, unreadable).
 
+### 10.1 The plan editor: three references to study before choosing
+
+The plan detail view is a block editor, and the first attempt at building one failed by stacking
+three incompatible editing mechanisms on top of each other. Before the rebuild, these three
+open-source products get read properly — **which library each is built on, what it buys them, and
+what it costs** — and only then is one chosen and its best parts copied.
+
+- **AppFlowy** — <https://appflowy.com>, <https://github.com/AppFlowy-IO/AppFlowy>
+- **AFFiNE** — <https://affine.pro>, <https://github.com/toeverything/AFFiNE>
+- **Docmost** — <https://github.com/docmost/docmost>
+
+What the comparison has to answer, per project:
+
+1. **The editor library** and whether it is React-native or needs a bridge.
+2. **How a custom typed block is declared**, since LightMap's blocks are a validated schema owned
+   by Go, not free-form rich text.
+3. **How the document is persisted** — and specifically whether it forces a CRDT, which would
+   break `saveWithChanges`: a CRDT has no "state it was loaded in" to diff against.
+4. **The licence**, and what copying code from it would impose on this repository.
+5. **How it styles**, because the OKLCH tokens must stay the only colour system.
+
+Two of these are already partly surveyed, and the findings stand until contradicted: AFFiNE's
+BlockSuite is Lit web components rather than React and mandates Yjs, and Docmost is AGPL-3.0 with
+a proprietary `ee/` carve-out but is built on plain Tiptap. AppFlowy is the unstudied one.
+
+The rule for what gets taken is the same as everywhere else here: **take the dependency list and
+the patterns, and copy code only where the licence plainly allows it.**
+
 ## 11. Authentication and identity
 
 - **GitHub App** (not a plain OAuth App): `contents:read` + `metadata:read` permissions, `push` webhook. Short-lived installation tokens for cloning. Configurable base URL → supports GitHub Enterprise Server with the same code.

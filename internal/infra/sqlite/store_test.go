@@ -54,8 +54,8 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 		SourceID: "src-1",
 		Title:    "Add idempotency to POST /payments",
 		Steps: []plan.StepDraft{
-			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: plan.RiskHigh, Refs: []string{"internal/http/middleware.go"}},
 			{ID: "s1", Title: "idempotency_keys table", Risk: plan.RiskLow},
+			{ID: "s2", ParentIDs: []string{"s1"}, Title: "Idempotency middleware", Risk: plan.RiskHigh, Refs: []string{"internal/http/middleware.go"}},
 		},
 		Blocks: []plan.BlockDraft{
 			{StepID: "s2", Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"TTL?"}`)},
