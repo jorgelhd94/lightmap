@@ -92,7 +92,7 @@ export interface NotePayload {
 }
 
 export interface HeadingPayload {
-  /** 2 or 3; level 1 is the plan title. */
+  /** 2, 3 or 4; level 1 is the plan title, which lives outside the document body. */
   level: number
   text: string
 }

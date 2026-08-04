@@ -22,8 +22,7 @@ function nodeFor(block: PlanBlock): JSONContent {
   const content = text ? [{ type: 'text', text }] : undefined
 
   if (block.type === 'heading') {
-    const level = block.payload.level === 3 ? 3 : 2
-    return { type: 'heading', attrs: { blockId: block.id, level }, content }
+    return { type: 'heading', attrs: { blockId: block.id, level: inRange(block.payload.level) }, content }
   }
   return { type: 'paragraph', attrs: { blockId: block.id }, content }
 }
@@ -49,10 +48,7 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
     blocks.push({
       id: fresh ? '' : id,
       type: node.type === 'heading' ? 'heading' : 'note',
-      payload:
-        node.type === 'heading'
-          ? { level: node.attrs?.level === 3 ? 3 : 2, text }
-          : { text },
+      payload: node.type === 'heading' ? { level: inRange(node.attrs?.level), text } : { text },
     })
   }
 
@@ -63,6 +59,11 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
     language: plan.language,
     blocks,
   }
+}
+
+/** The domain refuses anything outside 2–4, so a stray level is clamped rather than rejected. */
+function inRange(level: unknown): number {
+  return Math.min(Math.max(Number(level) || 2, 2), 4)
 }
 
 function plainText(node: JSONContent): string {

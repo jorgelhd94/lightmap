@@ -20,11 +20,9 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 			text = text[1:]
 			hashes++
 		}
-		// "## " is the document's top level, which the domain calls 2; anything deeper is 3.
-		level := 2
-		if hashes >= 3 {
-			level = 3
-		}
+		// "## " is the document's top level, and it clamps rather than rejecting: a heading a
+		// reviewer nested too deep is still a heading, and losing it would be worse.
+		level := min(max(hashes, 2), 4)
 		return encodePayload(headingPayload{Level: level, Text: strings.TrimSpace(text)})
 
 	case BlockRisk:

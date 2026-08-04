@@ -27,7 +27,8 @@ const (
 )
 
 // A heading is structure, not prose, so it carries the title budget rather than the prose one.
-var headingLevels = map[int]bool{2: true, 3: true}
+// Level 1 is the plan title, which lives outside the body, so the document starts at 2.
+var headingLevels = map[int]bool{2: true, 3: true, 4: true}
 
 // CalloutTone drives the colour of the rail down the side of a callout.
 var calloutTones = map[string]bool{

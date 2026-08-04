@@ -22,10 +22,12 @@ export const ParagraphBlock = Paragraph.extend({
   },
 })
 
-/**
- * Level 1 belongs to the plan title, which lives outside the body, so "# " makes the largest
- * in-document heading — which the domain stores as level 2.
- */
+/** The three in-document levels. Level 1 is the plan title, which lives above the rule. */
+export const HEADING_LEVELS = [2, 3, 4] as const
+
+/** What the writer types maps onto what the domain stores: "#" is the biggest heading here. */
+export const levelForHashes = (hashes: number) => Math.min(hashes + 1, 4)
+
 export const HeadingBlock = Heading.extend({
   addAttributes() {
     return { ...this.parent?.(), ...identity }
@@ -35,16 +37,16 @@ export const HeadingBlock = Heading.extend({
   addInputRules() {
     return [
       new InputRule({
-        find: /^(#{1,2})\s$/,
+        find: /^(#{1,3})\s$/,
         handler: ({ state, range, match, chain }) => {
-          const level = (match[1] ?? '#').length === 1 ? 2 : 3
+          const level = levelForHashes((match[1] ?? '#').length)
           const attrs = { ...state.doc.resolve(range.from).parent.attrs, level }
           chain().deleteRange(range).setNode(this.name, attrs).run()
         },
       }),
     ]
   },
-}).configure({ levels: [2, 3] })
+}).configure({ levels: [...HEADING_LEVELS] })
 
 /** Where the block would land. `color: false` leaves the colour to the token in document.css. */
 export const DropIndicator = Dropcursor.configure({ color: false, width: 2, class: 'lm-drop' })
