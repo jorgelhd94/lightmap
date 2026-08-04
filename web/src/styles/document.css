@@ -38,6 +38,14 @@
   margin-top: 0;
 }
 
+/* Where a dragged block would land. The editable box reaches 8rem past the text, so the
+   indicator is pulled back to the reading column instead of spanning the padding too. */
+.lm-drop {
+  margin-inline: var(--doc-gutter);
+  border-radius: 1px;
+  background: var(--brand);
+}
+
 /* The placeholder shows on the focused empty block only, the way Notion does it. */
 .lm-doc .is-empty.has-focus::before {
   content: attr(data-placeholder);

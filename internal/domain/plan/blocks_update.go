@@ -111,7 +111,7 @@ func (p *Plan) UpdateBlocks(patch BlockPatch, mintBlockID IDMinter, now time.Tim
 		blocks[i] = Block{ID: id, Type: b.Type, Payload: b.Payload, Position: i}
 	}
 	p.Blocks = blocks
-	p.UpdatedAt = now
+	p.touched(now)
 	return nil
 }
 

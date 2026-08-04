@@ -2,6 +2,7 @@ import { InputRule, Node } from '@tiptap/core'
 import { Heading } from '@tiptap/extension-heading'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import { Text } from '@tiptap/extension-text'
+import { Dropcursor } from '@tiptap/extensions'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -45,4 +46,7 @@ export const HeadingBlock = Heading.extend({
   },
 }).configure({ levels: [2, 3] })
 
-export const planSchema = [DocNode, Text, ParagraphBlock, HeadingBlock]
+/** Where the block would land. `color: false` leaves the colour to the token in document.css. */
+export const DropIndicator = Dropcursor.configure({ color: false, width: 2, class: 'lm-drop' })
+
+export const planSchema = [DocNode, Text, ParagraphBlock, HeadingBlock, DropIndicator]

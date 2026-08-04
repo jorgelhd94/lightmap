@@ -39,6 +39,6 @@ func (p *Plan) UpdateDetails(patch PlanPatch, now time.Time) error {
 
 	p.Title = draft.Title
 	p.Summary = draft.Summary
-	p.UpdatedAt = now
+	p.touched(now)
 	return nil
 }

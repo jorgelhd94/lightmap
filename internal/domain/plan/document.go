@@ -51,6 +51,6 @@ func (p *Plan) ApplyDocument(doc *Document, mintID IDMinter, now time.Time) erro
 	p.Summary = draft.Summary
 	p.Language = draft.Language
 	p.Blocks = blocks
-	p.UpdatedAt = now
+	p.touched(now)
 	return nil
 }

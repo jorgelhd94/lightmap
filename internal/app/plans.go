@@ -317,7 +317,6 @@ func (s *PlanService) applyDocument(ctx context.Context, p *plan.Plan, doc *plan
 	if err := p.ApplyDocument(doc, s.ids.NewID, s.clock.Now()); err != nil {
 		return nil, err
 	}
-	p.Revision++
 	if err := s.saveWithChanges(ctx, before, p); err != nil {
 		return nil, err
 	}

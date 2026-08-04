@@ -45,7 +45,8 @@ type Plan struct {
 	ArchivedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
-	// Revision counts whole-document writes, so an editor that loaded stale content is refused.
+	// Revision counts every change to the document's content, so an editor holding a stale copy
+	// is refused whoever moved it — the agent revising over MCP included.
 	Revision int
 	Blocks   []Block
 }
@@ -173,7 +174,7 @@ func (p *Plan) AnswerQuestion(blockID, answer string, now time.Time) (*Block, er
 		}
 
 		p.Blocks[i].Payload = normalized
-		p.UpdatedAt = now
+		p.touched(now)
 		return &p.Blocks[i], nil
 	}
 	return nil, fmt.Errorf("%w: block %q", ErrNotFound, blockID)
@@ -196,10 +197,17 @@ func (p *Plan) ReplaceBlockPayload(blockID string, payload json.RawMessage, now 
 			return nil, err
 		}
 		p.Blocks[i].Payload = normalized
-		p.UpdatedAt = now
+		p.touched(now)
 		return &p.Blocks[i], nil
 	}
 	return nil, fmt.Errorf("%w: block %q", ErrNotFound, blockID)
+}
+
+// touched stamps a change to the document's content. Filing and status transitions do not call
+// it: they leave every block where it was, so an editor holding the document is not stale.
+func (p *Plan) touched(now time.Time) {
+	p.Revision++
+	p.UpdatedAt = now
 }
 
 func (p *Plan) toDraft() Draft {
