@@ -102,6 +102,30 @@ export const TodoItem = TaskItem.extend({
  * into is a link you cannot fix. Ctrl/Cmd is what asks to follow it instead.
  */
 export const FollowableLink = Link.extend({
+  addStorage() {
+    return { track: null as ((event: KeyboardEvent | MouseEvent) => void) | null }
+  },
+
+  // Window events, not the editor's: the modifier is often already held before the pointer
+  // arrives, and the editor only hears keys once it has focus.
+  onCreate() {
+    const dom = this.editor.view.dom
+    this.storage.track = (event: KeyboardEvent | MouseEvent) => {
+      const follows = event.ctrlKey || event.metaKey
+      if (dom.classList.contains('lm-follow') !== follows) dom.classList.toggle('lm-follow', follows)
+    }
+    for (const name of ['keydown', 'keyup', 'mousemove'] as const) {
+      window.addEventListener(name, this.storage.track)
+    }
+  },
+
+  onDestroy() {
+    if (!this.storage.track) return
+    for (const name of ['keydown', 'keyup', 'mousemove'] as const) {
+      window.removeEventListener(name, this.storage.track)
+    }
+  },
+
   addProseMirrorPlugins() {
     return [
       ...(this.parent?.() ?? []),

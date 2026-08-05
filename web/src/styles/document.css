@@ -77,6 +77,13 @@ div:has(> .lm-doc) {
   text-decoration-color: var(--brand-hi);
 }
 
+/* Set while Ctrl/Cmd is held: the pointer says the click will follow the link rather than land
+   the caret in it, which is the only moment that is true. */
+.lm-doc.lm-follow a {
+  cursor: pointer;
+  text-decoration-color: var(--brand-hi);
+}
+
 .lm-doc code {
   border: 1px solid var(--line);
   border-radius: 0.3rem;
