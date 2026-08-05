@@ -1,7 +1,9 @@
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 
 import type { BlockType, PlanBlock } from '@/api/types'
+import { ApiContractBlock } from '@/editor/blocks/ApiContractBlock'
 import { CodeBlock } from '@/editor/blocks/CodeBlock'
+import { DataModelBlock } from '@/editor/blocks/DataModelBlock'
 import { DiffBlock } from '@/editor/blocks/DiffBlock'
 import { FileTreeBlock } from '@/editor/blocks/FileTreeBlock'
 
@@ -27,6 +29,10 @@ function render(kind: BlockType, payload: PlanBlock['payload']) {
       return <CodeBlock payload={payload as never} />
     case 'diff':
       return <DiffBlock payload={payload as never} />
+    case 'api_contract':
+      return <ApiContractBlock payload={payload as never} />
+    case 'data_model':
+      return <DataModelBlock payload={payload as never} />
     case 'file_tree':
       return <FileTreeBlock payload={payload as never} />
     default:
