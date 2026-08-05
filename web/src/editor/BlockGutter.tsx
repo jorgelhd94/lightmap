@@ -4,6 +4,7 @@ import type { Node } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 import { GripVertical } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { BlockActions } from '@/editor/BlockActions'
@@ -25,7 +26,7 @@ function freshIds(node: JSONContent): JSONContent {
 }
 
 interface Opened extends Target {
-  /** Where the grip was when it was clicked, so a still copy can stand in for it there. */
+  /** Where the grip was when it was clicked, measured against the document rather than the screen. */
   left: number
   top: number
 }
@@ -50,11 +51,19 @@ export function BlockGutter({ editor }: { editor: Editor }) {
     setOpened(null)
   }
 
+  // The box the live handle is appended to, and the one the still copy has to share, or the copy
+  // holds still while the document scrolls. Read at every use and never captured: EditorContent
+  // moves the editor's DOM into place after this component first renders, so a parent held from
+  // that render is a detached node that measures zero.
+  const frame = () => editor.view.dom.parentElement
+
   const openOn = (grip: HTMLElement) => {
     const at = hovered.current
-    if (!at) return
-    const { left, top } = grip.getBoundingClientRect()
-    const next = { ...at, left, top }
+    const host = frame()
+    if (!at || !host) return
+    const rect = grip.getBoundingClientRect()
+    const base = host.getBoundingClientRect()
+    const next = { ...at, left: rect.left - base.left, top: rect.top - base.top }
     openedAt.current = next
     setOpened(next)
   }
@@ -92,6 +101,8 @@ export function BlockGutter({ editor }: { editor: Editor }) {
       .run()
   })
 
+  const host = frame()
+
   return (
     <Popover open={opened !== null} onOpenChange={(next) => !next && close()}>
       {/* Not `nested`: reaching inside a list costs the grip everywhere else — it stops appearing
@@ -106,17 +117,20 @@ export function BlockGutter({ editor }: { editor: Editor }) {
         </div>
       </DragHandle>
 
-      {opened && (
-        <PopoverAnchor asChild>
-          <span
-            aria-hidden
-            className={`${GRIP} fixed z-40 bg-raised text-ink-2`}
-            style={{ left: opened.left, top: opened.top }}
-          >
-            <GripVertical className="size-4" />
-          </span>
-        </PopoverAnchor>
-      )}
+      {opened &&
+        host &&
+        createPortal(
+          <PopoverAnchor asChild>
+            <span
+              aria-hidden
+              className={`${GRIP} absolute z-40 bg-raised text-ink-2`}
+              style={{ left: opened.left, top: opened.top }}
+            >
+              <GripVertical className="size-4" />
+            </span>
+          </PopoverAnchor>,
+          host,
+        )}
 
       <PopoverContent
         align="start"

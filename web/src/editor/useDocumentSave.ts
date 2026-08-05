@@ -22,6 +22,10 @@ export function useDocumentSave(plan: Plan, editor: () => Editor | null) {
   const [state, setState] = useState<SaveState>('idle')
   const latest = useRef(plan)
   latest.current = plan
+  // The revision the blocks in the editor were built from. plan.revision moves on every refetch,
+  // and this must not follow it: the document is only rebuilt when the view remounts, so tracking
+  // the newest number would hand a stale document a valid-looking claim on the server's state.
+  const documentRevision = useRef(plan.revision)
   const pending = useRef<JSONContent | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -31,8 +35,9 @@ export function useDocumentSave(plan: Plan, editor: () => Editor | null) {
     if (!doc) return
 
     setState('saving')
-    save.mutate(toWire(latest.current, doc), {
+    save.mutate(toWire(latest.current, doc, documentRevision.current), {
       onSuccess: (saved) => {
+        documentRevision.current = saved.revision
         const instance = editor()
         if (instance) syncIds(instance, saved)
         setState('idle')

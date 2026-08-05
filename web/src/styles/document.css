@@ -1,6 +1,13 @@
 /* Tailwind's Preflight flattens headings and margins, so the document restates its own rhythm.
    Measured against the owner's Notion screenshots — see docs/plan-editor.md §5b. */
 
+/* The drag handle is appended beside the editor and positioned absolutely, so it lands wherever
+   the nearest positioned ancestor is. Without this that ancestor sits outside the scroller and
+   the handle holds still while the document slides under it. */
+div:has(> .lm-doc) {
+  position: relative;
+}
+
 /* The gutter's mousemove only fires over the editor's own element, so the editable box reaches
    past the text on both sides and the padding puts the text back where it was. Without this the
    controls appear only over the words, not anywhere on their line. */

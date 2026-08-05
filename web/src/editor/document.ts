@@ -78,8 +78,14 @@ function nodeFor(block: PlanBlock): JSONContent {
   }
 }
 
-/** Back onto the wire, in document order — which is the order the server stores them in. */
-export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
+/**
+ * Back onto the wire, in document order — which is the order the server stores them in.
+ *
+ * `revision` is the one the open document was built from, never the newest the query has seen:
+ * the blocks in hand only ever matched that one, and claiming a later number would walk a stale
+ * document straight through the staleness check and delete whatever arrived in between.
+ */
+export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocumentBody {
   const blocks: DocumentBlock[] = []
   // Enter splits a block, and both halves briefly claim the same id until the save answers.
   const claimed = new Set<string>()
@@ -143,7 +149,7 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
   }
 
   return {
-    revision: plan.revision,
+    revision,
     title: plan.title,
     summary: plan.summary,
     language: plan.language,
