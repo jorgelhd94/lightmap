@@ -48,7 +48,8 @@
   color: var(--ink);
 }
 
-.lm-doc > :first-child {
+.lm-doc > :first-child,
+.lm-doc blockquote > :first-child {
   margin-top: 0;
 }
 
@@ -60,11 +61,18 @@
 .lm-doc a {
   color: var(--brand-hi);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in oklab, var(--brand-hi) 40%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 120ms;
+}
+
+.lm-doc a:hover {
+  text-decoration-color: var(--brand-hi);
 }
 
 .lm-doc code {
-  border-radius: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
   background: var(--sunken);
   padding: 0.1em 0.35em;
   font-family: var(--font-mono);
@@ -87,6 +95,16 @@
 
 .lm-doc ol {
   list-style: decimal;
+}
+
+/* The marker orients, the text is what is read, so the marker never competes with it. */
+.lm-doc li::marker {
+  color: var(--ink-3);
+  font-size: 0.9em;
+}
+
+.lm-doc li ul {
+  list-style: circle;
 }
 
 /* A nested list continues the one above it, so it opens no gap of its own. */
@@ -161,37 +179,44 @@
   text-decoration: line-through;
 }
 
+/* A rail on a panel, the shape a callout will use too — but neutral, because a quote carries
+   someone else's words and not a tone. The colour is what will tell the two apart. */
 .lm-doc blockquote {
-  margin-top: 0.75rem;
+  margin-top: 0.875rem;
   border-left: 3px solid var(--line-strong);
-  padding-left: 1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--sunken);
+  padding: 0.875rem 1.125rem;
   color: var(--ink-2);
 }
 
 .lm-doc pre {
-  margin-top: 0.75rem;
+  margin-top: 0.875rem;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--sunken);
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 1.125rem;
   font-family: var(--font-mono);
   font-size: 0.8125rem;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--ink);
+  tab-size: 2;
 }
 
-/* Inside a fence the padding and background belong to the block, not to every span. */
+/* Inside a fence the chip belongs to the block, not to every span. */
 .lm-doc pre code {
+  border: none;
   padding: 0;
   background: none;
   font-size: inherit;
 }
 
+/* It marks a turn in the document, so it is given room rather than weight. */
 .lm-doc hr {
-  margin: 1.75rem 0;
+  margin: 2.25rem 0;
   border: none;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-strong);
 }
 
 .lm-doc hr.ProseMirror-selectednode {

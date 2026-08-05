@@ -94,14 +94,10 @@ export function BlockGutter({ editor }: { editor: Editor }) {
 
   return (
     <Popover open={opened !== null} onOpenChange={(next) => !next && close()}>
-      <DragHandle
-        editor={editor}
-        className="lm-gutter"
-        onNodeChange={onNodeChange}
-        // One item is one block, so the grip has to reach inside a list. Without this it targets
-        // the list itself and Delete would take every item with it.
-        nested={{ allowedContainers: ['bulletList', 'orderedList', 'taskList'] }}
-      >
+      {/* Not `nested`: reaching inside a list costs the grip everywhere else — it stops appearing
+          on paragraphs and headings, and lands on the text of the item it points at. The gutter
+          belongs to the top-level block, so a list answers as one. */}
+      <DragHandle editor={editor} className="lm-gutter" onNodeChange={onNodeChange}>
         {/* The plugin puts this box's right edge on the text edge, so the gap has to live inside. */}
         <div className="flex items-center pr-2">
           <span aria-label="Block actions" className={GRIP} onClick={onGripClick}>
