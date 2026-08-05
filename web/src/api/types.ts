@@ -160,10 +160,14 @@ export interface DataModelPayload {
   notes?: string
 }
 
+export type FileChange = 'add' | 'modify' | 'delete'
+
 export interface FileTreeEntry {
   path: string
   kind?: 'file' | 'dir'
   note?: string
+  /** What happens to the file — what makes the tree a change rather than a listing. */
+  change?: FileChange
 }
 
 export interface FileTreePayload {

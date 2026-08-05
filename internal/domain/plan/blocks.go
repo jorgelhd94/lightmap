@@ -209,7 +209,12 @@ type fileTreeEntry struct {
 	Path string `json:"path"`
 	Kind string `json:"kind,omitempty"`
 	Note string `json:"note,omitempty"`
+	// What happens to the file. It is what makes a tree a change rather than a listing, and it
+	// says everything a file_map does with the path already in hand.
+	Change string `json:"change,omitempty"`
 }
+
+var fileChanges = map[string]bool{"add": true, "modify": true, "delete": true}
 
 type fileTreePayload struct {
 	Root    string          `json:"root,omitempty"`
@@ -582,6 +587,11 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 				return nil, newFieldError(fmt.Sprintf("entries[%d].kind", i), "must be \"file\" or \"dir\"", nil)
 			}
 			p.Entries[i].Note = strings.TrimSpace(p.Entries[i].Note)
+			p.Entries[i].Change = strings.ToLower(strings.TrimSpace(p.Entries[i].Change))
+			if p.Entries[i].Change != "" && !fileChanges[p.Entries[i].Change] {
+				return nil, newFieldError(fmt.Sprintf("entries[%d].change", i),
+					"must be \"add\", \"modify\" or \"delete\"", nil)
+			}
 		}
 		return encodePayload(p)
 

@@ -138,6 +138,9 @@ func renderBlockMarkdown(block Block) string {
 	return ""
 }
 
+// What happens to a file, in the two characters a tree can carry without a column of its own.
+var changeMarks = map[string]string{"add": "A ", "modify": "M ", "delete": "D "}
+
 var riskAlerts = map[Risk]string{RiskLow: "NOTE", RiskMedium: "WARNING", RiskHigh: "CAUTION"}
 
 var calloutAlerts = map[string]string{
@@ -254,22 +257,23 @@ func renderFileTree(p fileTreePayload) string {
 		indent = "  "
 	}
 
+	marked := make([]string, len(p.Entries))
 	width := 0
-	for _, entry := range p.Entries {
-		if entry.Note != "" && len(entry.Path) > width {
-			width = len(entry.Path)
+	for i, entry := range p.Entries {
+		marked[i] = changeMarks[entry.Change] + entry.Path
+		if entry.Kind == "dir" {
+			marked[i] += "/"
+		}
+		if entry.Note != "" && len(marked[i]) > width {
+			width = len(marked[i])
 		}
 	}
-	for _, entry := range p.Entries {
-		path := entry.Path
-		if entry.Kind == "dir" {
-			path += "/"
-		}
+	for i, entry := range p.Entries {
 		if entry.Note == "" {
-			lines = append(lines, indent+path)
+			lines = append(lines, indent+marked[i])
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s%-*s # %s", indent, width+1, path, entry.Note))
+		lines = append(lines, fmt.Sprintf("%s%-*s # %s", indent, width+1, marked[i], entry.Note))
 	}
 	return fence("text", strings.Join(lines, "\n"))
 }

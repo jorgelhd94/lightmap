@@ -253,6 +253,7 @@ func TestInvalidVisualBlockPayloadsAreRejected(t *testing.T) {
 		{"data model field without a type", BlockDataModel, `{"name":"users","fields":[{"name":"id"}]}`},
 		{"file tree without entries", BlockFileTree, `{"root":"internal","entries":[]}`},
 		{"file tree entry with an unknown kind", BlockFileTree, `{"entries":[{"path":"a","kind":"symlink"}]}`},
+		{"file tree entry with an unknown change", BlockFileTree, `{"entries":[{"path":"a","change":"rename"}]}`},
 		{"list item with an unknown marker", BlockListItem, `{"marker":"roman","text":"x"}`},
 		{"list item indented past the limit", BlockListItem, `{"text":"x","indent":9}`},
 		{"list item with a negative indent", BlockListItem, `{"text":"x","indent":-1}`},

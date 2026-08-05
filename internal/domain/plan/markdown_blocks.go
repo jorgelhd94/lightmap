@@ -344,6 +344,12 @@ func parseFileTree(body string) (json.RawMessage, error) {
 		}
 		path, note, _ := strings.Cut(strings.TrimSpace(line), " # ")
 		entry := fileTreeEntry{Path: strings.TrimSpace(path), Note: strings.TrimSpace(note), Kind: "file"}
+		for change, mark := range changeMarks {
+			if trimmed, found := strings.CutPrefix(entry.Path, mark); found {
+				entry.Path, entry.Change = trimmed, change
+				break
+			}
+		}
 		if trimmed, found := strings.CutSuffix(entry.Path, "/"); found {
 			entry.Path, entry.Kind = trimmed, "dir"
 		}

@@ -25,7 +25,7 @@ func everyBlockPlan(t *testing.T) *Plan {
 			blockOf(t, "b06", BlockFlowRef, `{"entry":"HandleFreeze","depth":2}`),
 			blockOf(t, "b07", BlockDataModel, `{"name":"accounts","fields":[{"name":"id","type":"uuid","pk":true},{"name":"owner","type":"uuid","fk":"users.id","notes":"dueño"}],"relations":[{"from":"accounts","to":"users","cardinality":"n:1","notes":"una cuenta"}],"notes":"Aditiva."}`),
 			blockOf(t, "b08", BlockAPIContract, `{"method":"PUT","route":"/accounts/{id}/frozen-balance","summary":"Fija la retención","status":"202","auth":true,"parameters":[{"name":"amount","in":"body","type":"int64","required":true,"description":"céntimos"}],"responses":[{"status":"202","description":"aceptado"},{"status":"409","description":"conflicto"}]}`),
-			blockOf(t, "b09", BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"el accessor"},{"path":"infra","kind":"dir"}]}`),
+			blockOf(t, "b09", BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"el accessor","change":"modify"},{"path":"domain/frozen.go","kind":"file","change":"add"},{"path":"legacy/retry.go","kind":"file","change":"delete"},{"path":"infra","kind":"dir"}]}`),
 			blockOf(t, "b10", BlockFileMap, `{"create":["a.go"],"modify":["b.go","c.go"],"delete":["d.go"]}`),
 			blockOf(t, "b11", BlockCode, `{"language":"go","filename":"account.go","content":"func (a *Account) Available() int64 {\n\treturn a.Balance - a.Frozen\n}","annotations":[{"line":2,"note":"aquí"}]}`),
 			blockOf(t, "b11a", BlockHeading, `{"level":2,"text":"El trabajo"}`),
