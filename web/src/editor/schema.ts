@@ -12,6 +12,7 @@ import { Paragraph } from '@tiptap/extension-paragraph'
 import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { Dropcursor, UndoRedo } from '@tiptap/extensions'
+import { Plugin } from '@tiptap/pm/state'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -96,14 +97,31 @@ export const TodoItem = TaskItem.extend({
   },
 }).configure({ nested: true })
 
+/**
+ * A plain click belongs to the caret — this is an editor, and a link you cannot get the cursor
+ * into is a link you cannot fix. Ctrl/Cmd is what asks to follow it instead.
+ */
+export const FollowableLink = Link.extend({
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() ?? []),
+      new Plugin({
+        props: {
+          handleClick(_view, _pos, event) {
+            if (!event.ctrlKey && !event.metaKey) return false
+            const href = (event.target as HTMLElement | null)?.closest('a')?.getAttribute('href')
+            if (!href) return false
+            window.open(href, '_blank', 'noopener,noreferrer')
+            return true
+          },
+        },
+      }),
+    ]
+  },
+}).configure({ openOnClick: false, autolink: true, linkOnPaste: true })
+
 /** Prose is markdown on the wire, and these are the five spans that survive the round trip. */
-export const marks = [
-  Bold,
-  Italic,
-  Strike,
-  Code,
-  Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
-]
+export const marks = [Bold, Italic, Strike, Code, FollowableLink]
 
 /** Where the block would land. `color: false` leaves the colour to the token in document.css. */
 export const DropIndicator = Dropcursor.configure({ color: false, width: 2, class: 'lm-drop' })

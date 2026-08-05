@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/react'
+import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Bold, Code, Italic, Link as LinkIcon, Strikethrough } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -20,6 +21,18 @@ const MARKS = [
  */
 export function SelectionToolbar({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState(false)
+
+  // Subscribed, not read at render: nothing re-renders this component when the selection moves,
+  // so asking the editor directly would leave every button showing the last selection's marks.
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      marks: MARKS.map((mark) => current.isActive(mark.name)),
+      levels: HEADING_LEVELS.map((level) => current.isActive('heading', { level })),
+      link: current.isActive('link'),
+      href: String(current.getAttributes('link').href ?? ''),
+    }),
+  })
 
   // Moving the selection is leaving the link behind, so the input never outlives what it was for.
   useEffect(() => {
@@ -47,7 +60,7 @@ export function SelectionToolbar({ editor }: { editor: Editor }) {
     >
       {linking ? (
         <LinkInput
-          href={String(editor.getAttributes('link').href ?? '')}
+          href={active.href}
           onSubmit={(href) => {
             editor.chain().focus().extendMarkRange('link').setLink({ href }).run()
             setLinking(false)
@@ -60,12 +73,12 @@ export function SelectionToolbar({ editor }: { editor: Editor }) {
         />
       ) : (
         <>
-          {MARKS.map((mark) => (
+          {MARKS.map((mark, index) => (
             <ToolbarButton
               key={mark.name}
               label={mark.label}
               icon={mark.icon}
-              active={editor.isActive(mark.name)}
+              active={active.marks[index]}
               onClick={() => editor.chain().focus().toggleMark(mark.name).run()}
             />
           ))}
@@ -77,7 +90,7 @@ export function SelectionToolbar({ editor }: { editor: Editor }) {
               key={level}
               label={`Heading ${index + 1}`}
               text={`H${index + 1}`}
-              active={editor.isActive('heading', { level })}
+              active={active.levels[index]}
               onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
             />
           ))}
@@ -87,7 +100,7 @@ export function SelectionToolbar({ editor }: { editor: Editor }) {
           <ToolbarButton
             label="Link"
             icon={LinkIcon}
-            active={editor.isActive('link')}
+            active={active.link}
             onClick={() => setLinking(true)}
           />
         </>
