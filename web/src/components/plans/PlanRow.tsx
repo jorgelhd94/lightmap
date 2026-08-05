@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
 import { PlanRowActions } from '@/components/plans/PlanRowActions'
-import { RiskBadge } from '@/components/plans/RiskBadge'
+import { AlertBadge } from '@/components/plans/AlertBadge'
 import { SignalPill } from '@/components/plans/SignalPill'
 import { StatusBadge } from '@/components/plans/StatusBadge'
 import { NEEDS_REVIEW, STATUS_META } from '@/lib/status'
@@ -73,8 +73,8 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
           className="border-brand/30 bg-brand-soft text-brand-hi"
         />
         {/* No risk block is no assessment, and an empty slot says that better than a "Low" badge. */}
-        {plan.highestRisk && (
-          <RiskBadge risk={plan.highestRisk} compact className="hidden md:inline-flex" />
+        {plan.alert && (
+          <AlertBadge tone={plan.alert} compact className="hidden md:inline-flex" />
         )}
       </div>
 

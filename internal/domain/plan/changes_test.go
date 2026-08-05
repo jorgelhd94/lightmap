@@ -22,7 +22,7 @@ func samplePlan() *Plan {
 		Summary:  "Summary",
 		Blocks: []Block{
 			{ID: "b1", Type: BlockNote, Position: 0, Payload: json.RawMessage(`{"text":"one"}`)},
-			{ID: "b2", Type: BlockRisk, Position: 1, Payload: json.RawMessage(`{"level":"low","text":"x"}`)},
+			{ID: "b2", Type: BlockCallout, Position: 1, Payload: json.RawMessage(`{"tone":"info","text":"x"}`)},
 			{ID: "b3", Type: BlockNote, Position: 2, Payload: json.RawMessage(`{"text":"plan level"}`)},
 		},
 	}
@@ -77,7 +77,7 @@ func TestDiffReportsAddedRemovedAndRetypedBlocks(t *testing.T) {
 
 	// A block that keeps its id keeps its comments, so a retype is one change, not a death and a birth.
 	retyped := onlyChange(t, diffOf(t, func(p *Plan) {
-		p.Blocks[1].Type = BlockCallout
+		p.Blocks[1].Type = BlockQuote
 	}))
 	if retyped.Kind != ChangeBlockRetyped || retyped.BlockID != "b2" {
 		t.Fatalf("expected b2 retyped, got %+v", retyped)

@@ -21,7 +21,7 @@ type planSummaryResponse struct {
 	BlockCount         int        `json:"blockCount"`
 	OpenQuestions      int        `json:"openQuestions"`
 	UnresolvedComments int        `json:"unresolvedComments"`
-	HighestRisk        string     `json:"highestRisk,omitempty"`
+	Alert              string     `json:"alert,omitempty"`
 	CreatedAt          time.Time  `json:"createdAt"`
 	UpdatedAt          time.Time  `json:"updatedAt"`
 	ArchivedAt         *time.Time `json:"archivedAt,omitempty"`
@@ -137,7 +137,7 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 			BlockCount:         s.BlockCount,
 			OpenQuestions:      s.OpenQuestions,
 			UnresolvedComments: s.UnresolvedComments,
-			HighestRisk:        riskOrEmpty(s.HighestRisk),
+			Alert:              orEmpty(s.Alert),
 			CreatedAt:          s.CreatedAt,
 			UpdatedAt:          s.UpdatedAt,
 			ArchivedAt:         s.ArchivedAt,
@@ -262,10 +262,10 @@ func emptyIfNil(values []string) []string {
 	return values
 }
 
-// An absent risk assessment is not a low one, so it renders as nothing rather than as "low".
-func riskOrEmpty(r *plan.Risk) string {
-	if r == nil {
+// A plan with nothing to warn about carries no tone at all, which is not the same as a quiet one.
+func orEmpty(value *string) string {
+	if value == nil {
 		return ""
 	}
-	return string(*r)
+	return *value
 }

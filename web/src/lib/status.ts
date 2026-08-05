@@ -5,13 +5,10 @@ import {
   Eye,
   MessageSquareWarning,
   PencilLine,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldQuestion,
   type LucideIcon,
 } from 'lucide-react'
 
-import type { PlanStatus, Risk } from '@/api/types'
+import type { PlanStatus } from '@/api/types'
 
 export interface StatusMeta {
   label: string
@@ -82,49 +79,3 @@ export const STATUS_ORDER: PlanStatus[] = [
 /** A plan in one of these is waiting on a person, not on the agent. */
 export const NEEDS_REVIEW: PlanStatus[] = ['in_review', 'changes_requested']
 
-export interface RiskMeta {
-  label: string
-  short: string
-  icon: LucideIcon
-  bar: string
-  chip: string
-  text: string
-  /** The rail down the side of the block and the panel behind it, as a callout wears them. */
-  rail: string
-  panel: string
-}
-
-export const RISK_META: Record<Risk, RiskMeta> = {
-  low: {
-    label: 'Low risk',
-    short: 'Low',
-    icon: ShieldCheck,
-    bar: 'bg-line-strong',
-    chip: 'border-line bg-sunken text-ink-3',
-    text: 'text-ink-3',
-    rail: 'border-l-line-strong',
-    panel: 'bg-sunken',
-  },
-  med: {
-    label: 'Medium risk',
-    short: 'Med',
-    icon: ShieldQuestion,
-    bar: 'bg-question',
-    chip: 'border-question/35 bg-question-soft text-question',
-    text: 'text-question',
-    rail: 'border-l-question',
-    panel: 'bg-question-soft',
-  },
-  high: {
-    label: 'High risk',
-    short: 'High',
-    icon: ShieldAlert,
-    bar: 'bg-danger',
-    chip: 'border-danger/35 bg-danger-soft text-danger',
-    text: 'text-danger',
-    rail: 'border-l-danger',
-    panel: 'bg-danger-soft',
-  },
-}
-
-export const RISK_RANK: Record<Risk, number> = { low: 0, med: 1, high: 2 }

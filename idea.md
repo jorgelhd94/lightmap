@@ -156,14 +156,14 @@ Block types (v1):
 
 - `heading` — names a part of the document: level 2 a section, level 3 a subsection. The outline derives from these and nothing else.
 - `open_question` — a decision the plan needs from the human. First-class, not a lost paragraph.
-- `flow_ref` — reference to a graph trace ("this modifies the flow POST /payments → ProcessPayment → Ledger.Commit"). The UI paints it on the map.
 - `api_contract` — affected endpoint/message: method, route, request/response.
 - `file_tree` — where the change lands: one entry per file with an add/modify/delete marker and a note, folders derived from the paths.
 - `data_model` — a schema: fields, keys, relations.
 - `diagram` / `code` / `diff` — Mermaid, an annotated snippet, a unified patch.
 - `list_item` — one item, never a whole list: the list is drawn from the run of consecutive items, so a reviewer can comment on a single bullet. `marker` is `bullet`, `ordered` or `todo`; `indent` nests.
 - `quote` / `divider` — words that are not the plan's own, and a rule between two parts of it.
-- `risk` / `note` / `callout` — targeted callouts.
+- `callout` — one line the reader must not miss, toned info / decision / warning / danger / success. A risk is a `danger` or `warning` callout; the plan's loudest one reaches the review queue.
+- `note` — everything that fits none of the above.
 
 Minimal example:
 
@@ -176,7 +176,6 @@ Minimal example:
     {"type": "file_tree",
      "payload": {"entries": [{"path": "internal/storage/idempotency.go", "change": "add"},
                              {"path": "internal/http/middleware.go", "change": "modify"}]}},
-    {"type": "flow_ref", "payload": {"entry": "POST /payments", "depth": 3}},
     {"type": "heading", "payload": {"level": 2, "text": "Open questions"}},
     {"type": "open_question",
      "payload": {"q": "Key TTL: 24h or configurable per client?"}}
@@ -323,7 +322,7 @@ block_refs(block_id, symbol_id, file_id)       -- anchors blocks to graph nodes
 `block_refs` is now the table that joins both worlds. Two consequences, both in its favour:
 
 - **It is the shape §7 actually wrote.** Step ids are author-given `s1`/`s2` and unique only inside a plan (`plan_steps PRIMARY KEY (plan_id, id)`), so §7's three-column table was underspecified — it would have had to be `step_refs(plan_id, step_id, …)`. Block ids are `id TEXT PRIMARY KEY`, globally unique. The three-column join only ever worked on blocks.
-- **It is derived from payloads, never authored.** No `refs` field is added to `Block`, and `MaxRefs` goes away with `Step.Refs`. The payloads already carry better anchors than `plan_steps.refs` ever did, with the verb attached: `file_tree.entries[].{path,change}`, `diff.filename`, `code.filename`, `api_contract.{method,route}` (an entry point in §6's sense), and `flow_ref.{entry,depth}`, which is an explicit graph anchor already. Against the richest seed plan, 5 of the 6 strings in `plan_steps.refs` are already recoverable from block payloads on the same step. Deriving keeps the rule already applied to `plan_changes` and the ReviewBrief — derived from structure, so no amount of prose can inflate it — and removes the failure where an agent rewrites a unit of work and forgets its `refs` list.
+- **It is derived from payloads, never authored.** No `refs` field is added to `Block`, and `MaxRefs` goes away with `Step.Refs`. The payloads already carry better anchors than `plan_steps.refs` ever did, with the verb attached: `file_tree.entries[].{path,change}`, `diff.filename`, `code.filename`, `api_contract.{method,route}` (an entry point in §6's sense). Against the richest seed plan, 5 of the 6 strings in `plan_steps.refs` are already recoverable from block payloads on the same step. Deriving keeps the rule already applied to `plan_changes` and the ReviewBrief — derived from structure, so no amount of prose can inflate it — and removes the failure where an agent rewrites a unit of work and forgets its `refs` list.
 
 **Does the one-graph-two-consumers thesis survive? Yes, and the join gets more precise, not less.** §1's invariant is *plan → graph node*; the step was the carrier of the anchor, never the thing anchored to. Of the four downstream consumers, exactly one ever read the anchor: the map overlay (§10 view 2). `impact_of` takes a symbol and returns symbols — it never read a ref. Drift reports are snapshot-to-snapshot and never involve a plan. The enforcement hook (§12) asks whether a session has an approved plan, via `plans.agent_session`, and nothing else.
 

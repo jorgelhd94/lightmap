@@ -17,7 +17,6 @@ const PROSE = new Set<BlockType>([
   'quote',
   'divider',
   'callout',
-  'risk',
 ])
 
 /**
@@ -32,7 +31,6 @@ export function emits(node: JSONContent): boolean {
       return true
     case 'blockquote':
     case 'callout':
-    case 'risk':
       return proseOf(node) !== ''
     // A block emptied to nothing is a block the reviewer backspaced away.
     case 'paragraph':
@@ -107,12 +105,6 @@ function nodeFor(block: PlanBlock): JSONContent {
         attrs: { blockId, tone: block.payload.tone, title: block.payload.title ?? '' },
         content: paragraphs(block.payload.text),
       }
-    case 'risk':
-      return {
-        type: 'risk',
-        attrs: { blockId, level: block.payload.level },
-        content: paragraphs(block.payload.text),
-      }
     case 'divider':
       return { type: 'horizontalRule', attrs: { blockId } }
     default:
@@ -178,9 +170,6 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
           title: String(node.attrs?.title ?? '').trim(),
           text: proseOf(node),
         })
-        break
-      case 'risk':
-        push(id, 'risk', { level: String(node.attrs?.level ?? 'med'), text: proseOf(node) })
         break
       case 'heading':
         push(id, 'heading', { level: inRange(node.attrs?.level), text: toMarkdown(node.content).trim() })

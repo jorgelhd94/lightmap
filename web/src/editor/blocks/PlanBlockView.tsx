@@ -4,7 +4,6 @@ import type { BlockType, PlanBlock } from '@/api/types'
 import { CodeBlock } from '@/editor/blocks/CodeBlock'
 import { DiffBlock } from '@/editor/blocks/DiffBlock'
 import { FileTreeBlock } from '@/editor/blocks/FileTreeBlock'
-import { FlowRefBlock } from '@/editor/blocks/FlowRefBlock'
 
 /**
  * Every block the reviewer reads but does not write. The agent authors these over MCP, so the
@@ -30,8 +29,6 @@ function render(kind: BlockType, payload: PlanBlock['payload']) {
       return <DiffBlock payload={payload as never} />
     case 'file_tree':
       return <FileTreeBlock payload={payload as never} />
-    case 'flow_ref':
-      return <FlowRefBlock payload={payload as never} />
     default:
       return <Pending kind={kind} />
   }

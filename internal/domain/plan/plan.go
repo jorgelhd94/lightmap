@@ -7,25 +7,6 @@ import (
 	"time"
 )
 
-type Risk string
-
-const (
-	RiskLow    Risk = "low"
-	RiskMedium Risk = "med"
-	RiskHigh   Risk = "high"
-)
-
-func AllRisks() []Risk { return []Risk{RiskLow, RiskMedium, RiskHigh} }
-
-func (r Risk) Validate() error {
-	switch r {
-	case RiskLow, RiskMedium, RiskHigh:
-		return nil
-	default:
-		return fmt.Errorf("unknown risk %q, expected one of low, med, high", string(r))
-	}
-}
-
 // IDMinter keeps identifier generation out of the domain while letting it mint block ids.
 type IDMinter func() string
 

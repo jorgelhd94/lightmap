@@ -6,13 +6,9 @@ export type PlanStatus =
   | 'done'
   | 'rejected'
 
-export type Risk = 'low' | 'med' | 'high'
-
 export type BlockType =
   | 'open_question'
-  | 'flow_ref'
   | 'api_contract'
-  | 'risk'
   | 'note'
   | 'diagram'
   | 'code'
@@ -30,11 +26,6 @@ export interface OpenQuestionPayload {
   options?: string[]
   recommended?: string
   answer?: string
-}
-
-export interface FlowRefPayload {
-  entry: string
-  depth: number
 }
 
 export interface ApiParameter {
@@ -76,11 +67,6 @@ export interface DataRelation {
   to: string
   cardinality: string
   notes?: string
-}
-
-export interface RiskPayload {
-  level: Risk
-  text: string
 }
 
 export interface NotePayload {
@@ -175,9 +161,7 @@ interface BlockBase {
 
 export type PlanBlock =
   | (BlockBase & { type: 'open_question'; payload: OpenQuestionPayload })
-  | (BlockBase & { type: 'flow_ref'; payload: FlowRefPayload })
   | (BlockBase & { type: 'api_contract'; payload: ApiContractPayload })
-  | (BlockBase & { type: 'risk'; payload: RiskPayload })
   | (BlockBase & { type: 'note'; payload: NotePayload })
   | (BlockBase & { type: 'diagram'; payload: DiagramPayload })
   | (BlockBase & { type: 'code'; payload: CodePayload })
@@ -275,8 +259,8 @@ export interface PlanSummary {
   blockCount: number
   openQuestions: number
   unresolvedComments: number
-  /** Absent when the plan states no risk at all, which must not be read as low. */
-  highestRisk?: Risk
+  /** The loudest warning or danger callout, if the plan has one. Absent is not 'quiet'. */
+  alert?: CalloutTone
   createdAt: string
   updatedAt: string
   archivedAt?: string
@@ -310,8 +294,3 @@ export const STATUS_LABELS: Record<PlanStatus, string> = {
   rejected: 'Rejected',
 }
 
-export const RISK_LABELS: Record<Risk, string> = {
-  low: 'Low risk',
-  med: 'Medium risk',
-  high: 'High risk',
-}

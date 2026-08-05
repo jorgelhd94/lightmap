@@ -34,13 +34,6 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 	case BlockDivider:
 		return encodePayload(dividerPayload{})
 
-	case BlockRisk:
-		title, text := splitAlert(body)
-		return encodePayload(riskPayload{
-			Level: Risk(strings.TrimSpace(strings.TrimPrefix(unbold(title), "Risk:"))),
-			Text:  text,
-		})
-
 	case BlockCallout:
 		title, text := splitAlert(body)
 		return encodePayload(calloutPayload{
@@ -77,8 +70,6 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 	case BlockFileTree:
 		return parseFileTree(body)
 
-	case BlockFlowRef:
-		return parseFlowRef(body)
 	}
 	return nil, newFieldError("type", "unknown block type "+string(kind), nil)
 }
@@ -331,15 +322,6 @@ func parseFileTree(body string) (json.RawMessage, error) {
 			entry.Path, entry.Kind = trimmed, "dir"
 		}
 		p.Entries = append(p.Entries, entry)
-	}
-	return encodePayload(p)
-}
-
-func parseFlowRef(body string) (json.RawMessage, error) {
-	entry, depth, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(body), "Flow from "), ", depth ")
-	p := flowRefPayload{Entry: strings.Trim(strings.TrimSpace(entry), "`")}
-	if parsed, err := strconv.Atoi(strings.TrimSpace(depth)); err == nil {
-		p.Depth = &parsed
 	}
 	return encodePayload(p)
 }

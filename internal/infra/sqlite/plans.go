@@ -199,10 +199,14 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		       (SELECT COUNT(*) FROM plan_blocks b WHERE b.plan_id = p.id),
 		       (SELECT COUNT(*) FROM plan_blocks b WHERE b.plan_id = p.id AND b.type = 'open_question'),
 		       (SELECT COUNT(*) FROM comments c WHERE c.plan_id = p.id AND c.resolved = 0),
-		       (SELECT json_extract(b.payload, '$.level') FROM plan_blocks b
-		        WHERE b.plan_id = p.id AND b.type = 'risk'
-		        ORDER BY CASE json_extract(b.payload, '$.level')
-		                 WHEN 'high' THEN 3 WHEN 'med' THEN 2 ELSE 1 END DESC LIMIT 1),
+		       -- The loudest callout in the plan, so a row can say "this one bites" unopened.
+		       -- Only the two tones that warn about something qualify; info, decision and
+		       -- success are not alarms and must not colour the queue.
+		       (SELECT json_extract(b.payload, '$.tone') FROM plan_blocks b
+		        WHERE b.plan_id = p.id AND b.type = 'callout'
+		          AND json_extract(b.payload, '$.tone') IN ('danger', 'warning')
+		        ORDER BY CASE json_extract(b.payload, '$.tone')
+		                 WHEN 'danger' THEN 2 ELSE 1 END DESC LIMIT 1),
 		       p.created_at, p.updated_at, p.archived_at
 		FROM plans p
 		JOIN sources s ON s.id = p.source_id
@@ -220,13 +224,13 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		var (
 			s          app.PlanSummary
 			status     string
-			risk       sql.NullString
+			alert      sql.NullString
 			createdAt  string
 			updatedAt  string
 			archivedAt sql.NullString
 		)
 		if err := rows.Scan(&s.ID, &s.SourceID, &s.SourceName, &s.Title, &status, &s.CreatedBy,
-			&s.CreatedByName, &s.BlockCount, &s.OpenQuestions, &s.UnresolvedComments, &risk,
+			&s.CreatedByName, &s.BlockCount, &s.OpenQuestions, &s.UnresolvedComments, &alert,
 			&createdAt, &updatedAt, &archivedAt); err != nil {
 			return nil, err
 		}
@@ -234,9 +238,9 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 			return nil, err
 		}
 		s.Status = plan.Status(status)
-		if risk.Valid {
-			level := plan.Risk(risk.String)
-			s.HighestRisk = &level
+		if alert.Valid {
+			tone := alert.String
+			s.Alert = &tone
 		}
 		if s.CreatedAt, err = parseTime(createdAt); err != nil {
 			return nil, err

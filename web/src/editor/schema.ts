@@ -16,7 +16,6 @@ import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { PlanBlockView } from '@/editor/blocks/PlanBlockView'
 import { CalloutView } from '@/editor/nodeviews/CalloutView'
-import { RiskView } from '@/editor/nodeviews/RiskView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -77,9 +76,8 @@ export const DividerBlock = HorizontalRule.extend({
 })
 
 /**
- * The two blocks whose classification is part of what they say — a callout's tone, a risk's
- * level. Both are a rail over paragraphs, and both hand their chrome to a React node view so the
- * classification can be changed in place rather than being read-only decoration.
+ * A callout is a rail over paragraphs whose tone is part of what it says, so its chrome lives in
+ * a React node view and the tone can be changed in place rather than read as decoration.
  */
 const railBlock = (name: string, attrs: Record<string, { default: string }>) => ({
   name,
@@ -96,13 +94,6 @@ export const CalloutBlock = Node.create({
   ...railBlock('callout', { tone: { default: 'info' }, title: { default: '' } }),
   addNodeView() {
     return ReactNodeViewRenderer(CalloutView)
-  },
-})
-
-export const RiskBlock = Node.create({
-  ...railBlock('risk', { level: { default: 'med' } }),
-  addNodeView() {
-    return ReactNodeViewRenderer(RiskView)
   },
 })
 
@@ -216,7 +207,6 @@ export const planSchema = [
   QuoteBlock,
   DividerBlock,
   CalloutBlock,
-  RiskBlock,
   ReadOnlyBlock,
   BulletItems,
   OrderedItems,

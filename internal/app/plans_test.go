@@ -285,7 +285,7 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 		Title:    "Freeze part of the balance",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"the field is frozen_balance"}`)},
-			{Type: plan.BlockRisk, Payload: json.RawMessage(`{"level":"med","text":"concurrent payouts"}`)},
+			{Type: plan.BlockCallout, Payload: json.RawMessage(`{"tone":"warning","text":"concurrent payouts"}`)},
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"first"}`)},
 		},
 		CreatedBy: "u-agent",

@@ -102,12 +102,8 @@ func runSeed(args []string) error {
 				Payload: json.RawMessage(`{"filename":"internal/http/routes.go","patch":"@@ -42,7 +42,9 @@ func Routes(deps Deps) http.Handler {\n \tr := chi.NewRouter()\n \tr.Use(middleware.RequestID)\n \n-\tr.Post(\"/payments\", deps.Payments.Create)\n+\tr.Route(\"/payments\", func(r chi.Router) {\n+\t\tr.Use(Idempotency(deps.Keys))\n+\t\tr.Post(\"/\", deps.Payments.Create)\n+\t})\n \n \treturn r\n }"}`),
 			},
 			{
-				Type:    plan.BlockFlowRef,
-				Payload: json.RawMessage(`{"entry":"POST /payments","depth":3}`),
-			},
-			{
-				Type:    plan.BlockRisk,
-				Payload: json.RawMessage(`{"level":"high","text":"A wrong key comparison turns a retry into a second charge."}`),
+				Type:    plan.BlockCallout,
+				Payload: json.RawMessage(`{"tone":"danger","title":"Lo que puede salir mal","text":"Una comparación de clave equivocada convierte un reintento en un segundo cobro."}`),
 			},
 			{
 				Type:    plan.BlockHeading,
@@ -170,7 +166,18 @@ func runSeed(args []string) error {
 
 	approved, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
 		SourceID:     src.ID,
-		Title:        "Raise the webhook delivery timeout to 30s",
+		Title:   "Raise the webhook delivery timeout to 30s",
+		Summary: "Slow receivers time out at 10s and the delivery is recorded as failed.",
+		Blocks: []plan.BlockDraft{
+			{
+				Type:    plan.BlockCallout,
+				Payload: json.RawMessage(`{"tone":"warning","title":"One number, one file","text":"A longer timeout holds a worker for longer. 30s is the receiver's own ceiling, not a guess."}`),
+			},
+			{
+				Type:    plan.BlockFileTree,
+				Payload: json.RawMessage(`{"root":"internal/webhooks","entries":[{"path":"client.go","change":"modify","note":"the http.Client timeout"}]}`),
+			},
+		},
 		CreatedBy:    agent.ID,
 		AgentSession: "seed-session",
 		Publish:      true,

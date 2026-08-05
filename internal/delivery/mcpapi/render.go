@@ -59,16 +59,12 @@ func renderBlock(b plan.Block) string {
 			return fmt.Sprintf("[%s] open_question: %s -> %s", b.ID, text(fields["q"]), answer)
 		}
 		return fmt.Sprintf("[%s] open_question: %s", b.ID, text(fields["q"]))
-	case plan.BlockFlowRef:
-		return fmt.Sprintf("[%s] flow_ref: %s depth=%s", b.ID, text(fields["entry"]), text(fields["depth"]))
 	case plan.BlockAPIContract:
 		contract := fmt.Sprintf("[%s] api_contract: %s %s", b.ID, text(fields["method"]), text(fields["route"]))
 		if status := text(fields["status"]); status != "" {
 			contract += " -> " + status
 		}
 		return contract
-	case plan.BlockRisk:
-		return fmt.Sprintf("[%s] risk(%s): %s", b.ID, text(fields["level"]), text(fields["text"]))
 	case plan.BlockCallout:
 		return fmt.Sprintf("[%s] callout(%s): %s", b.ID, text(fields["tone"]),
 			summarize(text(fields["title"]), text(fields["text"])))

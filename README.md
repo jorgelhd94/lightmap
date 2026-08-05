@@ -22,19 +22,17 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   Deleting is refused on anything that was not archived first, so the one destructive action in
   the product takes two deliberate steps.
 - **The review queue** — a sidebar of plans with a ⌘K palette, filters by source and status, and
-  per-row signals: block count, open questions, unresolved comments and the highest risk the plan
-  states. Dark theme throughout, fonts in the binary, nothing fetched from a CDN.
+  per-row signals: block count, open questions, unresolved comments, and the loudest warning or
+  danger callout the plan carries. Dark theme throughout, fonts in the binary, nothing from a CDN.
 
 **The plan view is being rebuilt from zero.** A person edits the prose — `note`, `heading`, lists,
-`quote`, `divider`, `callout` and `risk`, with bold, italic, strike, inline code and links stored
+`quote`, `divider` and `callout`, with bold, italic, strike, inline code and links stored
 as markdown inside the prose fields, the form the agent already writes. Everything else the agent
-authors over MCP and the UI only draws: `code`, `diff`, `file_tree` and `flow_ref` have renderers,
+authors over MCP and the UI only draws: `code`, `diff` and `file_tree` have renderers,
 the rest show a placeholder until they do. **No block is ever lost** — a type with no renderer
-still round-trips its payload untouched, so a save returns the document exactly as it arrived. Everything on the page is editable,
-which means a block of any other type is left out of the document and dropped by the next save.
-Renderers are being added one type at a time; until they are, do not open a plan you care about. Whole-document saves are guarded by a revision number: a write
-against a document someone else has since changed is refused with a 409 rather than silently
-overwriting it.
+still round-trips its payload untouched, so a save returns the document exactly as it arrived.
+Whole-document saves are guarded by a revision number: a write against a document someone else
+has since changed is refused with a 409 rather than silently overwriting it.
 - **The plan is in the reviewer's language.** The agent infers it from the conversation and
   stores a BCP 47 tag on the plan; the UI marks it and sets `lang` on the document. Prose
   follows the reviewer, identifiers never do — paths, symbols, routes and field names stay as
@@ -57,9 +55,10 @@ it. Do not put this on a network. Real authentication arrives with the GitHub Ap
 | `code` | A snippet with a filename, a language and optional per-line annotations |
 | `diff` | A unified diff, rendered with added and removed lines coloured |
 | `file_tree` | Where the change lands: a tree with an add/modify/delete badge and a note per file |
-| `flow_ref` | The call-graph flow the change touches (lights up with the code map) |
 | `heading` | Names a part of the document; level 2 is a section, 3 a subsection |
-| `risk` | A targeted risk callout |
+| `list_item` | One item of a list; consecutive items are drawn as one |
+| `quote` | Words that are not the plan's own |
+| `divider` | A rule where the document turns to something else |
 | `note` | A plain note |
 
 Blocks are typed JSON validated against the domain, never MDX and never agent-authored HTML —
@@ -197,6 +196,6 @@ See [TODO.md](TODO.md) for the full list with context. The headlines:
   acts as `LIGHTMAP_LOCAL_USER` and MCP as `LIGHTMAP_AGENT_USER`. Keep the port on loopback.
   The GitHub App is what makes this multi-user.
 - **The code map**: indexer, call graph, dead code, `trace_flow`/`impact_of` and the rest of the
-  graph tool family. `flow_ref` blocks record the intent and will light up when it arrives.
+  graph tool family.
 - **The enforcement hook** that blocks edits without an approved plan.
 - Sources are placeholders; nothing is cloned or watched yet.

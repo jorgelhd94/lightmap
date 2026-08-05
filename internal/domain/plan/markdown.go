@@ -66,10 +66,6 @@ func renderBlockMarkdown(block Block) string {
 	case BlockDivider:
 		return "---"
 
-	case BlockRisk:
-		p := payloadOf[riskPayload](block)
-		return alert(riskAlerts[p.Level], fmt.Sprintf("**Risk: %s**", p.Level), p.Text)
-
 	case BlockCallout:
 		p := payloadOf[calloutPayload](block)
 		title := ""
@@ -114,21 +110,12 @@ func renderBlockMarkdown(block Block) string {
 	case BlockFileTree:
 		return renderFileTree(payloadOf[fileTreePayload](block))
 
-	case BlockFlowRef:
-		p := payloadOf[flowRefPayload](block)
-		depth := DefaultFlowDepth
-		if p.Depth != nil {
-			depth = *p.Depth
-		}
-		return fmt.Sprintf("Flow from `%s`, depth %d", p.Entry, depth)
 	}
 	return ""
 }
 
 // What happens to a file, in the two characters a tree can carry without a column of its own.
 var changeMarks = map[string]string{"add": "A ", "modify": "M ", "delete": "D "}
-
-var riskAlerts = map[Risk]string{RiskLow: "NOTE", RiskMedium: "WARNING", RiskHigh: "CAUTION"}
 
 var calloutAlerts = map[string]string{
 	"info": "NOTE", "decision": "IMPORTANT", "warning": "WARNING", "danger": "CAUTION", "success": "TIP",

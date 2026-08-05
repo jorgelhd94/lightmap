@@ -20,9 +20,7 @@ func everyBlockPlan(t *testing.T) *Plan {
 			blockOf(t, "b01", BlockOpenQuestion, `{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No","answer":"No, por ahora"}`),
 			blockOf(t, "b02", BlockCallout, `{"tone":"decision","title":"Una columna","text":"Escalar en accounts.\n\nSegundo párrafo del callout."}`),
 			blockOf(t, "b03", BlockNote, `{"text":"Migración aditiva, sin backfill."}`),
-			blockOf(t, "b04", BlockRisk, `{"level":"high","text":"Dos payouts concurrentes."}`),
 			blockOf(t, "b05", BlockDiagram, `{"source":"flowchart TD\n  A[\"uno\"] --> B[\"dos\"]","caption":"El flujo"}`),
-			blockOf(t, "b06", BlockFlowRef, `{"entry":"HandleFreeze","depth":2}`),
 			blockOf(t, "b07", BlockDataModel, `{"name":"accounts","fields":[{"name":"id","type":"uuid","pk":true},{"name":"owner","type":"uuid","fk":"users.id","notes":"dueño"}],"relations":[{"from":"accounts","to":"users","cardinality":"n:1","notes":"una cuenta"}],"notes":"Aditiva."}`),
 			blockOf(t, "b08", BlockAPIContract, `{"method":"PUT","route":"/accounts/{id}/frozen-balance","summary":"Fija la retención","status":"202","auth":true,"parameters":[{"name":"amount","in":"body","type":"int64","required":true,"description":"céntimos"}],"responses":[{"status":"202","description":"aceptado"},{"status":"409","description":"conflicto"}]}`),
 			blockOf(t, "b09", BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"el accessor","change":"modify"},{"path":"domain/frozen.go","kind":"file","change":"add"},{"path":"legacy/retry.go","kind":"file","change":"delete"},{"path":"infra","kind":"dir"}]}`),
@@ -36,7 +34,6 @@ func everyBlockPlan(t *testing.T) *Plan {
 			blockOf(t, "b11g", BlockDivider, `{}`),
 			blockOf(t, "b12", BlockDiff, `{"filename":"schema.sql","patch":"@@ -1 +1,2 @@\n col1\n+col2"}`),
 			blockOf(t, "b13", BlockNote, `{"text":"Nota del paso uno."}`),
-			blockOf(t, "b14", BlockRisk, `{"level":"low","text":"Riesgo del paso dos."}`),
 		},
 	}
 }

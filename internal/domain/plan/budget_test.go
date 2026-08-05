@@ -41,11 +41,8 @@ func TestAHeadingIsALabelNotASentence(t *testing.T) {
 func TestProseBlocksAreBudgetedAndPointAtStructure(t *testing.T) {
 	essay, _ := json.Marshal(map[string]string{"text": strings.Repeat("a", MaxProseLen+1)})
 
-	for _, kind := range []BlockType{BlockNote, BlockRisk, BlockCallout} {
+	for _, kind := range []BlockType{BlockNote, BlockQuote, BlockCallout} {
 		payload := essay
-		if kind == BlockRisk {
-			payload, _ = json.Marshal(map[string]string{"level": "low", "text": strings.Repeat("a", MaxProseLen+1)})
-		}
 		if kind == BlockCallout {
 			payload, _ = json.Marshal(map[string]string{"tone": "info", "text": strings.Repeat("a", MaxProseLen+1)})
 		}

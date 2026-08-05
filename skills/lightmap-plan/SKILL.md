@@ -90,7 +90,7 @@ asymmetry is the whole design: saying more is allowed, saying it as paragraphs i
 | `title` | One line naming the change | 200 characters |
 | `summary` | 2–3 sentences: the problem, then the outcome | 500 characters |
 | `heading` text | A label, not a sentence | 80 characters |
-| `note`, `quote`, `list_item`, `risk`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
+| `note`, `quote`, `list_item`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
 
 Do not write to the limit. The limit is where `create_plan` starts refusing you, not a target —
 a plan that hits every ceiling is exactly the wall of text nobody reads.
@@ -132,14 +132,13 @@ never write one into prose — name the heading instead.
 |---|---|
 | `heading` | The name of a part of the document. Level 2 for a section, 3 under it. |
 | `open_question` | A decision you need from them. Give `options` and mark the one you `recommend`. |
-| `callout` | One line they must not miss. `decision` for the direction you committed to, `warning` for scope you cut. |
+| `callout` | One line they must not miss, and how a risk is stated. `danger` for what could lose money, auth or data; `warning` for scope you cut; `decision` for the direction you committed to. The plan's loudest one shows in the review queue. |
 | `diagram` | Mermaid. Architecture, sequence, data flow. Renders hand-drawn. |
 | `data_model` | A schema. Real column names, `pk`/`fk`, `relations`. |
 | `api_contract` | An endpoint. Method, route, `parameters`, `responses`, `auth`. |
 | `code` | A snippet of what you will write, with `annotations` on the lines that matter. |
 | `diff` | A unified diff when the change is small and precise. |
 | `file_tree` | Where it lands. One entry per file with `change` set to add, modify or delete; the folders are derived from the paths. |
-| `risk` | A specific way this goes wrong, not a generic caveat. Set `level` honestly — `high` on the one thing that touches money, auth or data loss is worth more than `high` on everything. |
 | `list_item` | Points that only make sense as a series. One block per item — send them consecutively and the list is drawn around them. `marker` is `bullet`, `ordered` or `todo`, `indent` nests up to 5. Never number an ordered item yourself. |
 | `quote` | Words that are not yours: an excerpt from an issue, a spec, the user. |
 | `divider` | A rule where the document turns to something else. A heading usually says it better. |
@@ -166,7 +165,7 @@ the matching BCP 47 tag (`es`, `pt-BR`, …). Honour an explicit request for ano
 The line runs between prose and identifiers:
 
 - **Follows the reviewer:** title, summary, heading text, and the text inside `note`, `quote`,
-  `list_item`, `risk`, `callout`, `open_question`, captions.
+  `list_item`, `callout`, `open_question`, captions.
 - **Never translated:** file paths, symbol names, block ids, HTTP methods and routes,
   `data_model` field names, `api_contract` parameter names, and the contents of `code`
   and `diff` blocks.

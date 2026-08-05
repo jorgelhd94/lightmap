@@ -11,7 +11,7 @@ func draftFromDoc() Draft {
 		Title:    "Add idempotency to POST /payments",
 		Blocks: []BlockDraft{
 			{Type: BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable per client?"}`)},
-			{Type: BlockFlowRef, Payload: json.RawMessage(`{"entry":"POST /payments","depth":3}`)},
+			{Type: BlockCallout, Payload: json.RawMessage(`{"text":"El reintento no debe cobrar dos veces."}`)},
 		},
 	}
 }
@@ -88,7 +88,7 @@ func TestInvalidBlockPayloadFailsTheWholeDraft(t *testing.T) {
 func TestValidateNormalizesInPlace(t *testing.T) {
 	d := draftFromDoc()
 	d.Title = "  Add idempotency  "
-	d.Blocks[1].Payload = json.RawMessage(`{"entry":"POST /payments"}`)
+	d.Blocks[1].Payload = json.RawMessage(`{"text":"El reintento no debe cobrar dos veces."}`)
 
 	if err := d.Validate(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -97,12 +97,12 @@ func TestValidateNormalizesInPlace(t *testing.T) {
 		t.Errorf("title not trimmed: %q", d.Title)
 	}
 
-	var flow map[string]any
-	if err := json.Unmarshal(d.Blocks[1].Payload, &flow); err != nil {
+	var callout map[string]any
+	if err := json.Unmarshal(d.Blocks[1].Payload, &callout); err != nil {
 		t.Fatalf("payload not normalized: %v", err)
 	}
-	if flow["depth"] != float64(DefaultFlowDepth) {
-		t.Errorf("depth not defaulted: %#v", flow["depth"])
+	if callout["tone"] != "info" {
+		t.Errorf("tone not defaulted: %#v", callout["tone"])
 	}
 }
 

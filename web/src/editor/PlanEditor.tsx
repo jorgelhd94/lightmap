@@ -32,7 +32,6 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
           if (node.type.name === 'heading') return 'Heading'
           const around = current.state.selection.$from.node(-1)?.type.name
           if (around === 'callout') return 'The one thing they must not miss'
-          if (around === 'risk') return 'A specific way this goes wrong'
           // Inside a list or a quote the hint is noise: the block is already the one you chose.
           return current.state.selection.$from.depth > 1 ? '' : "Type '/' for commands…"
         },

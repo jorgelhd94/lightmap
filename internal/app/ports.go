@@ -39,7 +39,8 @@ type PlanSummary struct {
 	OpenQuestions      int
 	UnresolvedComments int
 	// nil when the plan states no risk at all: an absent assessment must not read as low.
-	HighestRisk *plan.Risk
+	// The loudest warning or danger callout in the plan, if it has one.
+	Alert *string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	ArchivedAt  *time.Time

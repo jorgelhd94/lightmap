@@ -12,9 +12,7 @@ type BlockType string
 
 const (
 	BlockOpenQuestion BlockType = "open_question"
-	BlockFlowRef      BlockType = "flow_ref"
 	BlockAPIContract  BlockType = "api_contract"
-	BlockRisk         BlockType = "risk"
 	BlockNote         BlockType = "note"
 	BlockDiagram      BlockType = "diagram"
 	BlockCode         BlockType = "code"
@@ -48,11 +46,8 @@ var calloutTones = map[string]bool{
 var parameterLocations = map[string]bool{
 	"body": true, "query": true, "path": true, "header": true, "cookie": true,
 }
-
 const (
-	DefaultFlowDepth = 3
-	MaxFlowDepth     = 10
-	MaxTextLen       = 4000
+	MaxTextLen = 4000
 
 	// A reviewer scans rather than reads, so prose carries a budget and structure does not.
 	MaxProseLen    = 900
@@ -64,7 +59,7 @@ const (
 
 func AllBlockTypes() []BlockType {
 	return []BlockType{
-		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockRisk, BlockNote,
+		BlockOpenQuestion, BlockAPIContract, BlockNote,
 		BlockDiagram, BlockCode, BlockDiff, BlockDataModel, BlockFileTree, BlockCallout,
 		BlockHeading, BlockListItem, BlockQuote, BlockDivider,
 	}
@@ -80,11 +75,6 @@ type openQuestionPayload struct {
 	Options     []string `json:"options,omitempty"`
 	Recommended string   `json:"recommended,omitempty"`
 	Answer      string   `json:"answer,omitempty"`
-}
-
-type flowRefPayload struct {
-	Entry string `json:"entry"`
-	Depth *int   `json:"depth,omitempty"`
 }
 
 type apiParameter struct {
@@ -129,11 +119,6 @@ type dataRelation struct {
 	To          string `json:"to"`
 	Cardinality string `json:"cardinality"`
 	Notes       string `json:"notes,omitempty"`
-}
-
-type riskPayload struct {
-	Level Risk   `json:"level"`
-	Text  string `json:"text"`
 }
 
 type notePayload struct {
@@ -233,25 +218,6 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		p.Answer = strings.TrimSpace(p.Answer)
 		return encodePayload(p)
 
-	case BlockFlowRef:
-		p, err := decodePayload[flowRefPayload](raw)
-		if err != nil {
-			return nil, err
-		}
-		p.Entry = strings.TrimSpace(p.Entry)
-		if err := requireText("entry", p.Entry); err != nil {
-			return nil, err
-		}
-		depth := DefaultFlowDepth
-		if p.Depth != nil {
-			depth = *p.Depth
-		}
-		if depth < 1 || depth > MaxFlowDepth {
-			return nil, newFieldError("depth", fmt.Sprintf("must be between 1 and %d", MaxFlowDepth), nil)
-		}
-		p.Depth = &depth
-		return encodePayload(p)
-
 	case BlockAPIContract:
 		p, err := decodePayload[apiContractPayload](raw)
 		if err != nil {
@@ -346,20 +312,6 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, newFieldError("tone", "must be info, decision, warning, danger or success", nil)
 		}
 		p.Title = strings.TrimSpace(p.Title)
-		p.Text = strings.TrimSpace(p.Text)
-		if err := requireProse("text", p.Text); err != nil {
-			return nil, err
-		}
-		return encodePayload(p)
-
-	case BlockRisk:
-		p, err := decodePayload[riskPayload](raw)
-		if err != nil {
-			return nil, err
-		}
-		if err := p.Level.Validate(); err != nil {
-			return nil, newFieldError("level", err.Error(), err)
-		}
 		p.Text = strings.TrimSpace(p.Text)
 		if err := requireProse("text", p.Text); err != nil {
 			return nil, err

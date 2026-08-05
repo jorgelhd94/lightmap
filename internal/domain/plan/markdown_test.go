@@ -74,8 +74,8 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 		want    []string
 	}{
 		{BlockNote, `{"text":"Una nota."}`, []string{"Una nota."}},
-		{BlockRisk, `{"level":"high","text":"Dos payouts concurrentes."}`, []string{
-			"> [!CAUTION]", "> **Risk: high**", "> Dos payouts concurrentes."}},
+		{BlockCallout, `{"tone":"danger","title":"Lo que puede salir mal","text":"Dos payouts concurrentes."}`, []string{
+			"> [!CAUTION]", "> **Lo que puede salir mal**", "> Dos payouts concurrentes."}},
 		{BlockCallout, `{"tone":"decision","title":"Elegido","text":"Columna nueva."}`, []string{
 			"> [!IMPORTANT]", "> **Elegido**", "> Columna nueva."}},
 		{BlockCallout, `{"tone":"warning","text":"Fuera de alcance."}`, []string{
@@ -102,7 +102,6 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 			"| 202 | aceptado |"}},
 		{BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"aquí","change":"modify"},{"path":"infra","kind":"dir"}]}`, []string{
 			"```text", "internal/", "  M domain/account.go  # aquí", "  infra/", "```"}},
-		{BlockFlowRef, `{"entry":"HandleFreeze","depth":2}`, []string{"Flow from `HandleFreeze`, depth 2"}},
 		{BlockOpenQuestion, `{"q":"¿A o B?","options":["A","B"],"recommended":"A","answer":"B, por coste"}`, []string{
 			"> [!IMPORTANT]", "> **¿A o B?**", "> - A _(recommended)_", "> - B", "> **Answer:** B, por coste"}},
 	}

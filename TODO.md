@@ -141,7 +141,6 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
 - Blocks carry no refs field. `block_refs` is derived from block payloads — the paths in a
   `file_tree`, the route in an `api_contract` — and that table is what lets the UI paint a plan
   onto the map (§16.2).
-- `flow_ref` blocks already store and render the intent; they light up when this exists.
 - When the indexer lands, the final Docker stage must move from `alpine` back to
   `golang:1.x-alpine`: `go/packages` type-checks and needs the toolchain at runtime.
   There is a comment marking the spot in the [Dockerfile](Dockerfile).

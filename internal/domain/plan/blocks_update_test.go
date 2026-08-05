@@ -14,7 +14,7 @@ func editable() *Plan {
 	p.Blocks = []Block{
 		{ID: "b1", Type: BlockNote, Payload: json.RawMessage(`{"text":"first of all"}`)},
 		{ID: "b2", Type: BlockNote, Payload: json.RawMessage(`{"text":"first"}`)},
-		{ID: "b3", Type: BlockRisk, Payload: json.RawMessage(`{"level":"low","text":"second"}`)},
+		{ID: "b3", Type: BlockCallout, Payload: json.RawMessage(`{"tone":"info","text":"second"}`)},
 		{ID: "b4", Type: BlockNote, Payload: json.RawMessage(`{"text":"third"}`)},
 	}
 	return p
@@ -40,7 +40,7 @@ func TestUpdateBlocksEditsPayloadInPlace(t *testing.T) {
 	p := editable()
 
 	err := p.UpdateBlocks(BlockPatch{
-		Edit: []BlockEdit{{BlockID: "b3", Payload: json.RawMessage(`{"level":"high","text":"rewritten"}`)}},
+		Edit: []BlockEdit{{BlockID: "b3", Payload: json.RawMessage(`{"tone":"danger","text":"rewritten"}`)}},
 	}, mintedIDs(), time.Unix(10, 0))
 	if err != nil {
 		t.Fatalf("UpdateBlocks: %v", err)
