@@ -1,43 +1,24 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { DocumentBlock, PlanDocumentBody } from '@/api/client'
-import type { BlockType, FileTreeEntry, Plan, PlanBlock } from '@/api/types'
+import type { BlockType, Plan, PlanBlock } from '@/api/types'
 import { isListContainer, listNodes, listRows, MAX_INDENT, type ListRow } from '@/editor/lists'
 import { fromMarkdown, toMarkdown } from '@/editor/markdownInline'
 
 /**
- * The kinds this editor owns. A block of any other type has no renderer yet, so it is not put
- * into the document — and since a save writes the whole document, it does not survive one.
+ * The kinds a person edits. Everything else is the agent's to write, so it rides through the
+ * document in a `planBlock` with its payload untouched and comes back out exactly as it went in —
+ * which is why a block type with no renderer is still safe to open.
  */
-const EDITABLE = new Set<BlockType>([
+const PROSE = new Set<BlockType>([
   'note',
   'heading',
   'list_item',
   'quote',
   'divider',
-  'code',
   'callout',
   'risk',
-  'file_map',
-  'file_tree',
-  'flow_ref',
-  'diff',
 ])
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : []
-
-const treeEntries = (value: unknown): FileTreeEntry[] =>
-  Array.isArray(value)
-    ? value
-        .map((entry) => entry as FileTreeEntry)
-        .map((entry) => ({
-          path: String(entry?.path ?? '').trim(),
-          kind: entry?.kind === 'dir' ? ('dir' as const) : ('file' as const),
-          note: String(entry?.note ?? '').trim(),
-        }))
-        .filter((entry) => entry.path !== '')
-    : []
 
 /**
  * Whether a top-level node becomes a block on the wire. Both directions ask this one function,
@@ -47,23 +28,8 @@ const treeEntries = (value: unknown): FileTreeEntry[] =>
 export function emits(node: JSONContent): boolean {
   switch (node.type) {
     case 'horizontalRule':
+    case 'planBlock':
       return true
-    case 'fileMap':
-      return (
-        strings(node.attrs?.create).length +
-          strings(node.attrs?.modify).length +
-          strings(node.attrs?.delete).length >
-        0
-      )
-    case 'fileTree':
-      return treeEntries(node.attrs?.entries).length > 0
-    case 'flowRef':
-      return String(node.attrs?.entry ?? '').trim() !== ''
-    // The domain refuses either half of a diff alone, so a patch with no name is not a block yet.
-    case 'diff':
-      return plainText(node) !== '' && String(node.attrs?.filename ?? '').trim() !== ''
-    case 'codeBlock':
-      return plainText(node) !== ''
     case 'blockquote':
     case 'callout':
     case 'risk':
@@ -99,7 +65,6 @@ export function toProseMirror(plan: Plan): JSONContent {
   }
 
   for (const block of plan.blocks) {
-    if (!EDITABLE.has(block.type)) continue
     if (block.type === 'list_item') {
       pending.push({
         blockId: block.id,
@@ -111,13 +76,18 @@ export function toProseMirror(plan: Plan): JSONContent {
       continue
     }
     flush()
-    content.push(nodeFor(block))
+    content.push(PROSE.has(block.type) ? nodeFor(block) : carried(block))
   }
   flush()
 
   // A document may never be empty, and an empty one is a plan waiting to be written into.
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }
 }
+
+const carried = (block: PlanBlock): JSONContent => ({
+  type: 'planBlock',
+  attrs: { blockId: block.id, kind: block.type, payload: block.payload },
+})
 
 function nodeFor(block: PlanBlock): JSONContent {
   const blockId = block.id
@@ -145,35 +115,6 @@ function nodeFor(block: PlanBlock): JSONContent {
       }
     case 'divider':
       return { type: 'horizontalRule', attrs: { blockId } }
-    case 'file_map':
-      return {
-        type: 'fileMap',
-        attrs: {
-          blockId,
-          create: block.payload.create ?? [],
-          modify: block.payload.modify ?? [],
-          delete: block.payload.delete ?? [],
-        },
-      }
-    case 'file_tree':
-      return {
-        type: 'fileTree',
-        attrs: { blockId, root: block.payload.root ?? '', entries: block.payload.entries },
-      }
-    case 'flow_ref':
-      return { type: 'flowRef', attrs: { blockId, entry: block.payload.entry, depth: block.payload.depth } }
-    case 'diff':
-      return {
-        type: 'diff',
-        attrs: { blockId, filename: block.payload.filename },
-        content: block.payload.patch ? [{ type: 'text', text: block.payload.patch }] : undefined,
-      }
-    case 'code':
-      return {
-        type: 'codeBlock',
-        attrs: { blockId, language: block.payload.language || null },
-        content: block.payload.content ? [{ type: 'text', text: block.payload.content }] : undefined,
-      }
     default:
       return {
         type: 'paragraph',
@@ -221,67 +162,32 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
     // Whether this node is a block at all is one question, asked in one place — see emits.
     if (!emits(node)) continue
 
-    if (node.type === 'horizontalRule') {
-      push(id, 'divider', {})
-      continue
-    }
-
-    if (node.type === 'fileMap' || node.type === 'fileTree' || node.type === 'flowRef') {
-      if (node.type === 'fileMap') {
-        push(id, 'file_map', {
-          create: strings(node.attrs?.create),
-          modify: strings(node.attrs?.modify),
-          delete: strings(node.attrs?.delete),
-        })
-      } else if (node.type === 'fileTree') {
-        push(id, 'file_tree', {
-          root: String(node.attrs?.root ?? '').trim(),
-          entries: treeEntries(node.attrs?.entries),
-        })
-      } else {
-        push(id, 'flow_ref', {
-          entry: String(node.attrs?.entry ?? '').trim(),
-          depth: Math.min(10, Math.max(1, Number(node.attrs?.depth) || 3)),
-        })
-      }
-      continue
-    }
-
-    if (node.type === 'diff') {
-      push(id, 'diff', {
-        filename: String(node.attrs?.filename ?? '').trim(),
-        patch: plainText(node),
-      })
-      continue
-    }
-
-    if (node.type === 'codeBlock') {
-      push(id, 'code', {
-        language: String(node.attrs?.language ?? '') || 'text',
-        content: plainText(node),
-      })
-      continue
-    }
-
-    if (node.type === 'blockquote' || node.type === 'callout' || node.type === 'risk') {
-      const text = proseOf(node)
-      if (node.type === 'blockquote') push(id, 'quote', { text })
-      else if (node.type === 'callout') {
+    switch (node.type) {
+      case 'planBlock':
+        push(id, String(node.attrs?.kind ?? '') as BlockType, node.attrs?.payload ?? {})
+        break
+      case 'horizontalRule':
+        push(id, 'divider', {})
+        break
+      case 'blockquote':
+        push(id, 'quote', { text: proseOf(node) })
+        break
+      case 'callout':
         push(id, 'callout', {
           tone: String(node.attrs?.tone ?? 'info'),
           title: String(node.attrs?.title ?? '').trim(),
-          text,
+          text: proseOf(node),
         })
-      } else push(id, 'risk', { level: String(node.attrs?.level ?? 'med'), text })
-      continue
+        break
+      case 'risk':
+        push(id, 'risk', { level: String(node.attrs?.level ?? 'med'), text: proseOf(node) })
+        break
+      case 'heading':
+        push(id, 'heading', { level: inRange(node.attrs?.level), text: toMarkdown(node.content).trim() })
+        break
+      default:
+        push(id, 'note', { text: toMarkdown(node.content).trim() })
     }
-
-    const text = toMarkdown(node.content).trim()
-    if (node.type === 'heading') {
-      push(id, 'heading', { level: inRange(node.attrs?.level), text })
-      continue
-    }
-    push(id, 'note', { text })
   }
 
   return {
@@ -296,12 +202,4 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
 /** The domain refuses anything outside 2–4, so a stray level is clamped rather than rejected. */
 function inRange(level: unknown): number {
   return Math.min(Math.max(Number(level) || 2, 2), 4)
-}
-
-/** A code block holds text and no marks, so its content is read straight off the child nodes. */
-function plainText(node: JSONContent): string {
-  return (node.content ?? [])
-    .map((child) => (child.type === 'text' ? (child.text ?? '') : ''))
-    .join('')
-    .replace(/\s+$/, '')
 }

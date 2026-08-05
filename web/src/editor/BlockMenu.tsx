@@ -1,8 +1,5 @@
 import type { JSONContent } from '@tiptap/core'
 import {
-  Code,
-  FileDiff,
-  FolderTree,
   Heading1,
   Heading2,
   Heading3,
@@ -11,11 +8,9 @@ import {
   ListOrdered,
   ListTodo,
   Minus,
-  Replace,
   ShieldAlert,
   TextQuote,
   Type,
-  Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -56,7 +51,6 @@ export const BLOCK_GROUPS: BlockGroup[] = [
       { label: 'Numbered list', shortcut: '1.', icon: ListOrdered, node: item('orderedList', 'listItem') },
       { label: 'To-do list', shortcut: '[]', icon: ListTodo, node: item('taskList', 'taskItem') },
       { label: 'Quote', shortcut: '>', icon: TextQuote, node: { type: 'blockquote', content: [{ type: 'paragraph' }] } },
-      { label: 'Code block', shortcut: '```', icon: Code, node: { type: 'codeBlock' } },
       { label: 'Divider', shortcut: '---', icon: Minus, node: { type: 'horizontalRule' } },
     ],
   },
@@ -73,10 +67,6 @@ export const BLOCK_GROUPS: BlockGroup[] = [
         icon: ShieldAlert,
         node: { type: 'risk', attrs: { level: 'med' }, content: [{ type: 'paragraph' }] },
       },
-      { label: 'File map', icon: Replace, node: { type: 'fileMap' } },
-      { label: 'File tree', icon: FolderTree, node: { type: 'fileTree' } },
-      { label: 'Flow', icon: Waypoints, node: { type: 'flowRef' } },
-      { label: 'Diff', icon: FileDiff, node: { type: 'diff' } },
     ],
   },
 ]

@@ -25,12 +25,12 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   per-row signals: block count, open questions, unresolved comments and the highest risk the plan
   states. Dark theme throughout, fonts in the binary, nothing fetched from a CDN.
 
-**The plan view is being rebuilt from zero** and is the one thing here that does not work yet.
-The block editor (Tiptap over ProseMirror) currently owns twelve of the sixteen block types —
-everything but `open_question`, `api_contract`, `data_model` and `diagram` — plus bold, italic,
-strike, inline code and links, stored as markdown inside the prose fields, which is the form the
-agent already writes. Nothing on the page is read-only decoration: a callout's tone, a risk's
-level, a file map's paths and a flow's depth are all controls on the block. Everything on the page is editable,
+**The plan view is being rebuilt from zero.** A person edits the prose — `note`, `heading`, lists,
+`quote`, `divider`, `callout` and `risk`, with bold, italic, strike, inline code and links stored
+as markdown inside the prose fields, the form the agent already writes. Everything else the agent
+authors over MCP and the UI only draws: `code`, `diff`, `file_tree` and `flow_ref` have renderers,
+the rest show a placeholder until they do. **No block is ever lost** — a type with no renderer
+still round-trips its payload untouched, so a save returns the document exactly as it arrived. Everything on the page is editable,
 which means a block of any other type is left out of the document and dropped by the next save.
 Renderers are being added one type at a time; until they are, do not open a plan you care about. Whole-document saves are guarded by a revision number: a write
 against a document someone else has since changed is refused with a 409 rather than silently

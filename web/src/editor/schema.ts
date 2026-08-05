@@ -2,7 +2,6 @@ import { InputRule, Node, mergeAttributes } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
 import { Code } from '@tiptap/extension-code'
-import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Heading } from '@tiptap/extension-heading'
 import { HorizontalRule } from '@tiptap/extension-horizontal-rule'
 import { Italic } from '@tiptap/extension-italic'
@@ -14,14 +13,9 @@ import { Text } from '@tiptap/extension-text'
 import { Dropcursor, UndoRedo } from '@tiptap/extensions'
 import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
-import { common, createLowlight } from 'lowlight'
 
-import { diffHighlight } from '@/editor/diffHighlight'
+import { PlanBlockView } from '@/editor/blocks/PlanBlockView'
 import { CalloutView } from '@/editor/nodeviews/CalloutView'
-import { DiffView } from '@/editor/nodeviews/DiffView'
-import { FileMapView } from '@/editor/nodeviews/FileMapView'
-import { FileTreeView } from '@/editor/nodeviews/FileTreeView'
-import { FlowRefView } from '@/editor/nodeviews/FlowRefView'
 import { RiskView } from '@/editor/nodeviews/RiskView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
@@ -76,17 +70,6 @@ export const QuoteBlock = Blockquote.extend({
   },
 })
 
-/**
- * Highlighting runs in the document rather than over it: lowlight marks the tokens as decorations,
- * so the block's content stays the plain text the domain stores. `common` is highlight.js's usual
- * three dozen grammars, which is what a plan quotes.
- */
-export const CodeBlockNode = CodeBlockLowlight.extend({
-  addAttributes() {
-    return { ...this.parent?.(), ...identity }
-  },
-}).configure({ lowlight: createLowlight(common), defaultLanguage: 'text' })
-
 export const DividerBlock = HorizontalRule.extend({
   addAttributes() {
     return { ...this.parent?.(), ...identity }
@@ -124,65 +107,29 @@ export const RiskBlock = Node.create({
 })
 
 /**
- * The blocks with no prose at all: a file map, a tree, a flow reference. They are forms, so the
- * whole node is an atom and everything it says lives in its attributes — there is nothing for
- * ProseMirror to hold a cursor in.
+ * Everything the reviewer reads but does not write. One node carries any of them: the payload
+ * rides untouched in an attribute and PlanBlockView chooses how to draw it, so a block whose
+ * renderer is not written yet still survives a save.
  */
-const formBlock = (name: string, attrs: Record<string, { default: unknown }>) => ({
-  name,
+export const ReadOnlyBlock = Node.create({
+  name: 'planBlock',
   group: 'block',
   atom: true,
-  selectable: true,
+  // Not selectable: a selected atom is replaced by whatever you type next, which turned a code
+  // block into a paragraph. The grip still moves and deletes it, which is all a reviewer needs.
+  selectable: false,
   draggable: true,
-  addAttributes: () => ({ ...identity, ...attrs }),
-  parseHTML: () => [{ tag: `section[data-${name}]` }],
-  renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Record<string, unknown> }) =>
-    ['section', mergeAttributes(HTMLAttributes, { [`data-${name}`]: '' })] as const,
-})
-
-export const FileMapBlock = Node.create({
-  ...formBlock('fileMap', { create: { default: [] }, modify: { default: [] }, delete: { default: [] } }),
-  addNodeView() {
-    return ReactNodeViewRenderer(FileMapView)
-  },
-})
-
-export const FileTreeBlock = Node.create({
-  ...formBlock('fileTree', { root: { default: '' }, entries: { default: [] } }),
-  addNodeView() {
-    return ReactNodeViewRenderer(FileTreeView)
-  },
-})
-
-export const FlowRefBlock = Node.create({
-  ...formBlock('flowRef', { entry: { default: '' }, depth: { default: 3 } }),
-  addNodeView() {
-    return ReactNodeViewRenderer(FlowRefView)
-  },
-})
-
-/** A patch is code with a filename beside it, so the text is content and the name is a field. */
-export const DiffBlock = Node.create({
-  name: 'diff',
-  group: 'block',
-  content: 'text*',
-  marks: '',
-  code: true,
-  defining: true,
   addAttributes() {
-    return { ...identity, filename: { default: '' } }
+    return { ...identity, kind: { default: '' }, payload: { default: {} } }
   },
   parseHTML() {
-    return [{ tag: 'section[data-diff] pre', preserveWhitespace: 'full' as const }]
+    return [{ tag: 'div[data-plan-block]' }]
   },
   renderHTML({ HTMLAttributes }) {
-    return ['section', mergeAttributes(HTMLAttributes, { 'data-diff': '' }), ['pre', ['code', 0]]]
-  },
-  addProseMirrorPlugins() {
-    return [diffHighlight(this.name)]
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-plan-block': '' })]
   },
   addNodeView() {
-    return ReactNodeViewRenderer(DiffView)
+    return ReactNodeViewRenderer(PlanBlockView)
   },
 })
 
@@ -267,14 +214,10 @@ export const planSchema = [
   ParagraphBlock,
   HeadingBlock,
   QuoteBlock,
-  CodeBlockNode,
   DividerBlock,
   CalloutBlock,
   RiskBlock,
-  FileMapBlock,
-  FileTreeBlock,
-  FlowRefBlock,
-  DiffBlock,
+  ReadOnlyBlock,
   BulletItems,
   OrderedItems,
   TodoItems,
