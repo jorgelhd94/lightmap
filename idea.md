@@ -158,8 +158,12 @@ Block types (v1):
 - `open_question` — a decision the plan needs from the human. First-class, not a lost paragraph.
 - `flow_ref` — reference to a graph trace ("this modifies the flow POST /payments → ProcessPayment → Ledger.Commit"). The UI paints it on the map.
 - `api_contract` — affected endpoint/message: method, route, request/response.
-- `file_map` — files to create/modify/delete, grouped.
-- `risk` / `note` — targeted callouts.
+- `file_map` / `file_tree` — files to create/modify/delete, grouped, and where they land.
+- `data_model` — a schema: fields, keys, relations.
+- `diagram` / `code` / `diff` — Mermaid, an annotated snippet, a unified patch.
+- `list_item` — one item, never a whole list: the list is drawn from the run of consecutive items, so a reviewer can comment on a single bullet. `marker` is `bullet`, `ordered` or `todo`; `indent` nests.
+- `quote` / `divider` — words that are not the plan's own, and a rule between two parts of it.
+- `risk` / `note` / `callout` — targeted callouts.
 
 Minimal example:
 

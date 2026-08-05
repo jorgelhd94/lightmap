@@ -6,6 +6,7 @@ import type { Plan } from '@/api/types'
 import { BlockGutter } from '@/editor/BlockGutter'
 import { toProseMirror } from '@/editor/document'
 import { planSchema } from '@/editor/schema'
+import { SelectionToolbar } from '@/editor/SelectionToolbar'
 import { SlashCommand } from '@/editor/slashCommand'
 import { useSlashMenu } from '@/editor/SlashMenu'
 import { useDocumentSave } from '@/editor/useDocumentSave'
@@ -27,8 +28,11 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
       ...planSchema,
       SlashCommand.configure({ handlers }),
       Placeholder.configure({
-        placeholder: ({ node }) =>
-          node.type.name === 'heading' ? 'Heading' : "Type '/' for commands…",
+        placeholder: ({ node, editor: current }) => {
+          if (node.type.name === 'heading') return 'Heading'
+          // Inside a list or a quote the hint is noise: the block is already the one you chose.
+          return current.state.selection.$from.depth > 1 ? '' : "Type '/' for commands…"
+        },
       }),
     ],
     content,
@@ -42,6 +46,7 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
   return (
     <>
       <EditorContent editor={editor} />
+      {editor && editable && <SelectionToolbar editor={editor} />}
       {editor && editable && <BlockGutter editor={editor} />}
       {editable && menu}
     </>

@@ -253,6 +253,12 @@ func TestInvalidVisualBlockPayloadsAreRejected(t *testing.T) {
 		{"data model field without a type", BlockDataModel, `{"name":"users","fields":[{"name":"id"}]}`},
 		{"file tree without entries", BlockFileTree, `{"root":"internal","entries":[]}`},
 		{"file tree entry with an unknown kind", BlockFileTree, `{"entries":[{"path":"a","kind":"symlink"}]}`},
+		{"list item with an unknown marker", BlockListItem, `{"marker":"roman","text":"x"}`},
+		{"list item indented past the limit", BlockListItem, `{"text":"x","indent":9}`},
+		{"list item with a negative indent", BlockListItem, `{"text":"x","indent":-1}`},
+		{"list item with no text", BlockListItem, `{"marker":"todo"}`},
+		{"quote with no text", BlockQuote, `{}`},
+		{"divider carrying a field", BlockDivider, `{"text":"x"}`},
 	}
 
 	for _, c := range cases {
@@ -268,6 +274,11 @@ func TestAllBlockTypesValidateTheirOwnPayload(t *testing.T) {
 	// Guards the registry: a type added to AllBlockTypes without a validation
 	// arm would silently accept anything.
 	for _, kind := range AllBlockTypes() {
+		// A divider is a rule between two parts of the document, so "{}" is the only payload it
+		// ever has. It is the one type with nothing to require.
+		if kind == BlockDivider {
+			continue
+		}
 		if _, err := ValidateBlockPayload(kind, json.RawMessage(`{}`)); err == nil {
 			t.Errorf("block type %q accepted an empty payload", kind)
 		}

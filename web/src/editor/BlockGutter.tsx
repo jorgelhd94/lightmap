@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core'
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import type { Node } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
@@ -10,6 +11,17 @@ import { BlockActions } from '@/editor/BlockActions'
 interface Target {
   pos: number
   node: Node
+}
+
+/**
+ * A copy that kept its ids would be the same blocks twice, which the domain refuses outright.
+ * It recurses because a list item duplicates the sublist hanging off it, ids and all.
+ */
+function freshIds(node: JSONContent): JSONContent {
+  const copy: JSONContent = { ...node }
+  if (copy.attrs && 'blockId' in copy.attrs) copy.attrs = { ...copy.attrs, blockId: '' }
+  if (copy.content) copy.content = copy.content.map(freshIds)
+  return copy
 }
 
 interface Opened extends Target {
@@ -65,12 +77,7 @@ export function BlockGutter({ editor }: { editor: Editor }) {
   }
 
   const duplicate = act(({ pos, node }) => {
-    const copy = node.toJSON()
-    // A copy that kept the id would be the same block twice, which the domain refuses outright.
-    editor
-      .chain()
-      .insertContentAt(pos + node.nodeSize, { ...copy, attrs: { ...copy.attrs, blockId: '' } })
-      .run()
+    editor.chain().insertContentAt(pos + node.nodeSize, freshIds(node.toJSON())).run()
   })
 
   const remove = act(({ pos, node }) => {
@@ -87,7 +94,14 @@ export function BlockGutter({ editor }: { editor: Editor }) {
 
   return (
     <Popover open={opened !== null} onOpenChange={(next) => !next && close()}>
-      <DragHandle editor={editor} className="lm-gutter" onNodeChange={onNodeChange}>
+      <DragHandle
+        editor={editor}
+        className="lm-gutter"
+        onNodeChange={onNodeChange}
+        // One item is one block, so the grip has to reach inside a list. Without this it targets
+        // the list itself and Delete would take every item with it.
+        nested={{ allowedContainers: ['bulletList', 'orderedList', 'taskList'] }}
+      >
         {/* The plugin puts this box's right edge on the text edge, so the gap has to live inside. */}
         <div className="flex items-center pr-2">
           <span aria-label="Block actions" className={GRIP} onClick={onGripClick}>

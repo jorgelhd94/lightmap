@@ -1,25 +1,44 @@
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import type { Plan } from '@/api/types'
+import { isListContainer } from '@/editor/lists'
+
+const ITEMS = new Set(['listItem', 'taskItem'])
 
 /**
  * A block the reviewer just created has no id until the server answers. Without writing the
  * minted id back into the node, the next save would send it as new again and mint a second one.
  *
  * The server returns blocks in document order, which is the same order the wire nodes were built
- * in, so walking both in step is enough to pair them.
+ * in, so walking both in step is enough to pair them. This walk has to skip exactly what toWire
+ * skips: a list carries no id of its own, and every id inside it belongs to one item.
  */
 export function syncIds(editor: Editor, saved: Plan) {
   const minted = saved.blocks.map((block) => block.id)
-  let next = 0
   const assignments: { pos: number; id: string }[] = []
+  let next = 0
 
-  editor.state.doc.forEach((node, pos) => {
-    // An empty block was dropped from the wire, so it consumes no id.
-    if (!node.textContent.trim()) return
-
+  const claim = (node: ProseMirrorNode, pos: number) => {
     const id = minted[next++]
     if (id && node.attrs.blockId !== id) assignments.push({ pos, id })
+  }
+
+  editor.state.doc.descendants((node, pos, parent) => {
+    const name = node.type.name
+
+    if (isListContainer(name)) return true
+    if (ITEMS.has(name)) {
+      // The item's own paragraph, not the sublist under it, is what decides whether it is a block.
+      if (node.firstChild?.textContent.trim()) claim(node, pos)
+      return true
+    }
+    if (parent !== editor.state.doc) return false
+
+    // A rule holds no text and is a block all the same; an empty block was dropped from the wire.
+    if (name !== 'horizontalRule' && !node.textContent.trim()) return false
+    claim(node, pos)
+    return false
   })
 
   if (assignments.length === 0) return

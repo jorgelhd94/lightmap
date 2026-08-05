@@ -1,30 +1,81 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { DocumentBlock, PlanDocumentBody } from '@/api/client'
-import type { Plan, PlanBlock } from '@/api/types'
+import type { BlockType, Plan, PlanBlock } from '@/api/types'
+import { isListContainer, listNodes, listRows, MAX_INDENT, type ListRow } from '@/editor/lists'
+import { fromMarkdown, toMarkdown } from '@/editor/markdownInline'
 
 /**
  * The kinds this editor owns. A block of any other type has no renderer yet, so it is not put
  * into the document — and since a save writes the whole document, it does not survive one.
  */
-const EDITABLE = new Set(['note', 'heading'])
+const EDITABLE = new Set<BlockType>(['note', 'heading', 'list_item', 'quote', 'divider', 'code'])
 
 /** A plan is one flat list of blocks, and the order they are in is the whole structure. */
 export function toProseMirror(plan: Plan): JSONContent {
-  const content = plan.blocks.filter((block) => EDITABLE.has(block.type)).map(nodeFor)
+  const content: JSONContent[] = []
+  let pending: ListRow[] = []
+
+  const flush = () => {
+    if (pending.length === 0) return
+    content.push(...listNodes(pending))
+    pending = []
+  }
+
+  for (const block of plan.blocks) {
+    if (!EDITABLE.has(block.type)) continue
+    if (block.type === 'list_item') {
+      pending.push({
+        blockId: block.id,
+        marker: block.payload.marker,
+        checked: Boolean(block.payload.checked),
+        indent: block.payload.indent ?? 0,
+        content: fromMarkdown(block.payload.text),
+      })
+      continue
+    }
+    flush()
+    content.push(nodeFor(block))
+  }
+  flush()
 
   // A document may never be empty, and an empty one is a plan waiting to be written into.
   return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }
 }
 
 function nodeFor(block: PlanBlock): JSONContent {
-  const text = 'text' in block.payload ? block.payload.text : ''
-  const content = text ? [{ type: 'text', text }] : undefined
+  const blockId = block.id
 
-  if (block.type === 'heading') {
-    return { type: 'heading', attrs: { blockId: block.id, level: inRange(block.payload.level) }, content }
+  switch (block.type) {
+    case 'heading':
+      return {
+        type: 'heading',
+        attrs: { blockId, level: inRange(block.payload.level) },
+        content: fromMarkdown(block.payload.text),
+      }
+    case 'quote':
+      return {
+        type: 'blockquote',
+        attrs: { blockId },
+        content: block.payload.text
+          .split('\n')
+          .map((line) => ({ type: 'paragraph', content: fromMarkdown(line) })),
+      }
+    case 'divider':
+      return { type: 'horizontalRule', attrs: { blockId } }
+    case 'code':
+      return {
+        type: 'codeBlock',
+        attrs: { blockId, language: block.payload.language || null },
+        content: block.payload.content ? [{ type: 'text', text: block.payload.content }] : undefined,
+      }
+    default:
+      return {
+        type: 'paragraph',
+        attrs: { blockId },
+        content: fromMarkdown('text' in block.payload ? block.payload.text : ''),
+      }
   }
-  return { type: 'paragraph', attrs: { blockId: block.id }, content }
 }
 
 /** Back onto the wire, in document order — which is the order the server stores them in. */
@@ -33,23 +84,62 @@ export function toWire(plan: Plan, doc: JSONContent): PlanDocumentBody {
   // Enter splits a block, and both halves briefly claim the same id until the save answers.
   const claimed = new Set<string>()
 
+  const push = (id: string, type: BlockType, payload: unknown) => {
+    const fresh = !id || claimed.has(id)
+    if (!fresh) claimed.add(id)
+    blocks.push({ id: fresh ? '' : id, type, payload })
+  }
+
   for (const node of doc.content ?? []) {
     const id = String(node.attrs?.blockId ?? '')
 
+    if (isListContainer(node.type)) {
+      for (const row of listRows(node)) {
+        const text = toMarkdown(row.content).trim()
+        if (!text) continue
+        push(row.blockId, 'list_item', {
+          marker: row.marker,
+          text,
+          checked: row.checked,
+          indent: Math.min(row.indent, MAX_INDENT),
+        })
+      }
+      continue
+    }
+
+    if (node.type === 'horizontalRule') {
+      push(id, 'divider', {})
+      continue
+    }
+
+    if (node.type === 'codeBlock') {
+      const content = plainText(node)
+      if (!content) continue
+      push(id, 'code', { language: String(node.attrs?.language ?? '') || 'text', content })
+      continue
+    }
+
+    if (node.type === 'blockquote') {
+      const text = (node.content ?? [])
+        .map((paragraph) => toMarkdown(paragraph.content))
+        .join('\n')
+        .trim()
+      if (!text) continue
+      push(id, 'quote', { text })
+      continue
+    }
+
     if (node.type !== 'paragraph' && node.type !== 'heading') continue
 
-    const text = plainText(node)
+    const text = toMarkdown(node.content).trim()
     // A block emptied to nothing is a block the reviewer backspaced away.
     if (!text) continue
 
-    const fresh = !id || claimed.has(id)
-    if (!fresh) claimed.add(id)
-
-    blocks.push({
-      id: fresh ? '' : id,
-      type: node.type === 'heading' ? 'heading' : 'note',
-      payload: node.type === 'heading' ? { level: inRange(node.attrs?.level), text } : { text },
-    })
+    if (node.type === 'heading') {
+      push(id, 'heading', { level: inRange(node.attrs?.level), text })
+      continue
+    }
+    push(id, 'note', { text })
   }
 
   return {
@@ -66,9 +156,10 @@ function inRange(level: unknown): number {
   return Math.min(Math.max(Number(level) || 2, 2), 4)
 }
 
+/** A code block holds text and no marks, so its content is read straight off the child nodes. */
 function plainText(node: JSONContent): string {
   return (node.content ?? [])
     .map((child) => (child.type === 'text' ? (child.text ?? '') : ''))
     .join('')
-    .trim()
+    .replace(/\s+$/, '')
 }

@@ -22,6 +22,9 @@ export type BlockType =
   | 'file_tree'
   | 'callout'
   | 'heading'
+  | 'list_item'
+  | 'quote'
+  | 'divider'
 
 export interface OpenQuestionPayload {
   q: string
@@ -90,6 +93,27 @@ export interface RiskPayload {
 export interface NotePayload {
   text: string
 }
+
+export interface QuotePayload {
+  text: string
+}
+
+export type ListMarker = 'bullet' | 'ordered' | 'todo'
+
+/**
+ * One item, not one list: consecutive items are drawn as a list, so a reviewer can comment on a
+ * single bullet and an ordered item never carries a number that could disagree with its run.
+ */
+export interface ListItemPayload {
+  marker: ListMarker
+  text: string
+  checked?: boolean
+  /** 0 to 5. */
+  indent?: number
+}
+
+/** A rule between two parts of the document; it carries nothing. */
+export type DividerPayload = Record<string, never>
 
 export interface HeadingPayload {
   /** 2, 3 or 4; level 1 is the plan title, which lives outside the document body. */
@@ -166,6 +190,9 @@ export type PlanBlock =
   | (BlockBase & { type: 'file_tree'; payload: FileTreePayload })
   | (BlockBase & { type: 'callout'; payload: CalloutPayload })
   | (BlockBase & { type: 'heading'; payload: HeadingPayload })
+  | (BlockBase & { type: 'list_item'; payload: ListItemPayload })
+  | (BlockBase & { type: 'quote'; payload: QuotePayload })
+  | (BlockBase & { type: 'divider'; payload: DividerPayload })
 
 export interface PlanComment {
   id: string

@@ -50,6 +50,22 @@ func renderBlockMarkdown(block Block) string {
 		p := payloadOf[headingPayload](block)
 		return strings.Repeat("#", p.Level) + " " + p.Text
 
+	case BlockQuote:
+		return strings.Join(quote(payloadOf[quotePayload](block).Text), "\n")
+
+	case BlockListItem:
+		p := payloadOf[listItemPayload](block)
+		// Every ordered item renders "1.": the number a reader sees comes from its place in the
+		// run, and storing one would let it disagree with the run it sits in.
+		bullet := map[string]string{"bullet": "-", "ordered": "1.", "todo": "- [ ]"}[p.Marker]
+		if p.Marker == "todo" && p.Checked {
+			bullet = "- [x]"
+		}
+		return strings.Repeat("  ", p.Indent) + bullet + " " + p.Text
+
+	case BlockDivider:
+		return "---"
+
 	case BlockRisk:
 		p := payloadOf[riskPayload](block)
 		return alert(riskAlerts[p.Level], fmt.Sprintf("**Risk: %s**", p.Level), p.Text)

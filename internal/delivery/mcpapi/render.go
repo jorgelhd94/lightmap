@@ -76,6 +76,13 @@ func renderBlock(b plan.Block) string {
 			summarize(text(fields["title"]), text(fields["text"])))
 	case plan.BlockNote:
 		return fmt.Sprintf("[%s] note: %s", b.ID, text(fields["text"]))
+	case plan.BlockQuote:
+		return fmt.Sprintf("[%s] quote: %s", b.ID, text(fields["text"]))
+	case plan.BlockListItem:
+		return fmt.Sprintf("[%s] list_item(%s%s): %s", b.ID, text(fields["marker"]),
+			listItemState(fields), text(fields["text"]))
+	case plan.BlockDivider:
+		return fmt.Sprintf("[%s] divider", b.ID)
 	case plan.BlockDiagram:
 		return fmt.Sprintf("[%s] diagram(%s): %s", b.ID, text(fields["kind"]), summarize(text(fields["caption"]), text(fields["source"])))
 	case plan.BlockCode:
@@ -90,6 +97,17 @@ func renderBlock(b plan.Block) string {
 	default:
 		return fmt.Sprintf("[%s] %s: %s", b.ID, b.Type, string(b.Payload))
 	}
+}
+
+func listItemState(fields map[string]any) string {
+	state := ""
+	if checked, _ := fields["checked"].(bool); checked {
+		state = " done"
+	}
+	if indent := text(fields["indent"]); indent != "" && indent != "0" {
+		state += " indent=" + indent
+	}
+	return state
 }
 
 func renderFileMap(fields map[string]any) string {

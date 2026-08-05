@@ -25,6 +25,15 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 		level := min(max(hashes, 2), 4)
 		return encodePayload(headingPayload{Level: level, Text: strings.TrimSpace(text)})
 
+	case BlockQuote:
+		return encodePayload(quotePayload{Text: strings.TrimSpace(strings.Join(unquote(body), "\n"))})
+
+	case BlockListItem:
+		return encodePayload(parseListItem(body))
+
+	case BlockDivider:
+		return encodePayload(dividerPayload{})
+
 	case BlockRisk:
 		title, text := splitAlert(body)
 		return encodePayload(riskPayload{
@@ -120,6 +129,37 @@ func unquote(body string) []string {
 
 func unbold(value string) string {
 	return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(value), "**"), "**"))
+}
+
+// parseListItem reads back what renderBlockMarkdown wrote: two spaces of indent per level, then
+// the marker. An ordered item accepts any number, since the one rendered is only ever "1.".
+func parseListItem(body string) listItemPayload {
+	line := strings.TrimRight(strings.SplitN(body, "\n", 2)[0], " ")
+	indent := (len(line) - len(strings.TrimLeft(line, " "))) / 2
+	line = strings.TrimLeft(line, " ")
+
+	p := listItemPayload{Marker: "bullet", Indent: min(indent, MaxListIndent)}
+	switch {
+	case strings.HasPrefix(line, "- [x] "), strings.HasPrefix(line, "- [X] "):
+		p.Marker, p.Checked, line = "todo", true, line[6:]
+	case strings.HasPrefix(line, "- [ ] "):
+		p.Marker, line = "todo", line[6:]
+	case strings.HasPrefix(line, "- "):
+		line = line[2:]
+	default:
+		if number, rest, found := strings.Cut(line, ". "); found && isDigits(number) {
+			p.Marker, line = "ordered", rest
+		}
+	}
+	p.Text = strings.TrimSpace(line)
+	return p
+}
+
+func isDigits(value string) bool {
+	if value == "" {
+		return false
+	}
+	return strings.IndexFunc(value, func(r rune) bool { return r < '0' || r > '9' }) < 0
 }
 
 func parseQuestion(body string) (json.RawMessage, error) {

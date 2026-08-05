@@ -90,7 +90,7 @@ asymmetry is the whole design: saying more is allowed, saying it as paragraphs i
 | `title` | One line naming the change | 200 characters |
 | `summary` | 2–3 sentences: the problem, then the outcome | 500 characters |
 | `heading` text | A label, not a sentence | 80 characters |
-| `note`, `risk`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
+| `note`, `quote`, `list_item`, `risk`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
 
 Do not write to the limit. The limit is where `create_plan` starts refusing you, not a target —
 a plan that hits every ceiling is exactly the wall of text nobody reads.
@@ -140,6 +140,9 @@ never write one into prose — name the heading instead.
 | `diff` | A unified diff when the change is small and precise. |
 | `file_tree` / `file_map` | Where it lands: new files, modified, deleted. |
 | `risk` | A specific way this goes wrong, not a generic caveat. Set `level` honestly — `high` on the one thing that touches money, auth or data loss is worth more than `high` on everything. |
+| `list_item` | Points that only make sense as a series. One block per item — send them consecutively and the list is drawn around them. `marker` is `bullet`, `ordered` or `todo`, `indent` nests up to 5. Never number an ordered item yourself. |
+| `quote` | Words that are not yours: an excerpt from an issue, a spec, the user. |
+| `divider` | A rule where the document turns to something else. A heading usually says it better. |
 | `note` | Everything that did not fit the above. The fallback, not the default. |
 
 **Commit to a direction.** Do not hand over a menu. Pick one, say why in a `note` next to the
@@ -162,8 +165,8 @@ the matching BCP 47 tag (`es`, `pt-BR`, …). Honour an explicit request for ano
 
 The line runs between prose and identifiers:
 
-- **Follows the reviewer:** title, summary, heading text, and the text inside `note`, `risk`,
-  `callout`, `open_question`, captions.
+- **Follows the reviewer:** title, summary, heading text, and the text inside `note`, `quote`,
+  `list_item`, `risk`, `callout`, `open_question`, captions.
 - **Never translated:** file paths, symbol names, block ids, HTTP methods and routes,
   `data_model` field names, `api_contract` parameter names, and the contents of `code`
   and `diff` blocks.

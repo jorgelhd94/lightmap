@@ -24,11 +24,22 @@ const (
 	BlockFileTree     BlockType = "file_tree"
 	BlockCallout      BlockType = "callout"
 	BlockHeading      BlockType = "heading"
+	BlockListItem     BlockType = "list_item"
+	BlockQuote        BlockType = "quote"
+	BlockDivider      BlockType = "divider"
 )
 
 // A heading is structure, not prose, so it carries the title budget rather than the prose one.
 // Level 1 is the plan title, which lives outside the body, so the document starts at 2.
 var headingLevels = map[int]bool{2: true, 3: true, 4: true}
+
+// One item is one block, so a reviewer can comment on a single bullet. The list around it is
+// derived from the run of items that follow each other, the way a section is derived from a
+// heading — which is also why an ordered item stores no number.
+var listMarkers = map[string]bool{"bullet": true, "ordered": true, "todo": true}
+
+// Deeper than this is an outline, not a list, and it stops being scannable.
+const MaxListIndent = 5
 
 // CalloutTone drives the colour of the rail down the side of a callout.
 var calloutTones = map[string]bool{
@@ -56,7 +67,7 @@ func AllBlockTypes() []BlockType {
 	return []BlockType{
 		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockFileMap, BlockRisk, BlockNote,
 		BlockDiagram, BlockCode, BlockDiff, BlockDataModel, BlockFileTree, BlockCallout,
-		BlockHeading,
+		BlockHeading, BlockListItem, BlockQuote, BlockDivider,
 	}
 }
 
@@ -135,6 +146,20 @@ type riskPayload struct {
 type notePayload struct {
 	Text string `json:"text"`
 }
+
+type quotePayload struct {
+	Text string `json:"text"`
+}
+
+type listItemPayload struct {
+	Marker  string `json:"marker"`
+	Text    string `json:"text"`
+	Checked bool   `json:"checked,omitempty"`
+	Indent  int    `json:"indent,omitempty"`
+}
+
+// A divider carries nothing: it is a rule between two parts of the document.
+type dividerPayload struct{}
 
 // DiagramMermaid is the only accepted diagram dialect.
 const DiagramMermaid = "mermaid"
@@ -365,6 +390,48 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, err
 		}
 		return encodePayload(p)
+
+	case BlockQuote:
+		p, err := decodePayload[quotePayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Text = strings.TrimSpace(p.Text)
+		if err := requireProse("text", p.Text); err != nil {
+			return nil, err
+		}
+		return encodePayload(p)
+
+	case BlockListItem:
+		p, err := decodePayload[listItemPayload](raw)
+		if err != nil {
+			return nil, err
+		}
+		p.Marker = strings.ToLower(strings.TrimSpace(p.Marker))
+		if p.Marker == "" {
+			p.Marker = "bullet"
+		}
+		if !listMarkers[p.Marker] {
+			return nil, newFieldError("marker", "must be bullet, ordered or todo", nil)
+		}
+		// Only a todo can be ticked, so a stray flag is dropped rather than kept where nothing reads it.
+		if p.Marker != "todo" {
+			p.Checked = false
+		}
+		if p.Indent < 0 || p.Indent > MaxListIndent {
+			return nil, newFieldError("indent", fmt.Sprintf("must be between 0 and %d", MaxListIndent), nil)
+		}
+		p.Text = strings.TrimSpace(p.Text)
+		if err := requireProse("text", p.Text); err != nil {
+			return nil, err
+		}
+		return encodePayload(p)
+
+	case BlockDivider:
+		if _, err := decodePayload[dividerPayload](raw); err != nil {
+			return nil, err
+		}
+		return encodePayload(dividerPayload{})
 
 	case BlockDiagram:
 		p, err := decodePayload[diagramPayload](raw)

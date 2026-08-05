@@ -1,6 +1,15 @@
 import { InputRule, Node } from '@tiptap/core'
+import { Blockquote } from '@tiptap/extension-blockquote'
+import { Bold } from '@tiptap/extension-bold'
+import { Code } from '@tiptap/extension-code'
+import { CodeBlock } from '@tiptap/extension-code-block'
 import { Heading } from '@tiptap/extension-heading'
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule'
+import { Italic } from '@tiptap/extension-italic'
+import { Link } from '@tiptap/extension-link'
+import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list'
 import { Paragraph } from '@tiptap/extension-paragraph'
+import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { Dropcursor, UndoRedo } from '@tiptap/extensions'
 
@@ -48,10 +57,75 @@ export const HeadingBlock = Heading.extend({
   },
 }).configure({ levels: [...HEADING_LEVELS] })
 
+/** One quote is one block, so it holds paragraphs and never a heading or a list of its own. */
+export const QuoteBlock = Blockquote.extend({
+  content: 'paragraph+',
+  addAttributes() {
+    return { ...this.parent?.(), ...identity }
+  },
+})
+
+export const CodeBlockNode = CodeBlock.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...identity }
+  },
+})
+
+export const DividerBlock = HorizontalRule.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...identity }
+  },
+})
+
+/**
+ * One item is one block on the wire, so the id lives on the item and never on the list around it —
+ * the list is drawn from the run of items, the way a section is drawn from a heading.
+ */
+export const BulletItems = BulletList
+export const OrderedItems = OrderedList
+export const TodoItems = TaskList
+export const Item = ListItem.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...identity }
+  },
+})
+
+export const TodoItem = TaskItem.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...identity }
+  },
+}).configure({ nested: true })
+
+/** Prose is markdown on the wire, and these are the five spans that survive the round trip. */
+export const marks = [
+  Bold,
+  Italic,
+  Strike,
+  Code,
+  Link.configure({ openOnClick: false, autolink: true, linkOnPaste: true }),
+]
+
 /** Where the block would land. `color: false` leaves the colour to the token in document.css. */
 export const DropIndicator = Dropcursor.configure({ color: false, width: 2, class: 'lm-drop' })
 
 /** Ctrl/Cmd+Z. Nothing else provides it: this editor is assembled extension by extension. */
 export const History = UndoRedo
 
-export const planSchema = [DocNode, Text, ParagraphBlock, HeadingBlock, DropIndicator, History]
+export const planSchema = [
+  DocNode,
+  Text,
+  ParagraphBlock,
+  HeadingBlock,
+  QuoteBlock,
+  CodeBlockNode,
+  DividerBlock,
+  BulletItems,
+  OrderedItems,
+  TodoItems,
+  Item,
+  TodoItem,
+  ListKeymap,
+  ...marks,
+  DropIndicator,
+  History,
+]
