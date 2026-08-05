@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   addComment,
-  answerQuestion,
   archivePlan,
   decidePlan,
   deleteComment,
@@ -111,15 +110,6 @@ export function useAddComment(planId: string) {
   const invalidate = useInvalidatePlan(planId)
   return useMutation({
     mutationFn: (comment: NewComment) => addComment(planId, comment),
-    onSuccess: invalidate,
-  })
-}
-
-export function useAnswerQuestion(planId: string) {
-  const invalidate = useInvalidatePlan(planId)
-  return useMutation({
-    mutationFn: ({ blockId, answer }: { blockId: string; answer: string }) =>
-      answerQuestion(planId, blockId, answer),
     onSuccess: invalidate,
   })
 }

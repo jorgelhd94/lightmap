@@ -146,31 +146,40 @@ func quote(text string) []string {
 const chooseSeveral = " _(choose several)_"
 
 func renderQuestion(p openQuestionPayload) string {
-	head := "> **" + p.Question + "**"
-	if p.Multi {
-		head += chooseSeveral
-	}
-	lines := []string{"> [!IMPORTANT]", head}
+	lines := []string{"> [!IMPORTANT]"}
 
-	// Once anything is picked every option carries a box, so the ones that were not picked say so
-	// rather than being indistinguishable from a question nobody answered.
-	for _, option := range p.Options {
-		box := ""
-		if len(p.Chosen) > 0 {
-			box = "[ ] "
-			if slices.Contains(p.Chosen, option) {
-				box = "[x] "
+	for i, q := range p.Questions {
+		// A blank quoted line is what tells one question from the next when the block holds a set.
+		if i > 0 {
+			lines = append(lines, ">")
+		}
+
+		head := "> **" + q.Question + "**"
+		if q.Multi {
+			head += chooseSeveral
+		}
+		lines = append(lines, head)
+
+		// Once anything is picked every option carries a box, so the ones nobody picked read as
+		// rejected rather than as a question nobody answered.
+		for _, option := range q.Options {
+			box := ""
+			if len(q.Chosen) > 0 {
+				box = "[ ] "
+				if slices.Contains(q.Chosen, option) {
+					box = "[x] "
+				}
 			}
+			line := "> - " + box + option
+			if option == q.Recommended {
+				line += " _(recommended)_"
+			}
+			lines = append(lines, line)
 		}
-		line := "> - " + box + option
-		if option == p.Recommended {
-			line += " _(recommended)_"
-		}
-		lines = append(lines, line)
-	}
 
-	if p.Answer != "" {
-		lines = append(lines, ">", "> **Answer:** "+p.Answer)
+		if q.Answer != "" {
+			lines = append(lines, "> **Answer:** "+q.Answer)
+		}
 	}
 	return strings.Join(lines, "\n")
 }

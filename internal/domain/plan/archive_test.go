@@ -92,9 +92,6 @@ func TestArchivedPlanRefusesEdits(t *testing.T) {
 	if _, err := p.ReplaceBlockPayload("b-1", json.RawMessage(`{"text":"changed"}`), baseTime); !errors.Is(err, ErrArchived) {
 		t.Errorf("ReplaceBlockPayload on an archived plan = %v, want ErrArchived", err)
 	}
-	if _, err := p.AnswerQuestion("b-1", "yes", baseTime); !errors.Is(err, ErrArchived) {
-		t.Errorf("AnswerQuestion on an archived plan = %v, want ErrArchived", err)
-	}
 }
 
 func TestArchivedPlanRefusesDecisions(t *testing.T) {

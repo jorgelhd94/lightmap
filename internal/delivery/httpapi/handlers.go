@@ -303,23 +303,6 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, toComments([]plan.Comment{*created}, names)[0])
 }
 
-type answerQuestionRequest struct {
-	Answer string `json:"answer"`
-}
-
-func (h *Handler) answerQuestion(w http.ResponseWriter, r *http.Request) {
-	var body answerQuestionRequest
-	if !decodeBody(w, r, &body) {
-		return
-	}
-	p, _, err := h.plans.AnswerQuestion(r.Context(), chi.URLParam(r, "planID"), chi.URLParam(r, "blockID"), body.Answer)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	h.respondWithPlan(w, r, p)
-}
-
 type updateBlockRequest struct {
 	Payload json.RawMessage `json:"payload"`
 }

@@ -115,13 +115,6 @@ export function addComment(planId: string, comment: NewComment): Promise<PlanCom
   })
 }
 
-export function answerQuestion(planId: string, blockId: string, answer: string): Promise<Plan> {
-  return request<Plan>(`/plans/${planId}/blocks/${blockId}/answer`, {
-    method: 'POST',
-    body: JSON.stringify({ answer }),
-  })
-}
-
 export function updateBlock(planId: string, blockId: string, payload: unknown): Promise<Plan> {
   return request<Plan>(`/plans/${planId}/blocks/${blockId}`, {
     method: 'PATCH',

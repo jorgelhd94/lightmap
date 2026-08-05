@@ -56,7 +56,7 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 		Title:    "Add idempotency to POST /payments",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
-			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"TTL?"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"TTL?"}]}`)},
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Behind a flag"}`)},
 		},
 	}, plan.NewPlanParams{ID: "p-1", CreatedBy: "u-1", Now: now, MintBlockID: mint})
@@ -92,11 +92,15 @@ func TestPlanRoundTripPreservesGraphAndBlocks(t *testing.T) {
 		t.Errorf("first block = %s, want the heading that opens the document", loaded.Blocks[0].Type)
 	}
 
-	var payload map[string]any
+	var payload struct {
+		Questions []struct {
+			Question string `json:"q"`
+		} `json:"questions"`
+	}
 	if err := json.Unmarshal(loaded.Blocks[1].Payload, &payload); err != nil {
 		t.Fatalf("block payload is not JSON: %v", err)
 	}
-	if payload["q"] != "TTL?" {
+	if len(payload.Questions) != 1 || payload.Questions[0].Question != "TTL?" {
 		t.Errorf("payload not preserved: %#v", payload)
 	}
 }

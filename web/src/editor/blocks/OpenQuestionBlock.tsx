@@ -1,29 +1,56 @@
 import { Check, Circle, CircleDot, Square, SquareCheck } from 'lucide-react'
 import { useState } from 'react'
 
-import type { OpenQuestionPayload } from '@/api/types'
+import type { OpenQuestionPayload, PlanQuestion } from '@/api/types'
 import { cn } from '@/lib/utils'
 
 const PLACEHOLDER = 'Add constraints, preferences, or a decision…'
 
 interface OpenQuestionBlockProps {
   payload: OpenQuestionPayload
-  /** Its place among the plan's open questions, derived on every read like every other order. */
-  index: number
-  onAnswer: (answer: Pick<OpenQuestionPayload, 'chosen' | 'answer'>) => void
+  /** Where this block's questions start counting, so numbering runs across the whole document. */
+  firstNumber: number
+  onAnswer: (questions: PlanQuestion[]) => void
   editable: boolean
 }
 
 /**
- * The one block the reviewer answers rather than reads. The answer goes through the same
- * document save as every other edit — the dedicated endpoint bumps the revision on its own,
- * which would leave the open document a revision behind and the next save refused.
+ * A set of questions, not one: everything the reviewer must decide about one part of the plan
+ * arrives together. Answers go through the same document save as every other edit — the endpoint
+ * that once wrote them bumped the revision on its own and skipped the change list with it.
  */
-export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQuestionBlockProps) {
-  const answer = payload.answer?.trim() ?? ''
-  const options = payload.options ?? []
-  const chosen = payload.chosen ?? []
-  const multi = Boolean(payload.multi)
+export function OpenQuestionBlock({ payload, firstNumber, onAnswer, editable }: OpenQuestionBlockProps) {
+  const questions = payload.questions ?? []
+
+  return (
+    <section className="my-4 flex flex-col gap-5">
+      {questions.map((question, index) => (
+        <Question
+          key={index}
+          question={question}
+          number={firstNumber + index}
+          editable={editable}
+          onAnswer={(given) =>
+            onAnswer(questions.map((each, at) => (at === index ? { ...each, ...given } : each)))
+          }
+        />
+      ))}
+    </section>
+  )
+}
+
+interface QuestionProps {
+  question: PlanQuestion
+  number: number
+  onAnswer: (given: Pick<PlanQuestion, 'chosen' | 'answer'>) => void
+  editable: boolean
+}
+
+function Question({ question, number, onAnswer, editable }: QuestionProps) {
+  const answer = question.answer?.trim() ?? ''
+  const options = question.options ?? []
+  const chosen = question.chosen ?? []
+  const multi = Boolean(question.multi)
   const answered = chosen.length > 0 || answer !== ''
 
   // Null means "whatever the answer says". It only holds a value while someone is typing.
@@ -34,13 +61,14 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
   const pick = (option: string) => {
     const already = chosen.includes(option)
     // One at a time unless the question says otherwise, and picking the picked one takes it back:
-    // an answer the reviewer gave is theirs to withdraw.
+    // an answer the reviewer gave is theirs to withdraw. Stored in the order the agent listed
+    // them, so two reviewers picking the same things produce the same payload.
     const next = multi
       ? chosen.filter((each) => each !== option).concat(already ? [] : [option])
       : already
         ? []
         : [option]
-    onAnswer({ chosen: options.filter((option) => next.includes(option)), answer })
+    onAnswer({ chosen: options.filter((each) => next.includes(each)), answer })
   }
 
   const write = (value: string) => {
@@ -49,19 +77,19 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
   }
 
   return (
-    <section className="my-4 flex gap-3">
+    <div className="flex gap-3">
       <span
         className={cn(
           'grid size-6 shrink-0 place-items-center rounded-full border text-2xs font-semibold',
           answered ? 'border-success/40 bg-success-soft text-success' : 'border-line text-ink-3',
         )}
       >
-        {answered ? <Check className="size-3.5" aria-label="Answered" /> : index}
+        {answered ? <Check className="size-3.5" aria-label="Answered" /> : number}
       </span>
 
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <p className="text-doc font-semibold text-ink">
-          {payload.q}
+          {question.q}
           {multi && <span className="ml-2 text-2xs font-normal text-ink-3">choose several</span>}
         </p>
 
@@ -85,7 +113,7 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
             >
               <Mark className={cn('size-4 shrink-0', picked ? 'text-success' : 'text-ink-3')} aria-hidden />
               <span className="min-w-0 flex-1">{option}</span>
-              {option === payload.recommended && (
+              {option === question.recommended && (
                 <span className="shrink-0 rounded bg-question-soft px-1.5 py-0.5 text-2xs font-semibold text-question">
                   Recommended
                 </span>
@@ -116,6 +144,6 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
           )}
         </div>
       </div>
-    </section>
+    </div>
   )
 }

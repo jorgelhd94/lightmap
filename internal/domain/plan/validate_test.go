@@ -10,7 +10,7 @@ func draftFromDoc() Draft {
 		SourceID: "src-1",
 		Title:    "Add idempotency to POST /payments",
 		Blocks: []BlockDraft{
-			{Type: BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable per client?"}`)},
+			{Type: BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: 24h or configurable per client?"}]}`)},
 			{Type: BlockCallout, Payload: json.RawMessage(`{"text":"El reintento no debe cobrar dos veces."}`)},
 		},
 	}

@@ -26,9 +26,9 @@ export function PlanBlockView({ node, editor, getPos, updateAttributes }: NodeVi
       {kind === 'open_question' ? (
         <OpenQuestionBlock
           payload={payload as never}
-          index={questionNumber(editor, getPos)}
+          firstNumber={questionsBefore(editor, getPos) + 1}
           editable={editor.isEditable}
-          onAnswer={(given) => updateAttributes({ payload: { ...payload, ...given } })}
+          onAnswer={(questions) => updateAttributes({ payload: { ...payload, questions } })}
         />
       ) : (
         render(kind, payload)
@@ -37,18 +37,21 @@ export function PlanBlockView({ node, editor, getPos, updateAttributes }: NodeVi
   )
 }
 
-/** Its place among the plan's open questions, counted off the document rather than stored. */
-function questionNumber(editor: NodeViewProps['editor'], getPos: NodeViewProps['getPos']): number {
+/**
+ * How many questions the document asks before this block. Numbering runs across the plan rather
+ * than restarting per block, because a reviewer refers to "question 5", not to a block.
+ */
+function questionsBefore(editor: NodeViewProps['editor'], getPos: NodeViewProps['getPos']): number {
   const at = getPos()
-  if (at === undefined) return 1
+  if (at === undefined) return 0
 
   let seen = 0
   editor.state.doc.forEach((child, offset) => {
     if (offset < at && child.type.name === 'planBlock' && child.attrs.kind === 'open_question') {
-      seen += 1
+      seen += (child.attrs.payload?.questions ?? []).length
     }
   })
-  return seen + 1
+  return seen
 }
 
 function render(kind: BlockType, payload: PlanBlock['payload']) {

@@ -131,7 +131,7 @@ never write one into prose — name the heading instead.
 | Reach for | When |
 |---|---|
 | `heading` | The name of a part of the document. Level 2 for a section, 3 under it. |
-| `open_question` | A decision you need from them. Give `options` and mark the one you `recommend`; set `multi` when more than one may be picked. They answer by picking (`chosen`), by writing (`answer`), or both. |
+| `open_question` | **A set of decisions**, not one: put everything the reviewer must settle about a part of the plan in a single block. Each question gives `options` and marks the one you `recommend`; `multi` lets them pick more than one. They answer by picking (`chosen`), by writing (`answer`), or both. |
 | `callout` | One line they must not miss, and how a risk is stated. `danger` for what could lose money, auth or data; `warning` for scope you cut; `decision` for the direction you committed to. The plan's loudest one shows in the review queue. |
 | `diagram` | Mermaid. Architecture, sequence, data flow. Renders hand-drawn. |
 | `data_model` | A schema. Real column names, `pk`/`fk`, `relations`. |

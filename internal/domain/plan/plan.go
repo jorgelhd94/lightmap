@@ -123,44 +123,6 @@ func (p *Plan) transition(to Status, actor string, now time.Time) error {
 	return nil
 }
 
-func (p *Plan) AnswerQuestion(blockID, answer string, now time.Time) (*Block, error) {
-	if err := p.assertLive(); err != nil {
-		return nil, err
-	}
-	if !p.Status.AllowsEditing() {
-		return nil, fmt.Errorf("%w: %s", ErrNotEditable, p.Status)
-	}
-
-	for i := range p.Blocks {
-		if p.Blocks[i].ID != blockID {
-			continue
-		}
-		if p.Blocks[i].Type != BlockOpenQuestion {
-			return nil, newFieldError("block", "only an open_question can be answered", nil)
-		}
-
-		var payload map[string]any
-		if err := json.Unmarshal(p.Blocks[i].Payload, &payload); err != nil {
-			return nil, err
-		}
-		payload["answer"] = answer
-
-		encoded, err := json.Marshal(payload)
-		if err != nil {
-			return nil, err
-		}
-		normalized, err := ValidateBlockPayload(BlockOpenQuestion, encoded)
-		if err != nil {
-			return nil, err
-		}
-
-		p.Blocks[i].Payload = normalized
-		p.touched(now)
-		return &p.Blocks[i], nil
-	}
-	return nil, fmt.Errorf("%w: block %q", ErrNotFound, blockID)
-}
-
 func (p *Plan) ReplaceBlockPayload(blockID string, payload json.RawMessage, now time.Time) (*Block, error) {
 	if err := p.assertLive(); err != nil {
 		return nil, err

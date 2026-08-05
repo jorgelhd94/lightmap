@@ -17,8 +17,7 @@ func everyBlockPlan(t *testing.T) *Plan {
 		Language: "es",
 		Status:   StatusInReview,
 		Blocks: []Block{
-			blockOf(t, "b01", BlockOpenQuestion, `{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No","chosen":["No"],"answer":"No, por ahora"}`),
-			blockOf(t, "b01a", BlockOpenQuestion, `{"q":"¿Qué garantías necesita el payout?","options":["Idempotencia","Reintentos","Auditoría"],"multi":true,"chosen":["Idempotencia","Auditoría"]}`),
+			blockOf(t, "b01", BlockOpenQuestion, `{"questions":[{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No","chosen":["No"],"answer":"No, por ahora"},{"q":"¿Qué garantías necesita el payout?","options":["Idempotencia","Reintentos","Auditoría"],"multi":true,"chosen":["Idempotencia","Auditoría"]},{"q":"¿Algo más que aclarar?"}]}`),
 			blockOf(t, "b02", BlockCallout, `{"tone":"decision","title":"Una columna","text":"Escalar en accounts.\n\nSegundo párrafo del callout."}`),
 			blockOf(t, "b03", BlockNote, `{"text":"Migración aditiva, sin backfill."}`),
 			blockOf(t, "b05", BlockDiagram, `{"source":"flowchart TD\n  A[\"uno\"] --> B[\"dos\"]","caption":"El flujo"}`),

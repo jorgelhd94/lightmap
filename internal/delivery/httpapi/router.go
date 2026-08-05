@@ -47,7 +47,6 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				r.Delete("/{planID}", cfg.Handler.deletePlan)
 				r.Get("/{planID}/comments", cfg.Handler.listComments)
 				r.Post("/{planID}/comments", cfg.Handler.addComment)
-				r.Post("/{planID}/blocks/{blockID}/answer", cfg.Handler.answerQuestion)
 				r.Patch("/{planID}/blocks/{blockID}", cfg.Handler.updateBlock)
 			})
 

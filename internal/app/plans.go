@@ -218,21 +218,6 @@ func (s *PlanService) ChangesSinceReview(ctx context.Context, p *plan.Plan) ([]p
 	return s.changes.Since(ctx, p.ID, p.DecidedAt)
 }
 
-func (s *PlanService) AnswerQuestion(ctx context.Context, planID, blockID, answer string) (*plan.Plan, *plan.Block, error) {
-	p, err := s.GetPlan(ctx, planID)
-	if err != nil {
-		return nil, nil, err
-	}
-	block, err := p.AnswerQuestion(blockID, answer, s.clock.Now())
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := s.plans.Save(ctx, p); err != nil {
-		return nil, nil, err
-	}
-	return p, block, nil
-}
-
 func (s *PlanService) UpdateBlockPayload(ctx context.Context, planID, blockID string, payload json.RawMessage) (*plan.Plan, *plan.Block, error) {
 	p, err := s.GetPlan(ctx, planID)
 	if err != nil {

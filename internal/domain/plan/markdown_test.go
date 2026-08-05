@@ -24,7 +24,7 @@ func TestMarkdownRendersAWholePlan(t *testing.T) {
 		Language: "es",
 		Status:   StatusInReview,
 		Blocks: []Block{
-			blockOf(t, "b1", BlockOpenQuestion, `{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No"}`),
+			blockOf(t, "b1", BlockOpenQuestion, `{"questions":[{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No"}]}`),
 			blockOf(t, "b2", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"Flujo de retención"}`),
 			blockOf(t, "b3", BlockNote, `{"text":"Migración aditiva, sin backfill."}`),
 		},
@@ -102,7 +102,7 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 			"| 202 | aceptado |"}},
 		{BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"aquí","change":"modify"},{"path":"infra","kind":"dir"}]}`, []string{
 			"```text", "internal/", "  M domain/account.go  # aquí", "  infra/", "```"}},
-		{BlockOpenQuestion, `{"q":"¿A o B?","options":["A","B"],"recommended":"A","answer":"B, por coste"}`, []string{
+		{BlockOpenQuestion, `{"questions":[{"q":"¿A o B?","options":["A","B"],"recommended":"A","answer":"B, por coste"}]}`, []string{
 			"> [!IMPORTANT]", "> **¿A o B?**", "> - A _(recommended)_", "> - B", "> **Answer:** B, por coste"}},
 	}
 

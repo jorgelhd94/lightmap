@@ -197,7 +197,10 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		SELECT p.id, p.source_id, s.name, p.title, p.status, p.created_by,
 		       COALESCE(u.name, ''),
 		       (SELECT COUNT(*) FROM plan_blocks b WHERE b.plan_id = p.id),
-		       (SELECT COUNT(*) FROM plan_blocks b WHERE b.plan_id = p.id AND b.type = 'open_question'),
+		       -- Questions, not blocks: one block holds a set of them, and the queue counts what
+		       -- the reviewer still has to decide.
+		       (SELECT COALESCE(SUM(json_array_length(b.payload, '$.questions')), 0)
+		        FROM plan_blocks b WHERE b.plan_id = p.id AND b.type = 'open_question'),
 		       (SELECT COUNT(*) FROM comments c WHERE c.plan_id = p.id AND c.resolved = 0),
 		       -- The loudest callout in the plan, so a row can say "this one bites" unopened.
 		       -- Only the two tones that warn about something qualify; info, decision and

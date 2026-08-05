@@ -79,7 +79,7 @@ func runSeed(args []string) error {
 			},
 			{
 				Type:    plan.BlockOpenQuestion,
-				Payload: json.RawMessage(`{"q":"Key TTL: **24h fixed** or configurable per client?","options":["24h fixed","configurable per client","configurable, capped at 7d"],"recommended":"configurable, capped at 7d"}`),
+				Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: **24h fixed** or configurable per client?","options":["24h fixed","configurable per client","configurable, capped at 7d"],"recommended":"configurable, capped at 7d"},{"q":"Which of these must the first release carry?","options":["Replay of the stored response","A sweeper for expired keys","A metric per replayed request"],"multi":true,"recommended":"Replay of the stored response"}]}`),
 			},
 			{
 				Type:    plan.BlockCode,
@@ -155,7 +155,7 @@ func runSeed(args []string) error {
 		Title:    "Split the ledger writer out of the payments handler",
 		Summary:  "The handler currently owns both HTTP concerns and ledger invariants.",
 		Blocks: []plan.BlockDraft{
-			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Should the interface live in the payments package or in ledger?"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Should the interface live in the payments package or in ledger?"}]}`)},
 		},
 		CreatedBy:    agent.ID,
 		AgentSession: "seed-session",
@@ -205,7 +205,7 @@ func runSeed(args []string) error {
 			},
 			{
 				Type:    plan.BlockOpenQuestion,
-				Payload: json.RawMessage(`{"q":"¿Cuántos reintentos antes de darlo por muerto?","options":["5 intentos","8 intentos","hasta 24 horas"],"recommended":"hasta 24 horas"}`),
+				Payload: json.RawMessage(`{"questions":[{"q":"¿Cuántos reintentos antes de darlo por muerto?","options":["5 intentos","8 intentos","hasta 24 horas"],"recommended":"hasta 24 horas"}]}`),
 			},
 			{
 				Type:    plan.BlockHeading,

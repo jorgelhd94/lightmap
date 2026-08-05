@@ -47,7 +47,7 @@ it. Do not put this on a network. Real authentication arrives with the GitHub Ap
 
 | Block | Carries |
 |---|---|
-| `open_question` | A decision the plan needs from the human: options, a recommendation, single or multiple choice, and the answer they pick or write |
+| `open_question` | A set of decisions the plan needs from the human: options, a recommendation, single or multiple choice, and the answers they pick or write |
 | `callout` | One line the reader must not miss, toned info / decision / warning / danger / success |
 | `diagram` | A Mermaid diagram: architecture, sequence, data flow |
 | `data_model` | A schema as a field table, with primary and foreign keys and relations |

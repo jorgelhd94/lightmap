@@ -48,7 +48,7 @@ func TestAnsweringAQuestionMovesTheRevision(t *testing.T) {
 		SourceID: h.sourceID,
 		Title:    "Ask something",
 		Blocks: []plan.BlockDraft{
-			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"TTL?"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"TTL?"}]}`)},
 		},
 		CreatedBy: "u-agent",
 		Publish:   true,
@@ -57,8 +57,9 @@ func TestAnsweringAQuestionMovesTheRevision(t *testing.T) {
 		t.Fatalf("creating plan: %v", err)
 	}
 
-	if _, _, err := h.svc.AnswerQuestion(ctx, p.ID, p.Blocks[0].ID, "24h"); err != nil {
-		t.Fatalf("AnswerQuestion: %v", err)
+	answered := json.RawMessage(`{"questions":[{"q":"TTL?","answer":"24h"}]}`)
+	if _, _, err := h.svc.UpdateBlockPayload(ctx, p.ID, p.Blocks[0].ID, answered); err != nil {
+		t.Fatalf("UpdateBlockPayload: %v", err)
 	}
 	after, err := h.svc.GetPlan(ctx, p.ID)
 	if err != nil {

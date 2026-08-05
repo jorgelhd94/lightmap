@@ -151,18 +151,30 @@ func isDigits(value string) bool {
 }
 
 func parseQuestion(body string) (json.RawMessage, error) {
-	lines := unquote(body)
 	p := openQuestionPayload{}
+	// An index, not a pointer into the slice: appending the next question may move the array and
+	// leave a pointer writing into the one it used to be.
+	at := -1
 
-	for i, line := range lines {
+	// A bold line that is not an answer opens a question, which is what lets one block hold a set.
+	for i, line := range unquote(body) {
 		switch {
 		case i == 0 && strings.HasPrefix(line, "[!"):
-		case p.Question == "" && strings.HasPrefix(line, "**") && !strings.HasPrefix(line, "**Answer:"):
-			if trimmed, found := strings.CutSuffix(line, chooseSeveral); found {
-				line, p.Multi = trimmed, true
+
+		case strings.HasPrefix(line, "**Answer:**"):
+			if at >= 0 {
+				p.Questions[at].Answer = strings.TrimSpace(strings.TrimPrefix(line, "**Answer:**"))
 			}
-			p.Question = unbold(line)
-		case strings.HasPrefix(line, "- "):
+
+		case strings.HasPrefix(line, "**"):
+			multi := false
+			if trimmed, found := strings.CutSuffix(line, chooseSeveral); found {
+				line, multi = trimmed, true
+			}
+			p.Questions = append(p.Questions, question{Question: unbold(line), Multi: multi})
+			at = len(p.Questions) - 1
+
+		case strings.HasPrefix(line, "- ") && at >= 0:
 			// The box comes off before the suffix: strip them the other way round and the
 			// recommended option keeps a "[x] " glued to its front and stops matching.
 			option := strings.TrimPrefix(line, "- ")
@@ -172,14 +184,12 @@ func parseQuestion(body string) (json.RawMessage, error) {
 			}
 			if trimmed, found := strings.CutSuffix(option, " _(recommended)_"); found {
 				option = trimmed
-				p.Recommended = option
+				p.Questions[at].Recommended = option
 			}
 			if picked {
-				p.Chosen = append(p.Chosen, option)
+				p.Questions[at].Chosen = append(p.Questions[at].Chosen, option)
 			}
-			p.Options = append(p.Options, option)
-		case strings.HasPrefix(line, "**Answer:**"):
-			p.Answer = strings.TrimSpace(strings.TrimPrefix(line, "**Answer:**"))
+			p.Questions[at].Options = append(p.Questions[at].Options, option)
 		}
 	}
 	return encodePayload(p)

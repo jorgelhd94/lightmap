@@ -16,8 +16,8 @@ func TestValidBlockPayloadsAreNormalized(t *testing.T) {
 		{
 			name:    "open question keeps its options",
 			kind:    BlockOpenQuestion,
-			payload: `{"q":"Key TTL: 24h or configurable per client?","options":["24h","configurable"]}`,
-			expect:  map[string]any{"q": "Key TTL: 24h or configurable per client?"},
+			payload: `{"questions":[{"q":"Key TTL: 24h or configurable per client?","options":["24h","configurable"]}]}`,
+			expect:  nil,
 		},
 		{
 			name:    "callout defaults to info",
@@ -281,8 +281,8 @@ func TestInvalidBlockPayloadsAreRejected(t *testing.T) {
 		payload string
 	}{
 		{"unknown block type", BlockType("mermaid"), `{}`},
-		{"open question without q", BlockOpenQuestion, `{}`},
-		{"open question with blank q", BlockOpenQuestion, `{"q":"   "}`},
+		{"open question with no questions", BlockOpenQuestion, `{"questions":[]}`},
+		{"open question with a blank q", BlockOpenQuestion, `{"questions":[{"q":"   "}]}`},
 		{"api contract without route", BlockAPIContract, `{"method":"GET"}`},
 		{"api contract with unknown method", BlockAPIContract, `{"method":"FETCH","route":"/x"}`},
 		{"callout with unknown tone", BlockCallout, `{"tone":"catastrophic","text":"boom"}`},

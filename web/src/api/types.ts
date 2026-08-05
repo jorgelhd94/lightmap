@@ -21,7 +21,7 @@ export type BlockType =
   | 'quote'
   | 'divider'
 
-export interface OpenQuestionPayload {
+export interface PlanQuestion {
   q: string
   options?: string[]
   recommended?: string
@@ -30,6 +30,11 @@ export interface OpenQuestionPayload {
   /** The options the reviewer picked, kept apart from the words they wrote. */
   chosen?: string[]
   answer?: string
+}
+
+/** One block is a set: everything the reviewer must decide about one part, in one place. */
+export interface OpenQuestionPayload {
+  questions: PlanQuestion[]
 }
 
 export interface ApiParameter {

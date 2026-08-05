@@ -43,7 +43,7 @@ func (h *harness) createPublished(t *testing.T) *plan.Plan {
 		Title:    "Add idempotency to POST /payments",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
-			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"q":"Key TTL: 24h or configurable?"}`)},
+			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: 24h or configurable?"}]}`)},
 		},
 		CreatedBy: "u-agent",
 		Publish:   true,
@@ -329,7 +329,7 @@ func TestEditingABlockFromTheUIIsAlsoRecorded(t *testing.T) {
 	p := h.createPublished(t)
 
 	updated, _, err := h.svc.UpdateBlockPayload(ctx, p.ID, p.Blocks[1].ID,
-		json.RawMessage(`{"q":"Key TTL: 24h, configurable, or per client?"}`))
+		json.RawMessage(`{"questions":[{"q":"Key TTL: 24h, configurable, or per client?"}]}`))
 	if err != nil {
 		t.Fatalf("UpdateBlockPayload: %v", err)
 	}

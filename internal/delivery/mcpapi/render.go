@@ -54,10 +54,7 @@ func renderBlock(b plan.Block) string {
 	case plan.BlockHeading:
 		return fmt.Sprintf("[%s] h%s: %s", b.ID, text(fields["level"]), text(fields["text"]))
 	case plan.BlockOpenQuestion:
-		if given := answerOf(fields); given != "" {
-			return fmt.Sprintf("[%s] open_question: %s -> %s", b.ID, text(fields["q"]), given)
-		}
-		return fmt.Sprintf("[%s] open_question: %s", b.ID, text(fields["q"]))
+		return fmt.Sprintf("[%s] open_question: %s", b.ID, renderQuestions(fields))
 	case plan.BlockAPIContract:
 		contract := fmt.Sprintf("[%s] api_contract: %s %s", b.ID, text(fields["method"]), text(fields["route"]))
 		if status := text(fields["status"]); status != "" {
@@ -92,16 +89,39 @@ func renderBlock(b plan.Block) string {
 	}
 }
 
+// A block holds a set, so the line lists every question and what it has been answered with —
+// which is what tells the agent whether it may act yet.
+func renderQuestions(fields map[string]any) string {
+	questions, _ := fields["questions"].([]any)
+	asked := make([]string, 0, len(questions))
+
+	for _, entry := range questions {
+		q, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		line := text(q["q"])
+		if given := answerOf(q); given != "" {
+			line += " -> " + given
+		}
+		asked = append(asked, line)
+	}
+	if len(asked) == 0 {
+		return "(none)"
+	}
+	return strings.Join(asked, " | ")
+}
+
 // What the reviewer decided: the options they picked and the words they wrote are both answers,
 // and a question can carry either or both.
-func answerOf(fields map[string]any) string {
+func answerOf(q map[string]any) string {
 	var parts []string
-	if chosen, ok := fields["chosen"].([]any); ok {
+	if chosen, ok := q["chosen"].([]any); ok {
 		for _, choice := range chosen {
 			parts = append(parts, text(choice))
 		}
 	}
-	if written := text(fields["answer"]); written != "" {
+	if written := text(q["answer"]); written != "" {
 		parts = append(parts, written)
 	}
 	return strings.Join(parts, "; ")

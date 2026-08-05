@@ -70,7 +70,7 @@ var contractMethods = map[string]bool{
 	"HEAD": true, "OPTIONS": true, "GRPC": true, "KAFKA": true,
 }
 
-type openQuestionPayload struct {
+type question struct {
 	Question    string   `json:"q"`
 	Options     []string `json:"options,omitempty"`
 	Recommended string   `json:"recommended,omitempty"`
@@ -80,6 +80,12 @@ type openQuestionPayload struct {
 	// both, and the agent should not have to take a sentence apart to find the decision.
 	Chosen []string `json:"chosen,omitempty"`
 	Answer string   `json:"answer,omitempty"`
+}
+
+// One block is a set of questions, so everything a reviewer must decide before the plan can move
+// arrives in one place rather than scattered through the document.
+type openQuestionPayload struct {
+	Questions []question `json:"questions"`
 }
 
 type apiParameter struct {
@@ -203,6 +209,38 @@ type fileTreePayload struct {
 	Entries []fileTreeEntry `json:"entries"`
 }
 
+// normalizeQuestion trims one question of a set and refuses a pick that is not on offer. `at`
+// names it in the error, so a malformed set says which of its questions is wrong.
+func normalizeQuestion(q *question, at string) error {
+	q.Question = strings.TrimSpace(q.Question)
+	if err := requireProse(at+".q", q.Question); err != nil {
+		return err
+	}
+
+	q.Options = trimList(q.Options)
+	q.Recommended = strings.TrimSpace(q.Recommended)
+	if q.Recommended != "" && !slices.Contains(q.Options, q.Recommended) {
+		return newFieldError(at+".recommended", "must be one of the listed options", nil)
+	}
+
+	// A question with nothing to pick from is answered in words, so neither flag survives it.
+	if len(q.Options) == 0 {
+		q.Multi, q.Chosen = false, nil
+	}
+	q.Chosen = trimList(q.Chosen)
+	for i, choice := range q.Chosen {
+		if !slices.Contains(q.Options, choice) {
+			return newFieldError(fmt.Sprintf("%s.chosen[%d]", at, i), "must be one of the listed options", nil)
+		}
+	}
+	if !q.Multi && len(q.Chosen) > 1 {
+		return newFieldError(at+".chosen", "holds more than one option; set multi to allow that", nil)
+	}
+
+	q.Answer = strings.TrimSpace(q.Answer)
+	return nil
+}
+
 // ValidateBlockPayload rejects anything the UI could not render and returns the normalised payload.
 func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage, error) {
 	switch kind {
@@ -211,29 +249,14 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		if err != nil {
 			return nil, err
 		}
-		p.Question = strings.TrimSpace(p.Question)
-		if err := requireProse("q", p.Question); err != nil {
-			return nil, err
+		if len(p.Questions) == 0 {
+			return nil, newFieldError("questions", "must ask at least one question", nil)
 		}
-		p.Options = trimList(p.Options)
-		p.Recommended = strings.TrimSpace(p.Recommended)
-		if p.Recommended != "" && !slices.Contains(p.Options, p.Recommended) {
-			return nil, newFieldError("recommended", "must be one of the listed options", nil)
-		}
-		// A question with nothing to pick from is answered in words, so neither flag survives it.
-		if len(p.Options) == 0 {
-			p.Multi, p.Chosen = false, nil
-		}
-		p.Chosen = trimList(p.Chosen)
-		for i, choice := range p.Chosen {
-			if !slices.Contains(p.Options, choice) {
-				return nil, newFieldError(fmt.Sprintf("chosen[%d]", i), "must be one of the listed options", nil)
+		for i := range p.Questions {
+			if err := normalizeQuestion(&p.Questions[i], fmt.Sprintf("questions[%d]", i)); err != nil {
+				return nil, err
 			}
 		}
-		if !p.Multi && len(p.Chosen) > 1 {
-			return nil, newFieldError("chosen", "holds more than one option; set multi to allow that", nil)
-		}
-		p.Answer = strings.TrimSpace(p.Answer)
 		return encodePayload(p)
 
 	case BlockAPIContract:
