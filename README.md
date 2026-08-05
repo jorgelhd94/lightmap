@@ -28,8 +28,8 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
 **The plan view is being rebuilt from zero.** A person edits the prose — `note`, `heading`, lists,
 `quote`, `divider` and `callout`, with bold, italic, strike, inline code and links stored
 as markdown inside the prose fields, the form the agent already writes. Everything else the agent
-authors over MCP and the UI only draws. Every type draws except `open_question`, which shows a
-placeholder until the review loop lands. **No block is ever lost** — a type with no renderer
+authors over MCP and the UI only draws — all thirteen types, with `open_question` answered in
+place. **No block is ever lost** — a type with no renderer
 still round-trips its payload untouched, so a save returns the document exactly as it arrived.
 Whole-document saves are guarded by a revision number: a write against a document someone else
 has since changed is refused with a 409 rather than silently overwriting it.
