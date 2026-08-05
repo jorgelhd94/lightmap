@@ -293,3 +293,9 @@ div:has(> .lm-doc) {
   pointer-events: none;
   color: var(--ink-3);
 }
+
+/* Mermaid sizes its SVG to the source; this keeps a wide one inside the block. */
+.lm-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
