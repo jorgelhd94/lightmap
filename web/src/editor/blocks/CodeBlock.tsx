@@ -1,21 +1,10 @@
 import type { CodePayload } from '@/api/types'
 import { Highlighted } from '@/editor/highlight'
-import { cn } from '@/lib/utils'
 
-/**
- * The number column sticks to the left edge: a long line scrolls under it rather than carrying
- * it off the screen, which is the only way the numbers stay useful on wide code.
- */
-function Gutter({ children, tinted }: { children?: number | string; tinted?: boolean }) {
+/** Room for the digits plus the padding, which border-box would otherwise eat into. */
+function Gutter({ children }: { children?: number | string }) {
   return (
-    <span
-      className={cn(
-        'sticky left-0 z-10 shrink-0 select-none px-3 text-right tabular-nums text-ink-3/70',
-        tinted ? 'bg-question-soft' : 'bg-sunken',
-      )}
-      // Room for the digits plus the padding, which border-box would otherwise eat into.
-      style={{ minWidth: '3.25rem' }}
-    >
+    <span className="w-13 shrink-0 select-none px-3 text-right tabular-nums text-ink-3/70">
       {children}
     </span>
   )
@@ -35,21 +24,23 @@ export function CodeBlock({ payload }: { payload: CodePayload }) {
         </header>
       )}
 
-      <div className="overflow-x-auto py-2 font-mono text-[0.8125rem] leading-[1.7]">
+      {/* A snippet is read, not scrolled: a long line wraps, and the flex gutter puts the
+          continuation under the code rather than under the number. */}
+      <div className="py-2 font-mono text-[0.8125rem] leading-[1.7]">
         {lines.map((line, index) => {
           const note = notes.get(index + 1)
           return (
             <div key={index} className={note ? 'bg-question-soft' : undefined}>
-              <div className="flex w-max min-w-full">
-                <Gutter tinted={Boolean(note)}>{index + 1}</Gutter>
-                <span className="whitespace-pre pr-4">
+              <div className="flex items-start">
+                <Gutter>{index + 1}</Gutter>
+                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-4">
                   <Highlighted code={line} language={payload.language} />
                 </span>
               </div>
               {note && (
-                <div className="flex w-max min-w-full pb-1">
-                  <Gutter tinted />
-                  <span className="whitespace-pre pr-4 text-2xs text-question">{note}</span>
+                <div className="flex items-start pb-1">
+                  <Gutter />
+                  <span className="min-w-0 flex-1 pr-4 text-2xs text-question">{note}</span>
                 </div>
               )}
             </div>
