@@ -26,7 +26,7 @@ export function CodeBlock({ payload }: { payload: CodePayload }) {
 
       {/* A snippet is read, not scrolled: a long line wraps, and the flex gutter puts the
           continuation under the code rather than under the number. */}
-      <div className="py-2 font-mono text-[0.8125rem] leading-[1.7]">
+      <div className="py-2 font-mono text-xs leading-[1.75]">
         {lines.map((line, index) => {
           const note = notes.get(index + 1)
           return (

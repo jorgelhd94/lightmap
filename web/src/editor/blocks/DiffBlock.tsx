@@ -72,7 +72,7 @@ export function DiffBlock({ payload }: { payload: DiffPayload }) {
         </div>
       </header>
 
-      <div className="overflow-x-auto py-1 font-mono text-[0.8125rem] leading-[1.7]">
+      <div className="overflow-x-auto py-1 font-mono text-xs leading-[1.75]">
         {split
           ? splitRows(rows).map((pair, index) => (
               <div key={index} className="flex min-w-full">
