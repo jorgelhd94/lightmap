@@ -7,21 +7,48 @@ import { DataModelBlock } from '@/editor/blocks/DataModelBlock'
 import { DiagramBlock } from '@/editor/blocks/DiagramBlock'
 import { DiffBlock } from '@/editor/blocks/DiffBlock'
 import { FileTreeBlock } from '@/editor/blocks/FileTreeBlock'
+import { OpenQuestionBlock } from '@/editor/blocks/OpenQuestionBlock'
 
 /**
  * Every block the reviewer reads but does not write. The agent authors these over MCP, so the
  * node carries its payload untouched and this only chooses how to draw it — which is why a new
  * block type needs a component here and nothing else.
+ *
+ * `open_question` is the exception the rule exists for: the reviewer answers it, and the answer
+ * goes back into the same payload through the same document save as any other edit.
  */
-export function PlanBlockView({ node }: NodeViewProps) {
+export function PlanBlockView({ node, editor, getPos, updateAttributes }: NodeViewProps) {
   const kind = String(node.attrs.kind ?? '') as BlockType
   const payload = (node.attrs.payload ?? {}) as PlanBlock['payload']
 
   return (
     <NodeViewWrapper as="div" data-plan-block={kind} contentEditable={false}>
-      {render(kind, payload)}
+      {kind === 'open_question' ? (
+        <OpenQuestionBlock
+          payload={payload as never}
+          index={questionNumber(editor, getPos)}
+          editable={editor.isEditable}
+          onAnswer={(answer) => updateAttributes({ payload: { ...payload, answer } })}
+        />
+      ) : (
+        render(kind, payload)
+      )}
     </NodeViewWrapper>
   )
+}
+
+/** Its place among the plan's open questions, counted off the document rather than stored. */
+function questionNumber(editor: NodeViewProps['editor'], getPos: NodeViewProps['getPos']): number {
+  const at = getPos()
+  if (at === undefined) return 1
+
+  let seen = 0
+  editor.state.doc.forEach((child, offset) => {
+    if (offset < at && child.type.name === 'planBlock' && child.attrs.kind === 'open_question') {
+      seen += 1
+    }
+  })
+  return seen + 1
 }
 
 function render(kind: BlockType, payload: PlanBlock['payload']) {
