@@ -28,7 +28,7 @@ export function PlanBlockView({ node, editor, getPos, updateAttributes }: NodeVi
           payload={payload as never}
           index={questionNumber(editor, getPos)}
           editable={editor.isEditable}
-          onAnswer={(answer) => updateAttributes({ payload: { ...payload, answer } })}
+          onAnswer={(given) => updateAttributes({ payload: { ...payload, ...given } })}
         />
       ) : (
         render(kind, payload)

@@ -3,6 +3,7 @@ package plan
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -142,15 +143,32 @@ func quote(text string) []string {
 	return out
 }
 
+const chooseSeveral = " _(choose several)_"
+
 func renderQuestion(p openQuestionPayload) string {
-	lines := []string{"> [!IMPORTANT]", "> **" + p.Question + "**"}
-	for _, option := range p.Options {
-		if option == p.Recommended {
-			lines = append(lines, "> - "+option+" _(recommended)_")
-			continue
-		}
-		lines = append(lines, "> - "+option)
+	head := "> **" + p.Question + "**"
+	if p.Multi {
+		head += chooseSeveral
 	}
+	lines := []string{"> [!IMPORTANT]", head}
+
+	// Once anything is picked every option carries a box, so the ones that were not picked say so
+	// rather than being indistinguishable from a question nobody answered.
+	for _, option := range p.Options {
+		box := ""
+		if len(p.Chosen) > 0 {
+			box = "[ ] "
+			if slices.Contains(p.Chosen, option) {
+				box = "[x] "
+			}
+		}
+		line := "> - " + box + option
+		if option == p.Recommended {
+			line += " _(recommended)_"
+		}
+		lines = append(lines, line)
+	}
+
 	if p.Answer != "" {
 		lines = append(lines, ">", "> **Answer:** "+p.Answer)
 	}

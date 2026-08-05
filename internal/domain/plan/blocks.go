@@ -74,7 +74,12 @@ type openQuestionPayload struct {
 	Question    string   `json:"q"`
 	Options     []string `json:"options,omitempty"`
 	Recommended string   `json:"recommended,omitempty"`
-	Answer      string   `json:"answer,omitempty"`
+	// Whether more than one option may be picked. Meaningless without options, and cleared there.
+	Multi bool `json:"multi,omitempty"`
+	// The options the reviewer picked, kept apart from the words they wrote: a reviewer may do
+	// both, and the agent should not have to take a sentence apart to find the decision.
+	Chosen []string `json:"chosen,omitempty"`
+	Answer string   `json:"answer,omitempty"`
 }
 
 type apiParameter struct {
@@ -214,6 +219,19 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		p.Recommended = strings.TrimSpace(p.Recommended)
 		if p.Recommended != "" && !slices.Contains(p.Options, p.Recommended) {
 			return nil, newFieldError("recommended", "must be one of the listed options", nil)
+		}
+		// A question with nothing to pick from is answered in words, so neither flag survives it.
+		if len(p.Options) == 0 {
+			p.Multi, p.Chosen = false, nil
+		}
+		p.Chosen = trimList(p.Chosen)
+		for i, choice := range p.Chosen {
+			if !slices.Contains(p.Options, choice) {
+				return nil, newFieldError(fmt.Sprintf("chosen[%d]", i), "must be one of the listed options", nil)
+			}
+		}
+		if !p.Multi && len(p.Chosen) > 1 {
+			return nil, newFieldError("chosen", "holds more than one option; set multi to allow that", nil)
 		}
 		p.Answer = strings.TrimSpace(p.Answer)
 		return encodePayload(p)

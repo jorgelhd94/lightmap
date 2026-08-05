@@ -158,12 +158,24 @@ func parseQuestion(body string) (json.RawMessage, error) {
 		switch {
 		case i == 0 && strings.HasPrefix(line, "[!"):
 		case p.Question == "" && strings.HasPrefix(line, "**") && !strings.HasPrefix(line, "**Answer:"):
+			if trimmed, found := strings.CutSuffix(line, chooseSeveral); found {
+				line, p.Multi = trimmed, true
+			}
 			p.Question = unbold(line)
 		case strings.HasPrefix(line, "- "):
+			// The box comes off before the suffix: strip them the other way round and the
+			// recommended option keeps a "[x] " glued to its front and stops matching.
 			option := strings.TrimPrefix(line, "- ")
+			picked := strings.HasPrefix(option, "[x] ")
+			if picked || strings.HasPrefix(option, "[ ] ") {
+				option = option[4:]
+			}
 			if trimmed, found := strings.CutSuffix(option, " _(recommended)_"); found {
 				option = trimmed
 				p.Recommended = option
+			}
+			if picked {
+				p.Chosen = append(p.Chosen, option)
 			}
 			p.Options = append(p.Options, option)
 		case strings.HasPrefix(line, "**Answer:**"):

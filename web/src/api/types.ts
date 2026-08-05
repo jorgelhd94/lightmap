@@ -25,6 +25,10 @@ export interface OpenQuestionPayload {
   q: string
   options?: string[]
   recommended?: string
+  /** Whether more than one option may be picked. Meaningless without options. */
+  multi?: boolean
+  /** The options the reviewer picked, kept apart from the words they wrote. */
+  chosen?: string[]
   answer?: string
 }
 

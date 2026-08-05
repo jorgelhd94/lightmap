@@ -1,4 +1,4 @@
-import { Check, CircleDot, Circle } from 'lucide-react'
+import { Check, Circle, CircleDot, Square, SquareCheck } from 'lucide-react'
 import { useState } from 'react'
 
 import type { OpenQuestionPayload } from '@/api/types'
@@ -10,7 +10,7 @@ interface OpenQuestionBlockProps {
   payload: OpenQuestionPayload
   /** Its place among the plan's open questions, derived on every read like every other order. */
   index: number
-  onAnswer: (answer: string) => void
+  onAnswer: (answer: Pick<OpenQuestionPayload, 'chosen' | 'answer'>) => void
   editable: boolean
 }
 
@@ -22,17 +22,30 @@ interface OpenQuestionBlockProps {
 export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQuestionBlockProps) {
   const answer = payload.answer?.trim() ?? ''
   const options = payload.options ?? []
-  const chosen = options.includes(answer)
+  const chosen = payload.chosen ?? []
+  const multi = Boolean(payload.multi)
+  const answered = chosen.length > 0 || answer !== ''
 
-  // Null means "whatever the answer says", so picking an option empties the box instead of
-  // leaving it repeating the option back. It only holds a value while someone is typing.
+  // Null means "whatever the answer says". It only holds a value while someone is typing.
   const [draft, setDraft] = useState<string | null>(null)
-  const text = draft ?? (chosen ? '' : answer)
+  const text = draft ?? answer
   const pending = draft !== null && draft.trim() !== answer
 
-  const commit = (value: string) => {
+  const pick = (option: string) => {
+    const already = chosen.includes(option)
+    // One at a time unless the question says otherwise, and picking the picked one takes it back:
+    // an answer the reviewer gave is theirs to withdraw.
+    const next = multi
+      ? chosen.filter((each) => each !== option).concat(already ? [] : [option])
+      : already
+        ? []
+        : [option]
+    onAnswer({ chosen: options.filter((option) => next.includes(option)), answer })
+  }
+
+  const write = (value: string) => {
     setDraft(null)
-    onAnswer(value)
+    onAnswer({ chosen, answer: value })
   }
 
   return (
@@ -40,23 +53,29 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
       <span
         className={cn(
           'grid size-6 shrink-0 place-items-center rounded-full border text-2xs font-semibold',
-          answer ? 'border-success/40 bg-success-soft text-success' : 'border-line text-ink-3',
+          answered ? 'border-success/40 bg-success-soft text-success' : 'border-line text-ink-3',
         )}
       >
-        {answer ? <Check className="size-3.5" aria-label="Answered" /> : index}
+        {answered ? <Check className="size-3.5" aria-label="Answered" /> : index}
       </span>
 
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <p className="text-doc font-semibold text-ink">{payload.q}</p>
+        <p className="text-doc font-semibold text-ink">
+          {payload.q}
+          {multi && <span className="ml-2 text-2xs font-normal text-ink-3">choose several</span>}
+        </p>
 
         {options.map((option) => {
-          const picked = option === answer
+          const picked = chosen.includes(option)
+          const Mark = multi ? (picked ? SquareCheck : Square) : picked ? CircleDot : Circle
           return (
             <button
               key={option}
               type="button"
+              role={multi ? 'checkbox' : 'radio'}
+              aria-checked={picked}
               disabled={!editable}
-              onClick={() => commit(picked ? '' : option)}
+              onClick={() => pick(option)}
               className={cn(
                 'flex items-center gap-2.5 rounded-md border px-3 py-2 text-left text-doc transition-colors',
                 picked
@@ -64,11 +83,7 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
                   : 'border-line text-ink-2 enabled:hover:border-line-strong enabled:hover:text-ink',
               )}
             >
-              {picked ? (
-                <CircleDot className="size-4 shrink-0 text-success" aria-hidden />
-              ) : (
-                <Circle className="size-4 shrink-0 text-ink-3" aria-hidden />
-              )}
+              <Mark className={cn('size-4 shrink-0', picked ? 'text-success' : 'text-ink-3')} aria-hidden />
               <span className="min-w-0 flex-1">{option}</span>
               {option === payload.recommended && (
                 <span className="shrink-0 rounded bg-question-soft px-1.5 py-0.5 text-2xs font-semibold text-question">
@@ -85,7 +100,7 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
             value={text}
             disabled={!editable}
             onChange={(event) => setDraft(event.target.value)}
-            onBlur={() => pending && commit(text.trim())}
+            onBlur={() => pending && write(text.trim())}
             placeholder={options.length > 0 ? 'Or answer in your own words…' : PLACEHOLDER}
             rows={options.length > 0 ? 2 : 3}
             className="w-full resize-y rounded-md border border-line bg-canvas px-3 py-2 text-doc text-ink outline-none placeholder:text-ink-3 focus:border-line-strong disabled:opacity-60"
@@ -93,7 +108,7 @@ export function OpenQuestionBlock({ payload, index, onAnswer, editable }: OpenQu
           {pending && (
             <button
               type="button"
-              onClick={() => commit(text.trim())}
+              onClick={() => write(text.trim())}
               className="w-fit rounded-md border border-line bg-raised px-2.5 py-1 text-2xs text-ink-2 transition-colors hover:text-ink"
             >
               Save answer

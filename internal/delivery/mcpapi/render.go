@@ -54,9 +54,8 @@ func renderBlock(b plan.Block) string {
 	case plan.BlockHeading:
 		return fmt.Sprintf("[%s] h%s: %s", b.ID, text(fields["level"]), text(fields["text"]))
 	case plan.BlockOpenQuestion:
-		answer := text(fields["answer"])
-		if answer != "" {
-			return fmt.Sprintf("[%s] open_question: %s -> %s", b.ID, text(fields["q"]), answer)
+		if given := answerOf(fields); given != "" {
+			return fmt.Sprintf("[%s] open_question: %s -> %s", b.ID, text(fields["q"]), given)
 		}
 		return fmt.Sprintf("[%s] open_question: %s", b.ID, text(fields["q"]))
 	case plan.BlockAPIContract:
@@ -91,6 +90,21 @@ func renderBlock(b plan.Block) string {
 	default:
 		return fmt.Sprintf("[%s] %s: %s", b.ID, b.Type, string(b.Payload))
 	}
+}
+
+// What the reviewer decided: the options they picked and the words they wrote are both answers,
+// and a question can carry either or both.
+func answerOf(fields map[string]any) string {
+	var parts []string
+	if chosen, ok := fields["chosen"].([]any); ok {
+		for _, choice := range chosen {
+			parts = append(parts, text(choice))
+		}
+	}
+	if written := text(fields["answer"]); written != "" {
+		parts = append(parts, written)
+	}
+	return strings.Join(parts, "; ")
 }
 
 func listItemState(fields map[string]any) string {
