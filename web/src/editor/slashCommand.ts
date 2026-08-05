@@ -6,8 +6,8 @@ import { BLOCK_GROUPS, type BlockChoice, type BlockGroup } from '@/editor/BlockM
 
 export interface SlashState {
   groups: BlockGroup[]
-  /** Viewport coordinates of the "/" the menu hangs off. */
-  at: { left: number; bottom: number }
+  /** Viewport coordinates of the "/" the menu hangs off, both edges so it can open either way. */
+  at: { left: number; top: number; bottom: number }
   run: (choice: BlockChoice) => void
 }
 
@@ -77,7 +77,7 @@ function emit(editor: Editor, handlers: SlashHandlers, props: SuggestionProps) {
 
   handlers.onUpdate({
     groups,
-    at: { left: coords.left, bottom: coords.bottom },
+    at: { left: coords.left, top: coords.top, bottom: coords.bottom },
     run: (choice) => {
       editor.chain().focus().deleteRange(props.range).insertContent(choice.node).run()
     },

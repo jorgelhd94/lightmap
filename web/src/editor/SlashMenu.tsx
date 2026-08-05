@@ -1,10 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { BlockChoiceList } from '@/editor/BlockChoiceList'
 import type { BlockChoice } from '@/editor/BlockMenu'
 import type { SlashHandlers, SlashState } from '@/editor/slashCommand'
 
 const NAV_KEYS = ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']
+
+/** Tall enough for a group and a half, so what is off-screen is obviously scrollable. */
+const MAX_HEIGHT = 320
+const GAP = 6
+
+/** Opens downwards unless the caret is low enough that the list would run off the screen. */
+function place(at: { left: number; top: number; bottom: number }): React.CSSProperties {
+  const below = window.innerHeight - at.bottom - GAP * 2
+  const above = at.top - GAP * 2
+
+  if (below < Math.min(MAX_HEIGHT, above)) {
+    return { left: at.left, bottom: window.innerHeight - at.top + GAP, maxHeight: Math.min(MAX_HEIGHT, above) }
+  }
+  return { left: at.left, top: at.bottom + GAP, maxHeight: Math.min(MAX_HEIGHT, below) }
+}
 
 /** The menu "/" opens. A caret is not a DOM node, so it is placed from coordinates by hand. */
 export function useSlashMenu(): { handlers: SlashHandlers; menu: React.ReactNode } {
@@ -13,6 +28,7 @@ export function useSlashMenu(): { handlers: SlashHandlers; menu: React.ReactNode
   // The key handler runs inside ProseMirror, which does not see React state updates in time.
   const latest = useRef<{ state: SlashState | null; active: number }>({ state: null, active: 0 })
   latest.current = { state, active }
+  const list = useRef<HTMLDivElement | null>(null)
 
   const choose = (choice: BlockChoice) => {
     latest.current.state?.run(choice)
@@ -53,11 +69,18 @@ export function useSlashMenu(): { handlers: SlashHandlers; menu: React.ReactNode
     // Only when the menu opens or closes, not on every keystroke inside it.
   }, [state === null])
 
+  // The arrow keys move a highlight that can sit below the fold, and a highlight you cannot see
+  // is a menu you cannot navigate. Layout effect, so it never paints at the wrong offset.
+  useLayoutEffect(() => {
+    list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
+  }, [active, state])
+
   const menu = state ? (
     <div
       role="listbox"
-      className="fixed z-50 w-60 rounded-md border border-line bg-overlay p-1 shadow-lg"
-      style={{ left: state.at.left, top: state.at.bottom + 6 }}
+      ref={list}
+      className="fixed z-50 w-60 overflow-y-auto rounded-md border border-line bg-overlay p-1 shadow-lg"
+      style={place(state.at)}
     >
       <BlockChoiceList groups={state.groups} onChoose={choose} active={active} />
     </div>

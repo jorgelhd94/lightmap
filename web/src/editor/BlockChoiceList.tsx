@@ -16,7 +16,8 @@ export function BlockChoiceList({ groups, onChoose, active }: BlockChoiceListPro
     <>
       {groups.map((group) => (
         <div key={group.title}>
-          <p className="px-2 pb-1 pt-1.5 text-2xs uppercase tracking-wider text-ink-3">
+          {/* Sticky: once the list scrolls, the heading is the only thing saying where you are. */}
+          <p className="sticky top-0 bg-overlay px-2 pb-1 pt-1.5 text-2xs uppercase tracking-wider text-ink-3">
             {group.title}
           </p>
           {group.choices.map((choice) => {
