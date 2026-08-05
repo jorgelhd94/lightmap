@@ -193,13 +193,13 @@ div:has(> .lm-doc) {
   text-decoration: line-through;
 }
 
-/* A rail on a panel, the shape a callout will use too — but neutral, because a quote carries
-   someone else's words and not a tone. The colour is what will tell the two apart. */
+/* Brand is the quote's, and the tones a callout carries — question, danger, success, contract —
+   are still free, so the two will read apart by colour when callouts land. */
 .lm-doc blockquote {
   margin-top: 0.875rem;
-  border-left: 3px solid var(--line-strong);
+  border-left: 3px solid var(--brand);
   border-radius: 0 0.5rem 0.5rem 0;
-  background: var(--sunken);
+  background: var(--brand-soft);
   padding: 0.875rem 1.125rem;
   color: var(--ink-2);
 }
@@ -224,6 +224,68 @@ div:has(> .lm-doc) {
   padding: 0;
   background: none;
   font-size: inherit;
+}
+
+/* highlight.js names the tokens; the palette is this theme's, so a fence never introduces a
+   colour the rest of the document does not already use. */
+.lm-doc pre .hljs-comment,
+.lm-doc pre .hljs-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.lm-doc pre .hljs-keyword,
+.lm-doc pre .hljs-meta,
+.lm-doc pre .hljs-selector-tag,
+.lm-doc pre .hljs-operator {
+  color: var(--flow);
+}
+
+.lm-doc pre .hljs-string,
+.lm-doc pre .hljs-regexp,
+.lm-doc pre .hljs-addition {
+  color: var(--success);
+}
+
+.lm-doc pre .hljs-number,
+.lm-doc pre .hljs-literal,
+.lm-doc pre .hljs-symbol,
+.lm-doc pre .hljs-bullet {
+  color: var(--question);
+}
+
+.lm-doc pre .hljs-title,
+.lm-doc pre .hljs-name,
+.lm-doc pre .hljs-section,
+.lm-doc pre .hljs-tag {
+  color: var(--contract);
+}
+
+.lm-doc pre .hljs-type,
+.lm-doc pre .hljs-built_in,
+.lm-doc pre .hljs-class,
+.lm-doc pre .hljs-title.class_ {
+  color: var(--brand-hi);
+}
+
+.lm-doc pre .hljs-attr,
+.lm-doc pre .hljs-attribute,
+.lm-doc pre .hljs-property,
+.lm-doc pre .hljs-variable,
+.lm-doc pre .hljs-params {
+  color: var(--ink);
+}
+
+.lm-doc pre .hljs-deletion {
+  color: var(--danger);
+}
+
+.lm-doc pre .hljs-emphasis {
+  font-style: italic;
+}
+
+.lm-doc pre .hljs-strong {
+  font-weight: 600;
 }
 
 /* It marks a turn in the document, so it is given room rather than weight. */

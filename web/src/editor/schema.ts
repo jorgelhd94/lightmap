@@ -2,7 +2,7 @@ import { InputRule, Node } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
 import { Code } from '@tiptap/extension-code'
-import { CodeBlock } from '@tiptap/extension-code-block'
+import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Heading } from '@tiptap/extension-heading'
 import { HorizontalRule } from '@tiptap/extension-horizontal-rule'
 import { Italic } from '@tiptap/extension-italic'
@@ -13,6 +13,7 @@ import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { Dropcursor, UndoRedo } from '@tiptap/extensions'
 import { Plugin } from '@tiptap/pm/state'
+import { common, createLowlight } from 'lowlight'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -66,11 +67,16 @@ export const QuoteBlock = Blockquote.extend({
   },
 })
 
-export const CodeBlockNode = CodeBlock.extend({
+/**
+ * Highlighting runs in the document rather than over it: lowlight marks the tokens as decorations,
+ * so the block's content stays the plain text the domain stores. `common` is highlight.js's usual
+ * three dozen grammars, which is what a plan quotes.
+ */
+export const CodeBlockNode = CodeBlockLowlight.extend({
   addAttributes() {
     return { ...this.parent?.(), ...identity }
   },
-})
+}).configure({ lowlight: createLowlight(common), defaultLanguage: 'text' })
 
 export const DividerBlock = HorizontalRule.extend({
   addAttributes() {
