@@ -12,36 +12,55 @@ interface Target {
   node: Node
 }
 
+interface Opened extends Target {
+  /** Where the grip was when it was clicked, so a still copy can stand in for it there. */
+  left: number
+  top: number
+}
+
+const GRIP =
+  'grid size-6 cursor-grab place-items-center rounded text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:cursor-grabbing'
+
 /**
  * The grip beside the block under the cursor: press and move to drag it, click to act on it.
  * DragHandle is what knows which block that is and where it sits, so the gutter rides on it
  * rather than tracking hover itself.
  */
 export function BlockGutter({ editor }: { editor: Editor }) {
-  const [open, setOpen] = useState(false)
-  const target = useRef<Target | null>(null)
-  // Read inside the plugin callback, which must not be rebuilt when the menu opens.
-  const isOpen = useRef(false)
+  // The live grip keeps following the pointer, so every other block still answers a hover. The
+  // open menu gets a still copy of it, left where it was clicked, to belong to and hang off.
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const hovered = useRef<Target | null>(null)
+  const openedAt = useRef<Opened | null>(null)
 
-  const show = (next: boolean) => {
-    isOpen.current = next
-    setOpen(next)
-    // The plugin keeps its locked flag in a closure, and the lock arrives as transaction meta:
-    // editor.commands.lockDragHandle belongs to the extension, and this component builds its
-    // plugin without those commands.
-    editor.view.dispatch(
-      editor.state.tr.setMeta('lockDragHandle', next).setMeta('addToHistory', false),
-    )
+  const close = () => {
+    openedAt.current = null
+    setOpened(null)
   }
 
-  // Stable, so DragHandle never rebuilds the plugin and drops the lock with it.
+  const openOn = (grip: HTMLElement) => {
+    const at = hovered.current
+    if (!at) return
+    const { left, top } = grip.getBoundingClientRect()
+    const next = { ...at, left, top }
+    openedAt.current = next
+    setOpened(next)
+  }
+
+  // Stable, or DragHandle rebuilds its plugin on every render of this component.
   const onNodeChange = useCallback(({ node, pos }: { node: Node | null; pos: number }) => {
-    if (!isOpen.current) target.current = node ? { pos, node } : null
+    hovered.current = node ? { pos, node } : null
   }, [])
 
+  // A second click on the same block closes; a click on another block moves the menu there.
+  const onGripClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (openedAt.current && openedAt.current.pos === hovered.current?.pos) close()
+    else openOn(event.currentTarget)
+  }
+
   const act = (run: (at: Target) => void) => () => {
-    const at = target.current
-    show(false)
+    const at = openedAt.current
+    close()
     if (at) run(at)
   }
 
@@ -67,22 +86,27 @@ export function BlockGutter({ editor }: { editor: Editor }) {
   })
 
   return (
-    <Popover open={open} onOpenChange={show}>
+    <Popover open={opened !== null} onOpenChange={(next) => !next && close()}>
       <DragHandle editor={editor} className="lm-gutter" onNodeChange={onNodeChange}>
         {/* The plugin puts this box's right edge on the text edge, so the gap has to live inside. */}
         <div className="flex items-center pr-2">
-          <PopoverAnchor asChild>
-            <span
-              aria-label="Block actions"
-              data-menu-open={open || undefined}
-              onClick={() => show(!open)}
-              className="grid size-6 cursor-grab place-items-center rounded text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:cursor-grabbing"
-            >
-              <GripVertical className="size-4" aria-hidden />
-            </span>
-          </PopoverAnchor>
+          <span aria-label="Block actions" className={GRIP} onClick={onGripClick}>
+            <GripVertical className="size-4" aria-hidden />
+          </span>
         </div>
       </DragHandle>
+
+      {opened && (
+        <PopoverAnchor asChild>
+          <span
+            aria-hidden
+            className={`${GRIP} fixed z-40 bg-raised text-ink-2`}
+            style={{ left: opened.left, top: opened.top }}
+          >
+            <GripVertical className="size-4" />
+          </span>
+        </PopoverAnchor>
+      )}
 
       <PopoverContent
         align="start"
@@ -90,6 +114,13 @@ export function BlockGutter({ editor }: { editor: Editor }) {
         sideOffset={6}
         className="w-56 border-line bg-overlay p-1"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        // A click on any grip is the grip's to decide, not a dismissal: otherwise reopening the
+        // menu on another block takes two clicks, the first of which only closes this one.
+        onInteractOutside={(event) => {
+          if ((event.target as HTMLElement | null)?.closest('[aria-label="Block actions"]')) {
+            event.preventDefault()
+          }
+        }}
       >
         <BlockActions onDuplicate={duplicate} onDelete={remove} onInsertBelow={insertBelow} />
       </PopoverContent>
