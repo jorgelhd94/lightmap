@@ -74,9 +74,6 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 	case BlockAPIContract:
 		return parseContract(body)
 
-	case BlockFileMap:
-		return parseFileMap(body)
-
 	case BlockFileTree:
 		return parseFileTree(body)
 
@@ -308,26 +305,6 @@ func parseContractHead(p *apiContractPayload, head string) {
 	method, route, _ := strings.Cut(head, "** ")
 	p.Method = strings.TrimPrefix(strings.TrimSpace(method), "**")
 	p.Route = strings.Trim(strings.TrimSpace(route), "`")
-}
-
-func parseFileMap(body string) (json.RawMessage, error) {
-	p := fileMapPayload{}
-	for _, line := range strings.Split(body, "\n") {
-		verb, path, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "- "), " ")
-		if !ok {
-			continue
-		}
-		path = strings.Trim(strings.TrimSpace(path), "`")
-		switch verb {
-		case "create":
-			p.Create = append(p.Create, path)
-		case "modify":
-			p.Modify = append(p.Modify, path)
-		case "delete":
-			p.Delete = append(p.Delete, path)
-		}
-	}
-	return encodePayload(p)
 }
 
 func parseFileTree(body string) (json.RawMessage, error) {

@@ -70,8 +70,8 @@ func runSeed(args []string) error {
 				Payload: json.RawMessage(`{"name":"idempotency_keys","fields":[{"name":"key","type":"text","pk":true,"notes":"client supplied"},{"name":"account_id","type":"text","pk":true,"fk":"accounts.id"},{"name":"request_hash","type":"text","required":true,"notes":"rejects key reuse with a different body"},{"name":"response_body","type":"blob"},{"name":"status_code","type":"integer"},{"name":"created_at","type":"timestamptz","required":true}],"relations":[{"from":"idempotency_keys","to":"accounts","cardinality":"n:1"},{"from":"payments","to":"idempotency_keys","cardinality":"1:1","notes":"a replayed key returns the original payment"}],"notes":"Composite primary key **(account_id, key)**; the sweeper drives off ` + "`created_at`" + `."}`),
 			},
 			{
-				Type:    plan.BlockFileMap,
-				Payload: json.RawMessage(`{"create":["internal/storage/migrations/0007_idempotency_keys.sql"],"modify":["internal/storage/schema.go"]}`),
+				Type:    plan.BlockFileTree,
+				Payload: json.RawMessage(`{"root":"internal/storage","entries":[{"path":"migrations/0007_idempotency_keys.sql","change":"add"},{"path":"schema.go","change":"modify","note":"registra la migración"}]}`),
 			},
 			{
 				Type:    plan.BlockHeading,

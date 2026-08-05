@@ -111,19 +111,6 @@ func renderBlockMarkdown(block Block) string {
 	case BlockAPIContract:
 		return renderContract(payloadOf[apiContractPayload](block))
 
-	case BlockFileMap:
-		p := payloadOf[fileMapPayload](block)
-		var lines []string
-		for _, group := range []struct {
-			verb  string
-			paths []string
-		}{{"create", p.Create}, {"modify", p.Modify}, {"delete", p.Delete}} {
-			for _, path := range group.paths {
-				lines = append(lines, fmt.Sprintf("- %s `%s`", group.verb, path))
-			}
-		}
-		return strings.Join(lines, "\n")
-
 	case BlockFileTree:
 		return renderFileTree(payloadOf[fileTreePayload](block))
 

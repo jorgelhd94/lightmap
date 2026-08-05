@@ -56,8 +56,7 @@ it. Do not put this on a network. Real authentication arrives with the GitHub Ap
 | `api_contract` | Method, route, auth, parameters and responses |
 | `code` | A snippet with a filename, a language and optional per-line annotations |
 | `diff` | A unified diff, rendered with added and removed lines coloured |
-| `file_tree` | Directory structure with per-entry notes |
-| `file_map` | Files grouped into create / modify / delete |
+| `file_tree` | Where the change lands: a tree with an add/modify/delete badge and a note per file |
 | `flow_ref` | The call-graph flow the change touches (lights up with the code map) |
 | `heading` | Names a part of the document; level 2 is a section, 3 a subsection |
 | `risk` | A targeted risk callout |

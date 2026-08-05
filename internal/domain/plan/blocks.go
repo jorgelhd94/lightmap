@@ -14,7 +14,6 @@ const (
 	BlockOpenQuestion BlockType = "open_question"
 	BlockFlowRef      BlockType = "flow_ref"
 	BlockAPIContract  BlockType = "api_contract"
-	BlockFileMap      BlockType = "file_map"
 	BlockRisk         BlockType = "risk"
 	BlockNote         BlockType = "note"
 	BlockDiagram      BlockType = "diagram"
@@ -65,7 +64,7 @@ const (
 
 func AllBlockTypes() []BlockType {
 	return []BlockType{
-		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockFileMap, BlockRisk, BlockNote,
+		BlockOpenQuestion, BlockFlowRef, BlockAPIContract, BlockRisk, BlockNote,
 		BlockDiagram, BlockCode, BlockDiff, BlockDataModel, BlockFileTree, BlockCallout,
 		BlockHeading, BlockListItem, BlockQuote, BlockDivider,
 	}
@@ -130,12 +129,6 @@ type dataRelation struct {
 	To          string `json:"to"`
 	Cardinality string `json:"cardinality"`
 	Notes       string `json:"notes,omitempty"`
-}
-
-type fileMapPayload struct {
-	Create []string `json:"create,omitempty"`
-	Modify []string `json:"modify,omitempty"`
-	Delete []string `json:"delete,omitempty"`
 }
 
 type riskPayload struct {
@@ -209,8 +202,7 @@ type fileTreeEntry struct {
 	Path string `json:"path"`
 	Kind string `json:"kind,omitempty"`
 	Note string `json:"note,omitempty"`
-	// What happens to the file. It is what makes a tree a change rather than a listing, and it
-	// says everything a file_map does with the path already in hand.
+	// What happens to the file: it is what makes a tree a change rather than a listing.
 	Change string `json:"change,omitempty"`
 }
 
@@ -357,17 +349,6 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		p.Text = strings.TrimSpace(p.Text)
 		if err := requireProse("text", p.Text); err != nil {
 			return nil, err
-		}
-		return encodePayload(p)
-
-	case BlockFileMap:
-		p, err := decodePayload[fileMapPayload](raw)
-		if err != nil {
-			return nil, err
-		}
-		p.Create, p.Modify, p.Delete = trimList(p.Create), trimList(p.Modify), trimList(p.Delete)
-		if len(p.Create)+len(p.Modify)+len(p.Delete) == 0 {
-			return nil, newFieldError("file_map", "must list at least one file", nil)
 		}
 		return encodePayload(p)
 

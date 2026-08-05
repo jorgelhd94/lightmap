@@ -12,7 +12,6 @@ export type BlockType =
   | 'open_question'
   | 'flow_ref'
   | 'api_contract'
-  | 'file_map'
   | 'risk'
   | 'note'
   | 'diagram'
@@ -77,12 +76,6 @@ export interface DataRelation {
   to: string
   cardinality: string
   notes?: string
-}
-
-export interface FileMapPayload {
-  create?: string[]
-  modify?: string[]
-  delete?: string[]
 }
 
 export interface RiskPayload {
@@ -184,7 +177,6 @@ export type PlanBlock =
   | (BlockBase & { type: 'open_question'; payload: OpenQuestionPayload })
   | (BlockBase & { type: 'flow_ref'; payload: FlowRefPayload })
   | (BlockBase & { type: 'api_contract'; payload: ApiContractPayload })
-  | (BlockBase & { type: 'file_map'; payload: FileMapPayload })
   | (BlockBase & { type: 'risk'; payload: RiskPayload })
   | (BlockBase & { type: 'note'; payload: NotePayload })
   | (BlockBase & { type: 'diagram'; payload: DiagramPayload })

@@ -69,7 +69,7 @@ plans filed under the wrong project:
 ### 2. Explore before you write
 
 A plan full of invented file names is worse than no plan. Read the code first: find the
-real files, the real symbols, the real data shapes. Every `refs`, every `file_map` entry,
+real files, the real symbols, the real data shapes. Every `file_tree` entry,
 every `data_model` field name must be something you actually saw.
 
 ### 3. Write the plan
@@ -138,7 +138,7 @@ never write one into prose — name the heading instead.
 | `api_contract` | An endpoint. Method, route, `parameters`, `responses`, `auth`. |
 | `code` | A snippet of what you will write, with `annotations` on the lines that matter. |
 | `diff` | A unified diff when the change is small and precise. |
-| `file_tree` / `file_map` | Where it lands: new files, modified, deleted. |
+| `file_tree` | Where it lands. One entry per file with `change` set to add, modify or delete; the folders are derived from the paths. |
 | `risk` | A specific way this goes wrong, not a generic caveat. Set `level` honestly — `high` on the one thing that touches money, auth or data loss is worth more than `high` on everything. |
 | `list_item` | Points that only make sense as a series. One block per item — send them consecutively and the list is drawn around them. `marker` is `bullet`, `ordered` or `todo`, `indent` nests up to 5. Never number an ordered item yourself. |
 | `quote` | Words that are not yours: an excerpt from an issue, a spec, the user. |
@@ -188,7 +188,7 @@ questions again in chat — they are in the plan, which is the whole point.
 4. `publish_plan` to send it back.
 
 **A rename is never only in one block.** If the reviewer makes you change a field name, a
-route or a table, the `data_model`, the `api_contract`, the `diagram` and the `file_map` are
+route or a table, the `data_model`, the `api_contract`, the `diagram` and the `file_tree` are
 all still on the old name. `get_plan` prints every block id in square brackets; pass them to
 `update_plan_blocks` with `edit`, and use `add` / `remove` when the revision needs a section
 that was not there or drops one that no longer applies. A plan that contradicts itself is

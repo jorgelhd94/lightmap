@@ -67,8 +67,6 @@ func renderBlock(b plan.Block) string {
 			contract += " -> " + status
 		}
 		return contract
-	case plan.BlockFileMap:
-		return fmt.Sprintf("[%s] file_map: %s", b.ID, renderFileMap(fields))
 	case plan.BlockRisk:
 		return fmt.Sprintf("[%s] risk(%s): %s", b.ID, text(fields["level"]), text(fields["text"]))
 	case plan.BlockCallout:
@@ -108,25 +106,6 @@ func listItemState(fields map[string]any) string {
 		state += " indent=" + indent
 	}
 	return state
-}
-
-func renderFileMap(fields map[string]any) string {
-	var parts []string
-	for _, group := range []string{"create", "modify", "delete"} {
-		values, ok := fields[group].([]any)
-		if !ok || len(values) == 0 {
-			continue
-		}
-		names := make([]string, 0, len(values))
-		for _, v := range values {
-			names = append(names, text(v))
-		}
-		parts = append(parts, fmt.Sprintf("%s %s", group, strings.Join(names, " ")))
-	}
-	if len(parts) == 0 {
-		return "(empty)"
-	}
-	return strings.Join(parts, "; ")
 }
 
 func summarize(preferred, fallback string) string {

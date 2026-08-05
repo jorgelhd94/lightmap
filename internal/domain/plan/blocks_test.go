@@ -32,12 +32,6 @@ func TestValidBlockPayloadsAreNormalized(t *testing.T) {
 			expect:  map[string]any{"method": "POST", "route": "/payments"},
 		},
 		{
-			name:    "file map keeps groups",
-			kind:    BlockFileMap,
-			payload: `{"create":["internal/storage/schema.go"],"modify":[],"delete":[]}`,
-			expect:  nil,
-		},
-		{
 			name:    "risk",
 			kind:    BlockRisk,
 			payload: `{"level":"med","text":"Double charge under retry"}`,
@@ -300,7 +294,6 @@ func TestInvalidBlockPayloadsAreRejected(t *testing.T) {
 		{"flow ref with negative depth", BlockFlowRef, `{"entry":"main","depth":-1}`},
 		{"api contract without route", BlockAPIContract, `{"method":"GET"}`},
 		{"api contract with unknown method", BlockAPIContract, `{"method":"FETCH","route":"/x"}`},
-		{"empty file map", BlockFileMap, `{"create":[],"modify":[],"delete":[]}`},
 		{"risk with unknown level", BlockRisk, `{"level":"catastrophic","text":"boom"}`},
 		{"risk without text", BlockRisk, `{"level":"high"}`},
 		{"note without text", BlockNote, `{}`},

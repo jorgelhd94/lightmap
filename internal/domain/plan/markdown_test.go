@@ -100,10 +100,8 @@ func TestMarkdownRendersEveryBlockType(t *testing.T) {
 			"| amount | body | int64 | yes | céntimos |",
 			"| Status | Description |",
 			"| 202 | aceptado |"}},
-		{BlockFileMap, `{"create":["a.go"],"modify":["b.go"],"delete":["c.go"]}`, []string{
-			"- create `a.go`", "- modify `b.go`", "- delete `c.go`"}},
-		{BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"aquí"},{"path":"infra","kind":"dir"}]}`, []string{
-			"```text", "internal/", "  domain/account.go  # aquí", "  infra/", "```"}},
+		{BlockFileTree, `{"root":"internal","entries":[{"path":"domain/account.go","kind":"file","note":"aquí","change":"modify"},{"path":"infra","kind":"dir"}]}`, []string{
+			"```text", "internal/", "  M domain/account.go  # aquí", "  infra/", "```"}},
 		{BlockFlowRef, `{"entry":"HandleFreeze","depth":2}`, []string{"Flow from `HandleFreeze`, depth 2"}},
 		{BlockOpenQuestion, `{"q":"¿A o B?","options":["A","B"],"recommended":"A","answer":"B, por coste"}`, []string{
 			"> [!IMPORTANT]", "> **¿A o B?**", "> - A _(recommended)_", "> - B", "> **Answer:** B, por coste"}},

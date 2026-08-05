@@ -158,7 +158,7 @@ Block types (v1):
 - `open_question` — a decision the plan needs from the human. First-class, not a lost paragraph.
 - `flow_ref` — reference to a graph trace ("this modifies the flow POST /payments → ProcessPayment → Ledger.Commit"). The UI paints it on the map.
 - `api_contract` — affected endpoint/message: method, route, request/response.
-- `file_map` / `file_tree` — files to create/modify/delete, grouped, and where they land.
+- `file_tree` — where the change lands: one entry per file with an add/modify/delete marker and a note, folders derived from the paths.
 - `data_model` — a schema: fields, keys, relations.
 - `diagram` / `code` / `diff` — Mermaid, an annotated snippet, a unified patch.
 - `list_item` — one item, never a whole list: the list is drawn from the run of consecutive items, so a reviewer can comment on a single bullet. `marker` is `bullet`, `ordered` or `todo`; `indent` nests.
@@ -173,9 +173,9 @@ Minimal example:
   "summary": "A retried charge bills twice. A key on the request makes the second one a no-op.",
   "blocks": [
     {"type": "heading", "payload": {"level": 2, "text": "The change"}},
-    {"type": "file_map",
-     "payload": {"create": ["internal/storage/idempotency.go"],
-                 "modify": ["internal/http/middleware.go"]}},
+    {"type": "file_tree",
+     "payload": {"entries": [{"path": "internal/storage/idempotency.go", "change": "add"},
+                             {"path": "internal/http/middleware.go", "change": "modify"}]}},
     {"type": "flow_ref", "payload": {"entry": "POST /payments", "depth": 3}},
     {"type": "heading", "payload": {"level": 2, "text": "Open questions"}},
     {"type": "open_question",
@@ -323,7 +323,7 @@ block_refs(block_id, symbol_id, file_id)       -- anchors blocks to graph nodes
 `block_refs` is now the table that joins both worlds. Two consequences, both in its favour:
 
 - **It is the shape §7 actually wrote.** Step ids are author-given `s1`/`s2` and unique only inside a plan (`plan_steps PRIMARY KEY (plan_id, id)`), so §7's three-column table was underspecified — it would have had to be `step_refs(plan_id, step_id, …)`. Block ids are `id TEXT PRIMARY KEY`, globally unique. The three-column join only ever worked on blocks.
-- **It is derived from payloads, never authored.** No `refs` field is added to `Block`, and `MaxRefs` goes away with `Step.Refs`. The payloads already carry better anchors than `plan_steps.refs` ever did, with the verb attached: `file_map.{create,modify,delete}`, `diff.filename`, `code.filename`, `file_tree.entries[].path`, `api_contract.{method,route}` (an entry point in §6's sense), and `flow_ref.{entry,depth}`, which is an explicit graph anchor already. Against the richest seed plan, 5 of the 6 strings in `plan_steps.refs` are already recoverable from block payloads on the same step. Deriving keeps the rule already applied to `plan_changes` and the ReviewBrief — derived from structure, so no amount of prose can inflate it — and removes the failure where an agent rewrites a unit of work and forgets its `refs` list.
+- **It is derived from payloads, never authored.** No `refs` field is added to `Block`, and `MaxRefs` goes away with `Step.Refs`. The payloads already carry better anchors than `plan_steps.refs` ever did, with the verb attached: `file_tree.entries[].{path,change}`, `diff.filename`, `code.filename`, `api_contract.{method,route}` (an entry point in §6's sense), and `flow_ref.{entry,depth}`, which is an explicit graph anchor already. Against the richest seed plan, 5 of the 6 strings in `plan_steps.refs` are already recoverable from block payloads on the same step. Deriving keeps the rule already applied to `plan_changes` and the ReviewBrief — derived from structure, so no amount of prose can inflate it — and removes the failure where an agent rewrites a unit of work and forgets its `refs` list.
 
 **Does the one-graph-two-consumers thesis survive? Yes, and the join gets more precise, not less.** §1's invariant is *plan → graph node*; the step was the carrier of the anchor, never the thing anchored to. Of the four downstream consumers, exactly one ever read the anchor: the map overlay (§10 view 2). `impact_of` takes a symbol and returns symbols — it never read a ref. Drift reports are snapshot-to-snapshot and never involve a plan. The enforcement hook (§12) asks whether a session has an approved plan, via `plans.agent_session`, and nothing else.
 
@@ -344,7 +344,7 @@ Four things derive from it:
 3. **Section-level comment anchoring.** A comment on a heading block covers the section that heading opens. No new anchor kind (§16.6).
 4. **The ReviewBrief's blast radius**, which needs some unit larger than a block to attribute anything to.
 
-Headings stay optional — a short plan is one `callout` and one `file_map`, and it derives as a single unnamed section. Levels stay 2 and 3, level 1 remains the plan title.
+Headings stay optional — a short plan is one `callout` and one `file_tree`, and it derives as a single unnamed section. Levels stay 2 and 3, level 1 remains the plan title.
 
 **One budget moves rather than disappearing.** `heading.text` is validated against `MaxTitleLen = 200` today, while a step title was 80. Rename `MaxStepTitleLen` to `MaxHeadingLen` and apply it in the heading validator, keeping the message *a heading is a label, not a sentence*. Per the standing rule, a budget is tightened by moving the constant, not by acquiring a second one next to it; without this, the tightest prose budget in the product is silently loosened 2.5x by a refactor.
 
@@ -409,7 +409,7 @@ Note while you are in this file: the comment stating *identity is the block id, 
     { "type": "heading",  "payload": { "level": 2, "text": "API" } },
     { "type": "api_contract", "payload": { "method": "POST", "route": "/api/plans", "status": "201", "auth": true, "responses": [ ... ] } },
     { "type": "heading",  "payload": { "level": 2, "text": "The work" } },
-    { "type": "file_map", "payload": { "create": ["internal/delivery/httpapi/ratelimit.go"], "modify": ["internal/delivery/httpapi/router.go"] } },
+    { "type": "file_tree", "payload": { "entries": [{ "path": "internal/delivery/httpapi/ratelimit.go", "change": "add" }, { "path": "internal/delivery/httpapi/router.go", "change": "modify" }] } },
     { "type": "code",     "payload": { "language": "go", "filename": "internal/delivery/httpapi/ratelimit.go", "content": "..." } },
     { "type": "risk",     "payload": { "level": "med", "text": "A token shared by two agents halves each one's budget." } },
     { "type": "heading",  "payload": { "level": 2, "text": "Open questions" } },
