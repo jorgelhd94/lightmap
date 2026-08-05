@@ -9,25 +9,26 @@ import { cn } from '@/lib/utils'
 const ROW: Record<DiffRow['kind'], string> = {
   add: 'bg-success-soft',
   del: 'bg-danger-soft',
-  meta: 'text-ink-3',
+  meta: '',
   context: '',
 }
 
 const SIGN: Record<DiffRow['kind'], string> = { add: '+', del: '-', meta: '', context: '' }
 
-function Gutter({ value }: { value: number | null }) {
-  return (
-    <span className="w-10 shrink-0 select-none pr-2 text-right text-ink-3/70">{value ?? ''}</span>
-  )
-}
+const NUMBER = 'w-9 shrink-0 select-none px-1.5 text-right tabular-nums text-ink-3/70'
 
 function Line({ row, language }: { row: DiffRow; language?: string }) {
   return (
     <>
-      <span className={cn('w-4 shrink-0 select-none text-center', row.kind === 'add' ? 'text-success' : 'text-danger')}>
+      <span
+        className={cn(
+          'w-4 shrink-0 select-none text-center',
+          row.kind === 'add' ? 'text-success' : 'text-danger',
+        )}
+      >
         {SIGN[row.kind]}
       </span>
-      <span className="whitespace-pre">
+      <span className={cn('whitespace-pre pr-4', row.kind === 'meta' && 'text-ink-3')}>
         {row.kind === 'meta' ? row.text : <Highlighted code={row.text} language={language} />}
       </span>
     </>
@@ -43,7 +44,7 @@ export function DiffBlock({ payload }: { payload: DiffPayload }) {
 
   return (
     <section className="my-3.5 overflow-hidden rounded-lg border border-line bg-sunken">
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-2">
         <FileDiff className="size-3.5 shrink-0 text-ink-3" aria-hidden />
         <span className="min-w-0 flex-1 truncate font-mono text-2xs text-ink-2">{payload.filename}</span>
         <span className="shrink-0 font-mono text-2xs text-success">+{added}</span>
@@ -71,24 +72,38 @@ export function DiffBlock({ payload }: { payload: DiffPayload }) {
         </div>
       </header>
 
-      <div className="overflow-x-auto font-mono text-[0.8125rem] leading-[1.6]">
+      <div className="overflow-x-auto py-1 font-mono text-[0.8125rem] leading-[1.7]">
         {split
           ? splitRows(rows).map((pair, index) => (
-              <div key={index} className="flex min-w-fit">
-                <div className={cn('flex min-w-0 flex-1 px-2', pair.left ? ROW[pair.left.kind] : 'bg-sunken')}>
-                  {pair.left && <Gutter value={pair.left.oldNo} />}
-                  {pair.left && <Line row={pair.left} language={language} />}
-                </div>
-                <div className={cn('flex min-w-0 flex-1 border-l border-line px-2', pair.right ? ROW[pair.right.kind] : 'bg-sunken')}>
-                  {pair.right && <Gutter value={pair.right.newNo} />}
-                  {pair.right && <Line row={pair.right} language={language} />}
-                </div>
+              <div key={index} className="flex min-w-full">
+                {[pair.left, pair.right].map((side, half) => (
+                  <div
+                    key={half}
+                    className={cn(
+                      'flex min-w-0 flex-1 overflow-hidden',
+                      half === 1 && 'border-l border-line',
+                      side ? ROW[side.kind] : '',
+                    )}
+                  >
+                    {side && <span className={NUMBER}>{(half === 0 ? side.oldNo : side.newNo) ?? ''}</span>}
+                    {side && <Line row={side} language={language} />}
+                  </div>
+                ))}
               </div>
             ))
           : rows.map((row, index) => (
-              <div key={index} className={cn('flex min-w-fit px-2', ROW[row.kind])}>
-                <Gutter value={row.oldNo} />
-                <Gutter value={row.newNo} />
+              <div key={index} className={cn('flex w-max min-w-full', ROW[row.kind])}>
+                {/* One sticky box holds both columns: a wide line scrolls under the numbers
+                    instead of carrying them off the screen. */}
+                <span
+                  className={cn(
+                    'sticky left-0 z-10 flex shrink-0',
+                    ROW[row.kind] || 'bg-sunken',
+                  )}
+                >
+                  <span className={NUMBER}>{row.oldNo ?? ''}</span>
+                  <span className={NUMBER}>{row.newNo ?? ''}</span>
+                </span>
                 <Line row={row} language={language} />
               </div>
             ))}

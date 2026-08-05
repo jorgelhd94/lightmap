@@ -204,111 +204,67 @@ div:has(> .lm-doc) {
   color: var(--ink-2);
 }
 
-.lm-doc pre {
-  margin-top: 0.875rem;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--sunken);
-  padding: 0.875rem 1.125rem;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  line-height: 1.65;
-  color: var(--ink);
-  tab-size: 2;
-}
-
-/* Inside a fence the chip belongs to the block, not to every span. */
-.lm-doc pre code {
-  border: none;
-  padding: 0;
-  background: none;
-  font-size: inherit;
-}
-
-/* highlight.js names the tokens; the palette is this theme's, so a fence never introduces a
-   colour the rest of the document does not already use. */
-.lm-doc pre .hljs-comment,
-.lm-doc pre .hljs-quote {
+/* highlight.js names the tokens; the palette is this theme's, so code never introduces a colour
+   the rest of the document does not already use. Scoped to .lm-doc and no further: the renderers
+   build their own markup and none of them is a <pre>. */
+.lm-doc .hljs-comment,
+.lm-doc .hljs-quote {
   color: var(--ink-3);
   font-style: italic;
 }
 
-.lm-doc pre .hljs-keyword,
-.lm-doc pre .hljs-meta,
-.lm-doc pre .hljs-selector-tag,
-.lm-doc pre .hljs-operator {
+.lm-doc .hljs-keyword,
+.lm-doc .hljs-meta,
+.lm-doc .hljs-selector-tag,
+.lm-doc .hljs-operator {
   color: var(--flow);
 }
 
-.lm-doc pre .hljs-string,
-.lm-doc pre .hljs-regexp,
-.lm-doc pre .hljs-addition {
+.lm-doc .hljs-string,
+.lm-doc .hljs-regexp,
+.lm-doc .hljs-addition {
   color: var(--success);
 }
 
-.lm-doc pre .hljs-number,
-.lm-doc pre .hljs-literal,
-.lm-doc pre .hljs-symbol,
-.lm-doc pre .hljs-bullet {
+.lm-doc .hljs-number,
+.lm-doc .hljs-literal,
+.lm-doc .hljs-symbol,
+.lm-doc .hljs-bullet {
   color: var(--question);
 }
 
-.lm-doc pre .hljs-title,
-.lm-doc pre .hljs-name,
-.lm-doc pre .hljs-section,
-.lm-doc pre .hljs-tag {
+.lm-doc .hljs-title,
+.lm-doc .hljs-name,
+.lm-doc .hljs-section,
+.lm-doc .hljs-tag {
   color: var(--contract);
 }
 
-.lm-doc pre .hljs-type,
-.lm-doc pre .hljs-built_in,
-.lm-doc pre .hljs-class,
-.lm-doc pre .hljs-title.class_ {
+.lm-doc .hljs-type,
+.lm-doc .hljs-built_in,
+.lm-doc .hljs-class,
+.lm-doc .hljs-title.class_ {
   color: var(--brand-hi);
 }
 
-.lm-doc pre .hljs-attr,
-.lm-doc pre .hljs-attribute,
-.lm-doc pre .hljs-property,
-.lm-doc pre .hljs-variable,
-.lm-doc pre .hljs-params {
+.lm-doc .hljs-attr,
+.lm-doc .hljs-attribute,
+.lm-doc .hljs-property,
+.lm-doc .hljs-variable,
+.lm-doc .hljs-params {
   color: var(--ink);
 }
 
-.lm-doc pre .hljs-deletion {
+.lm-doc .hljs-deletion {
   color: var(--danger);
 }
 
-.lm-doc pre .hljs-emphasis {
+.lm-doc .hljs-emphasis {
   font-style: italic;
 }
 
-.lm-doc pre .hljs-strong {
+.lm-doc .hljs-strong {
   font-weight: 600;
-}
-
-/* A patch keeps its own line breaks and scrolls sideways rather than wrapping, because a wrapped
-   diff line no longer lines up with the one above it. */
-.lm-doc .lm-patch {
-  white-space: pre;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  line-height: 1.65;
-  color: var(--ink-2);
-  tab-size: 2;
-}
-
-.lm-doc .lm-diff-add {
-  color: var(--success);
-}
-
-.lm-doc .lm-diff-del {
-  color: var(--danger);
-}
-
-.lm-doc .lm-diff-meta {
-  color: var(--ink-3);
 }
 
 /* It marks a turn in the document, so it is given room rather than weight. */
