@@ -68,7 +68,9 @@ function Response({ response }: { response: ApiResponse }) {
 
 /** An endpoint: what it takes, what it answers, and whether it needs a token. */
 export function ApiContractBlock({ payload }: { payload: ApiContractPayload }) {
-  const [open, setOpen] = useState(true)
+  // Closed to begin with: a plan usually carries several endpoints, and the header line already
+  // says which one this is. Opening one is asking about it.
+  const [open, setOpen] = useState(false)
   const parameters = payload.parameters ?? []
   const responses = payload.responses ?? []
 
