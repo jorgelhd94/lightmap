@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 
 import type { DocumentBlock, PlanDocumentBody } from '@/api/client'
-import type { BlockType, Plan, PlanBlock } from '@/api/types'
+import type { BlockType, FileTreeEntry, Plan, PlanBlock } from '@/api/types'
 import { isListContainer, listNodes, listRows, MAX_INDENT, type ListRow } from '@/editor/lists'
 import { fromMarkdown, toMarkdown } from '@/editor/markdownInline'
 
@@ -18,7 +18,64 @@ const EDITABLE = new Set<BlockType>([
   'code',
   'callout',
   'risk',
+  'file_map',
+  'file_tree',
+  'flow_ref',
+  'diff',
 ])
+
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map((entry) => String(entry).trim()).filter(Boolean) : []
+
+const treeEntries = (value: unknown): FileTreeEntry[] =>
+  Array.isArray(value)
+    ? value
+        .map((entry) => entry as FileTreeEntry)
+        .map((entry) => ({
+          path: String(entry?.path ?? '').trim(),
+          kind: entry?.kind === 'dir' ? ('dir' as const) : ('file' as const),
+          note: String(entry?.note ?? '').trim(),
+        }))
+        .filter((entry) => entry.path !== '')
+    : []
+
+/**
+ * Whether a top-level node becomes a block on the wire. Both directions ask this one function,
+ * because a save that drops a block the id walk still counts is a save that re-mints every id
+ * after it.
+ */
+export function emits(node: JSONContent): boolean {
+  switch (node.type) {
+    case 'horizontalRule':
+      return true
+    case 'fileMap':
+      return (
+        strings(node.attrs?.create).length +
+          strings(node.attrs?.modify).length +
+          strings(node.attrs?.delete).length >
+        0
+      )
+    case 'fileTree':
+      return treeEntries(node.attrs?.entries).length > 0
+    case 'flowRef':
+      return String(node.attrs?.entry ?? '').trim() !== ''
+    // The domain refuses either half of a diff alone, so a patch with no name is not a block yet.
+    case 'diff':
+      return plainText(node) !== '' && String(node.attrs?.filename ?? '').trim() !== ''
+    case 'codeBlock':
+      return plainText(node) !== ''
+    case 'blockquote':
+    case 'callout':
+    case 'risk':
+      return proseOf(node) !== ''
+    // A block emptied to nothing is a block the reviewer backspaced away.
+    case 'paragraph':
+    case 'heading':
+      return toMarkdown(node.content).trim() !== ''
+    default:
+      return false
+  }
+}
 
 /** The blocks that hold prose as paragraphs: one stored line each, marks and all. */
 const paragraphs = (text: string): JSONContent[] =>
@@ -88,6 +145,29 @@ function nodeFor(block: PlanBlock): JSONContent {
       }
     case 'divider':
       return { type: 'horizontalRule', attrs: { blockId } }
+    case 'file_map':
+      return {
+        type: 'fileMap',
+        attrs: {
+          blockId,
+          create: block.payload.create ?? [],
+          modify: block.payload.modify ?? [],
+          delete: block.payload.delete ?? [],
+        },
+      }
+    case 'file_tree':
+      return {
+        type: 'fileTree',
+        attrs: { blockId, root: block.payload.root ?? '', entries: block.payload.entries },
+      }
+    case 'flow_ref':
+      return { type: 'flowRef', attrs: { blockId, entry: block.payload.entry, depth: block.payload.depth } }
+    case 'diff':
+      return {
+        type: 'diff',
+        attrs: { blockId, filename: block.payload.filename },
+        content: block.payload.patch ? [{ type: 'text', text: block.payload.patch }] : undefined,
+      }
     case 'code':
       return {
         type: 'codeBlock',
@@ -138,22 +218,53 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
       continue
     }
 
+    // Whether this node is a block at all is one question, asked in one place — see emits.
+    if (!emits(node)) continue
+
     if (node.type === 'horizontalRule') {
       push(id, 'divider', {})
       continue
     }
 
+    if (node.type === 'fileMap' || node.type === 'fileTree' || node.type === 'flowRef') {
+      if (node.type === 'fileMap') {
+        push(id, 'file_map', {
+          create: strings(node.attrs?.create),
+          modify: strings(node.attrs?.modify),
+          delete: strings(node.attrs?.delete),
+        })
+      } else if (node.type === 'fileTree') {
+        push(id, 'file_tree', {
+          root: String(node.attrs?.root ?? '').trim(),
+          entries: treeEntries(node.attrs?.entries),
+        })
+      } else {
+        push(id, 'flow_ref', {
+          entry: String(node.attrs?.entry ?? '').trim(),
+          depth: Math.min(10, Math.max(1, Number(node.attrs?.depth) || 3)),
+        })
+      }
+      continue
+    }
+
+    if (node.type === 'diff') {
+      push(id, 'diff', {
+        filename: String(node.attrs?.filename ?? '').trim(),
+        patch: plainText(node),
+      })
+      continue
+    }
+
     if (node.type === 'codeBlock') {
-      const content = plainText(node)
-      if (!content) continue
-      push(id, 'code', { language: String(node.attrs?.language ?? '') || 'text', content })
+      push(id, 'code', {
+        language: String(node.attrs?.language ?? '') || 'text',
+        content: plainText(node),
+      })
       continue
     }
 
     if (node.type === 'blockquote' || node.type === 'callout' || node.type === 'risk') {
       const text = proseOf(node)
-      // A callout with only a title says nothing, and the domain refuses it for the same reason.
-      if (!text) continue
       if (node.type === 'blockquote') push(id, 'quote', { text })
       else if (node.type === 'callout') {
         push(id, 'callout', {
@@ -165,12 +276,7 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
       continue
     }
 
-    if (node.type !== 'paragraph' && node.type !== 'heading') continue
-
     const text = toMarkdown(node.content).trim()
-    // A block emptied to nothing is a block the reviewer backspaced away.
-    if (!text) continue
-
     if (node.type === 'heading') {
       push(id, 'heading', { level: inRange(node.attrs?.level), text })
       continue

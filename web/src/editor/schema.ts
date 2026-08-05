@@ -16,7 +16,12 @@ import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import { common, createLowlight } from 'lowlight'
 
+import { diffHighlight } from '@/editor/diffHighlight'
 import { CalloutView } from '@/editor/nodeviews/CalloutView'
+import { DiffView } from '@/editor/nodeviews/DiffView'
+import { FileMapView } from '@/editor/nodeviews/FileMapView'
+import { FileTreeView } from '@/editor/nodeviews/FileTreeView'
+import { FlowRefView } from '@/editor/nodeviews/FlowRefView'
 import { RiskView } from '@/editor/nodeviews/RiskView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
@@ -119,6 +124,69 @@ export const RiskBlock = Node.create({
 })
 
 /**
+ * The blocks with no prose at all: a file map, a tree, a flow reference. They are forms, so the
+ * whole node is an atom and everything it says lives in its attributes — there is nothing for
+ * ProseMirror to hold a cursor in.
+ */
+const formBlock = (name: string, attrs: Record<string, { default: unknown }>) => ({
+  name,
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes: () => ({ ...identity, ...attrs }),
+  parseHTML: () => [{ tag: `section[data-${name}]` }],
+  renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Record<string, unknown> }) =>
+    ['section', mergeAttributes(HTMLAttributes, { [`data-${name}`]: '' })] as const,
+})
+
+export const FileMapBlock = Node.create({
+  ...formBlock('fileMap', { create: { default: [] }, modify: { default: [] }, delete: { default: [] } }),
+  addNodeView() {
+    return ReactNodeViewRenderer(FileMapView)
+  },
+})
+
+export const FileTreeBlock = Node.create({
+  ...formBlock('fileTree', { root: { default: '' }, entries: { default: [] } }),
+  addNodeView() {
+    return ReactNodeViewRenderer(FileTreeView)
+  },
+})
+
+export const FlowRefBlock = Node.create({
+  ...formBlock('flowRef', { entry: { default: '' }, depth: { default: 3 } }),
+  addNodeView() {
+    return ReactNodeViewRenderer(FlowRefView)
+  },
+})
+
+/** A patch is code with a filename beside it, so the text is content and the name is a field. */
+export const DiffBlock = Node.create({
+  name: 'diff',
+  group: 'block',
+  content: 'text*',
+  marks: '',
+  code: true,
+  defining: true,
+  addAttributes() {
+    return { ...identity, filename: { default: '' } }
+  },
+  parseHTML() {
+    return [{ tag: 'section[data-diff] pre', preserveWhitespace: 'full' as const }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['section', mergeAttributes(HTMLAttributes, { 'data-diff': '' }), ['pre', ['code', 0]]]
+  },
+  addProseMirrorPlugins() {
+    return [diffHighlight(this.name)]
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(DiffView)
+  },
+})
+
+/**
  * One item is one block on the wire, so the id lives on the item and never on the list around it —
  * the list is drawn from the run of items, the way a section is drawn from a heading.
  */
@@ -203,6 +271,10 @@ export const planSchema = [
   DividerBlock,
   CalloutBlock,
   RiskBlock,
+  FileMapBlock,
+  FileTreeBlock,
+  FlowRefBlock,
+  DiffBlock,
   BulletItems,
   OrderedItems,
   TodoItems,

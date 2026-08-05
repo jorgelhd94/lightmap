@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { useEditorState } from '@tiptap/react'
+import { TextSelection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Bold, Code, Italic, Link as LinkIcon, Strikethrough } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -52,9 +53,13 @@ export function SelectionToolbar({ editor }: { editor: Editor }) {
     <BubbleMenu
       editor={editor}
       options={{ placement: 'top', offset: 8 }}
-      // A code block is text the reviewer wants left alone, and a marked-up one would not round-trip.
+      // Only over selected text. A selected file map or divider spans a range too, and marks are
+      // nothing it can wear — the toolbar would just sit on top of the block it cannot format.
+      // A code block is text the reviewer wants left alone: a marked-up one would not round-trip.
       shouldShow={({ state, from, to }) =>
-        from !== to && !state.selection.$from.parent.type.spec.code
+        from !== to &&
+        state.selection instanceof TextSelection &&
+        !state.selection.$from.parent.type.spec.code
       }
       className="flex items-center gap-0.5 rounded-lg border border-line bg-overlay p-1 shadow-lg"
     >

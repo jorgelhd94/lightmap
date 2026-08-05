@@ -47,7 +47,9 @@ export const SlashCommand = Extension.create<{ handlers: SlashHandlers | null }>
         editor: this.editor,
         char: '/',
         startOfLine: false,
-        allowSpaces: false,
+        // Most labels are two words, so "/file map" has to reach File map. A query that matches
+        // nothing closes the menu anyway, which is what keeps a stray slash in prose harmless.
+        allowSpaces: true,
         items: ({ query }) => matching(query).flatMap((group) => group.choices),
         render: () => ({
           onStart: (props) => emit(this.editor, handlers, props),

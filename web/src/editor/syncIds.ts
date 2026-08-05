@@ -1,7 +1,9 @@
+import type { JSONContent } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Editor } from '@tiptap/react'
 
 import type { Plan } from '@/api/types'
+import { emits } from '@/editor/document'
 import { isListContainer } from '@/editor/lists'
 
 const ITEMS = new Set(['listItem', 'taskItem'])
@@ -35,8 +37,9 @@ export function syncIds(editor: Editor, saved: Plan) {
     }
     if (parent !== editor.state.doc) return false
 
-    // A rule holds no text and is a block all the same; an empty block was dropped from the wire.
-    if (name !== 'horizontalRule' && !node.textContent.trim()) return false
+    // Asked of toWire's own rule rather than restated here: a walk that counts a block the save
+    // dropped assigns every id after it to the wrong node.
+    if (!emits(node.toJSON() as JSONContent)) return false
     claim(node, pos)
     return false
   })

@@ -288,6 +288,29 @@ div:has(> .lm-doc) {
   font-weight: 600;
 }
 
+/* A patch keeps its own line breaks and scrolls sideways rather than wrapping, because a wrapped
+   diff line no longer lines up with the one above it. */
+.lm-doc .lm-patch {
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+  tab-size: 2;
+}
+
+.lm-doc .lm-diff-add {
+  color: var(--success);
+}
+
+.lm-doc .lm-diff-del {
+  color: var(--danger);
+}
+
+.lm-doc .lm-diff-meta {
+  color: var(--ink-3);
+}
+
 /* It marks a turn in the document, so it is given room rather than weight. */
 .lm-doc hr {
   margin: 2.25rem 0;
