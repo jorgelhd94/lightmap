@@ -1,8 +1,8 @@
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
-import type { Editor } from '@tiptap/react'
 import type { Node } from '@tiptap/pm/model'
+import type { Editor } from '@tiptap/react'
 import { GripVertical } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { BlockActions } from '@/editor/BlockActions'
@@ -20,17 +20,24 @@ interface Target {
 export function BlockGutter({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false)
   const target = useRef<Target | null>(null)
+  // Read inside the plugin callback, which must not be rebuilt when the menu opens.
+  const isOpen = useRef(false)
 
-  // The plugin hides the grip the moment the pointer leaves the block, which would take the
-  // menu's own anchor away with it. Locking freezes the grip where it is until the menu closes.
-  // The lock travels as transaction meta rather than a command: those come from the extension,
-  // and the React component builds its plugin without them.
   const show = (next: boolean) => {
+    isOpen.current = next
     setOpen(next)
+    // The plugin keeps its locked flag in a closure, and the lock arrives as transaction meta:
+    // editor.commands.lockDragHandle belongs to the extension, and this component builds its
+    // plugin without those commands.
     editor.view.dispatch(
       editor.state.tr.setMeta('lockDragHandle', next).setMeta('addToHistory', false),
     )
   }
+
+  // Stable, so DragHandle never rebuilds the plugin and drops the lock with it.
+  const onNodeChange = useCallback(({ node, pos }: { node: Node | null; pos: number }) => {
+    if (!isOpen.current) target.current = node ? { pos, node } : null
+  }, [])
 
   const act = (run: (at: Target) => void) => () => {
     const at = target.current
@@ -61,20 +68,13 @@ export function BlockGutter({ editor }: { editor: Editor }) {
 
   return (
     <Popover open={open} onOpenChange={show}>
-      <DragHandle
-        editor={editor}
-        className={open ? 'lm-gutter lm-gutter-open' : 'lm-gutter'}
-        // Frozen while the menu is open: the pointer travels over other blocks on its way there,
-        // and the action has to land on the block it was opened from.
-        onNodeChange={({ node, pos }) => {
-          if (!open) target.current = node ? { pos, node } : null
-        }}
-      >
+      <DragHandle editor={editor} className="lm-gutter" onNodeChange={onNodeChange}>
         {/* The plugin puts this box's right edge on the text edge, so the gap has to live inside. */}
         <div className="flex items-center pr-2">
           <PopoverAnchor asChild>
             <span
               aria-label="Block actions"
+              data-menu-open={open || undefined}
               onClick={() => show(!open)}
               className="grid size-6 cursor-grab place-items-center rounded text-ink-3 transition-colors hover:bg-raised hover:text-ink-2 active:cursor-grabbing"
             >
