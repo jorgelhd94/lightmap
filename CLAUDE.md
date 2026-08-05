@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 P2 in progress: the plan loop works end to end. A Go module, a React UI embedded through `embed.FS`, SQLite storage, the MCP tool surface and a Docker image all exist and run. The indexer (P1) does not — sources are `placeholder` and there is no code map yet.
 
-The plan **document editor** is mid-rebuild. The whole frontend plan view was deleted on purpose and is being rewritten from zero under the owner's direction, one block type at a time. `note`, `heading`, `list_item`, `quote`, `divider` and `code` are what it owns today, and **a block of any other type is not put into the document — so a save deletes it**, because everything on the page has to be editable. That is temporary and deliberate; it stops being acceptable the moment a real plan is opened in it. Do not restore what was deleted or add block renderers unasked.
+The plan **document editor** is mid-rebuild. The whole frontend plan view was deleted on purpose and is being rewritten from zero under the owner's direction, one block type at a time. `note`, `heading`, `list_item`, `quote`, `divider`, `code`, `callout` and `risk` are what it owns today, and **a block of any other type is not put into the document — so a save deletes it**, because everything on the page has to be editable. That is temporary and deliberate; it stops being acceptable the moment a real plan is opened in it. Do not restore what was deleted or add block renderers unasked.
 
 [idea.md](idea.md) is the source of truth for scope and architecture. Read it before starting any implementation task. Its closing paragraph (§15) lists decisions that are **closed**, and **§16 supersedes §7–§10 wherever they disagree** — it is the record of removing steps from the plan model. Do not re-litigate either; re-open only if the user asks.
 
@@ -114,7 +114,7 @@ The theme lives entirely in [web/src/index.css](web/src/index.css) and is **dark
 - The ramp is OKLCH so the steps stay perceptually even. Anything that needs a plain `#rrggbb` — a library doing its own colour maths, mermaid via khroma — must read it from the token at runtime rather than duplicating a hex value.
 - Syntax highlighting is lowlight/highlight.js, which names the tokens but must never bring its palette: the `.hljs-*` rules in [document.css](web/src/styles/document.css) map onto the accents above, so a fence introduces no colour the rest of the document does not already use. Do not add a stock highlight.js theme.
 - `text-2xs` (11px) is the smallest step; do not reach for arbitrary `text-[10px]`. Fonts are self-hosted through `@fontsource-variable` — never add a CDN `<link>`, the server runs on a private network.
-- Per-status and per-risk presentation is centralised in [web/src/lib/status.ts](web/src/lib/status.ts). A new status gets an entry there, not a colour decision scattered through components; when per-block-type presentation comes back, it gets one module of its own on the same principle.
+- Per-status and per-risk presentation is centralised in [web/src/lib/status.ts](web/src/lib/status.ts), and callout tones in [web/src/lib/callout.ts](web/src/lib/callout.ts). A new status, level or tone gets an entry there, never a colour decided inside a component. The accents are spoken for one each: `brand` is the quote's, `contract`/`flow`/`question`/`danger`/`success` are the five callout tones, and risk reuses the last three.
 
 ## Code style
 

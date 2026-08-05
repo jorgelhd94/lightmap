@@ -89,6 +89,9 @@ export interface RiskMeta {
   bar: string
   chip: string
   text: string
+  /** The rail down the side of the block and the panel behind it, as a callout wears them. */
+  rail: string
+  panel: string
 }
 
 export const RISK_META: Record<Risk, RiskMeta> = {
@@ -99,6 +102,8 @@ export const RISK_META: Record<Risk, RiskMeta> = {
     bar: 'bg-line-strong',
     chip: 'border-line bg-sunken text-ink-3',
     text: 'text-ink-3',
+    rail: 'border-l-line-strong',
+    panel: 'bg-sunken',
   },
   med: {
     label: 'Medium risk',
@@ -107,6 +112,8 @@ export const RISK_META: Record<Risk, RiskMeta> = {
     bar: 'bg-question',
     chip: 'border-question/35 bg-question-soft text-question',
     text: 'text-question',
+    rail: 'border-l-question',
+    panel: 'bg-question-soft',
   },
   high: {
     label: 'High risk',
@@ -115,6 +122,8 @@ export const RISK_META: Record<Risk, RiskMeta> = {
     bar: 'bg-danger',
     chip: 'border-danger/35 bg-danger-soft text-danger',
     text: 'text-danger',
+    rail: 'border-l-danger',
+    panel: 'bg-danger-soft',
   },
 }
 

@@ -1,4 +1,4 @@
-import { InputRule, Node } from '@tiptap/core'
+import { InputRule, Node, mergeAttributes } from '@tiptap/core'
 import { Blockquote } from '@tiptap/extension-blockquote'
 import { Bold } from '@tiptap/extension-bold'
 import { Code } from '@tiptap/extension-code'
@@ -13,7 +13,11 @@ import { Strike } from '@tiptap/extension-strike'
 import { Text } from '@tiptap/extension-text'
 import { Dropcursor, UndoRedo } from '@tiptap/extensions'
 import { Plugin } from '@tiptap/pm/state'
+import { ReactNodeViewRenderer } from '@tiptap/react'
 import { common, createLowlight } from 'lowlight'
+
+import { CalloutView } from '@/editor/nodeviews/CalloutView'
+import { RiskView } from '@/editor/nodeviews/RiskView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
 const identity = {
@@ -81,6 +85,36 @@ export const CodeBlockNode = CodeBlockLowlight.extend({
 export const DividerBlock = HorizontalRule.extend({
   addAttributes() {
     return { ...this.parent?.(), ...identity }
+  },
+})
+
+/**
+ * The two blocks whose classification is part of what they say — a callout's tone, a risk's
+ * level. Both are a rail over paragraphs, and both hand their chrome to a React node view so the
+ * classification can be changed in place rather than being read-only decoration.
+ */
+const railBlock = (name: string, attrs: Record<string, { default: string }>) => ({
+  name,
+  group: 'block',
+  content: 'paragraph+',
+  defining: true,
+  addAttributes: () => ({ ...identity, ...attrs }),
+  parseHTML: () => [{ tag: `aside[data-${name}]` }],
+  renderHTML: ({ HTMLAttributes }: { HTMLAttributes: Record<string, unknown> }) =>
+    ['aside', mergeAttributes(HTMLAttributes, { [`data-${name}`]: '' }), 0] as const,
+})
+
+export const CalloutBlock = Node.create({
+  ...railBlock('callout', { tone: { default: 'info' }, title: { default: '' } }),
+  addNodeView() {
+    return ReactNodeViewRenderer(CalloutView)
+  },
+})
+
+export const RiskBlock = Node.create({
+  ...railBlock('risk', { level: { default: 'med' } }),
+  addNodeView() {
+    return ReactNodeViewRenderer(RiskView)
   },
 })
 
@@ -167,6 +201,8 @@ export const planSchema = [
   QuoteBlock,
   CodeBlockNode,
   DividerBlock,
+  CalloutBlock,
+  RiskBlock,
   BulletItems,
   OrderedItems,
   TodoItems,

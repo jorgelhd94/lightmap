@@ -4,10 +4,12 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Info,
   List,
   ListOrdered,
   ListTodo,
   Minus,
+  ShieldAlert,
   TextQuote,
   Type,
   type LucideIcon,
@@ -52,6 +54,21 @@ export const BLOCK_GROUPS: BlockGroup[] = [
       { label: 'Quote', shortcut: '>', icon: TextQuote, node: { type: 'blockquote', content: [{ type: 'paragraph' }] } },
       { label: 'Code block', shortcut: '```', icon: Code, node: { type: 'codeBlock' } },
       { label: 'Divider', shortcut: '---', icon: Minus, node: { type: 'horizontalRule' } },
+    ],
+  },
+  {
+    title: 'Plan blocks',
+    choices: [
+      {
+        label: 'Callout',
+        icon: Info,
+        node: { type: 'callout', attrs: { tone: 'info' }, content: [{ type: 'paragraph' }] },
+      },
+      {
+        label: 'Risk',
+        icon: ShieldAlert,
+        node: { type: 'risk', attrs: { level: 'med' }, content: [{ type: 'paragraph' }] },
+      },
     ],
   },
 ]

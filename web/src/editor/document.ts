@@ -9,7 +9,26 @@ import { fromMarkdown, toMarkdown } from '@/editor/markdownInline'
  * The kinds this editor owns. A block of any other type has no renderer yet, so it is not put
  * into the document — and since a save writes the whole document, it does not survive one.
  */
-const EDITABLE = new Set<BlockType>(['note', 'heading', 'list_item', 'quote', 'divider', 'code'])
+const EDITABLE = new Set<BlockType>([
+  'note',
+  'heading',
+  'list_item',
+  'quote',
+  'divider',
+  'code',
+  'callout',
+  'risk',
+])
+
+/** The blocks that hold prose as paragraphs: one stored line each, marks and all. */
+const paragraphs = (text: string): JSONContent[] =>
+  text.split('\n').map((line) => ({ type: 'paragraph', content: fromMarkdown(line) }))
+
+const proseOf = (node: JSONContent): string =>
+  (node.content ?? [])
+    .map((paragraph) => toMarkdown(paragraph.content))
+    .join('\n')
+    .trim()
 
 /** A plan is one flat list of blocks, and the order they are in is the whole structure. */
 export function toProseMirror(plan: Plan): JSONContent {
@@ -54,12 +73,18 @@ function nodeFor(block: PlanBlock): JSONContent {
         content: fromMarkdown(block.payload.text),
       }
     case 'quote':
+      return { type: 'blockquote', attrs: { blockId }, content: paragraphs(block.payload.text) }
+    case 'callout':
       return {
-        type: 'blockquote',
-        attrs: { blockId },
-        content: block.payload.text
-          .split('\n')
-          .map((line) => ({ type: 'paragraph', content: fromMarkdown(line) })),
+        type: 'callout',
+        attrs: { blockId, tone: block.payload.tone, title: block.payload.title ?? '' },
+        content: paragraphs(block.payload.text),
+      }
+    case 'risk':
+      return {
+        type: 'risk',
+        attrs: { blockId, level: block.payload.level },
+        content: paragraphs(block.payload.text),
       }
     case 'divider':
       return { type: 'horizontalRule', attrs: { blockId } }
@@ -125,13 +150,18 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
       continue
     }
 
-    if (node.type === 'blockquote') {
-      const text = (node.content ?? [])
-        .map((paragraph) => toMarkdown(paragraph.content))
-        .join('\n')
-        .trim()
+    if (node.type === 'blockquote' || node.type === 'callout' || node.type === 'risk') {
+      const text = proseOf(node)
+      // A callout with only a title says nothing, and the domain refuses it for the same reason.
       if (!text) continue
-      push(id, 'quote', { text })
+      if (node.type === 'blockquote') push(id, 'quote', { text })
+      else if (node.type === 'callout') {
+        push(id, 'callout', {
+          tone: String(node.attrs?.tone ?? 'info'),
+          title: String(node.attrs?.title ?? '').trim(),
+          text,
+        })
+      } else push(id, 'risk', { level: String(node.attrs?.level ?? 'med'), text })
       continue
     }
 
