@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { useArchivePlan, useDeletePlan, useUnarchivePlan } from '@/api/queries'
-import type { PlanSummary } from '@/api/types'
 import { DeletePlanDialog } from '@/components/plans/DeletePlanDialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,14 +11,36 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
 
-export function PlanRowActions({ plan }: { plan: PlanSummary }) {
-  const archive = useArchivePlan(plan.id)
-  const unarchive = useUnarchivePlan(plan.id)
-  const remove = useDeletePlan(plan.id)
+interface PlanActionsMenuProps {
+  planId: string
+  title: string
+  archived: boolean
+  blockCount: number
+  /** A view showing the plan itself cannot stay on one that no longer exists. */
+  onDeleted?: () => void
+  className?: string
+}
+
+/**
+ * Archiving, restoring and deleting — the three that never went to MCP, because an agent that
+ * could delete the plan you rejected would leave no review loop. Deleting demands an archived
+ * plan, which is why it only appears once it is one.
+ */
+export function PlanActionsMenu({
+  planId,
+  title,
+  archived,
+  blockCount,
+  onDeleted,
+  className,
+}: PlanActionsMenuProps) {
+  const archive = useArchivePlan(planId)
+  const unarchive = useUnarchivePlan(planId)
+  const remove = useDeletePlan(planId)
   const [confirming, setConfirming] = useState(false)
 
-  const archived = Boolean(plan.archivedAt)
   const pending = archive.isPending || unarchive.isPending || remove.isPending
 
   return (
@@ -30,8 +51,8 @@ export function PlanRowActions({ plan }: { plan: PlanSummary }) {
             variant="ghost"
             size="icon"
             disabled={pending}
-            aria-label={`Actions for ${plan.title}`}
-            className="size-7 text-ink-3 opacity-0 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+            aria-label={`Actions for ${title}`}
+            className={cn('size-7 text-ink-3 hover:text-ink', className)}
           >
             <MoreHorizontal className="size-4" />
           </Button>
@@ -73,8 +94,8 @@ export function PlanRowActions({ plan }: { plan: PlanSummary }) {
       </DropdownMenu>
 
       <DeletePlanDialog
-        title={plan.title}
-        parts={[`${plan.blockCount} block${plan.blockCount === 1 ? '' : 's'}`, 'every comment on them']}
+        title={title}
+        parts={[`${blockCount} block${blockCount === 1 ? '' : 's'}`, 'every comment on them']}
         open={confirming}
         pending={remove.isPending}
         error={remove.error}
@@ -84,6 +105,7 @@ export function PlanRowActions({ plan }: { plan: PlanSummary }) {
             onSuccess: () => {
               setConfirming(false)
               toast.success('Plan deleted')
+              onDeleted?.()
             },
           })
         }

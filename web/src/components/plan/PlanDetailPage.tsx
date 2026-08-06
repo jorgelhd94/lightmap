@@ -4,18 +4,43 @@ import { toast } from 'sonner'
 
 import { isNotFound } from '@/api/client'
 import { usePlan, useUpdatePlanDetails } from '@/api/queries'
+import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
+import { BackToPlans } from '@/components/plan/BackToPlans'
 import { MissingPlan } from '@/components/plan/MissingPlan'
+import { PlanOutline } from '@/components/plan/PlanOutline'
+import { PlanToolbar } from '@/components/plan/PlanToolbar'
 import { ProseField } from '@/components/plan/ProseField'
-import { PlanEditor } from '@/editor/PlanEditor'
+import { PlanEditor, usePlanEditor } from '@/editor/PlanEditor'
 
-/** Every state of this page sits in the same reading column, so none of them is full-bleed. */
-function PlanFrame({ children, lang }: { children: ReactNode; lang?: string }) {
+interface PlanFrameProps {
+  children: ReactNode
+  aside?: ReactNode
+  toolbar?: ReactNode
+  lang?: string
+}
+
+/**
+ * Every state of this page sits in the same reading column, so none of them is full-bleed. The
+ * column keeps its measure whatever the viewport does; the aside takes the space beside it and
+ * takes none at all when it has nothing to show.
+ */
+function PlanFrame({ children, aside, toolbar, lang }: PlanFrameProps) {
   return (
     <div className="h-full overflow-y-auto bg-canvas">
-      <article className="mx-auto max-w-doc px-6 pb-32 pt-12" lang={lang}>
-        {children}
-      </article>
+      {/* No fill: the row belongs to the page, not to a chrome bar. The outline starts below it
+          so the review controls at its right always have the corner to themselves. */}
+      <header className="flex h-14 items-center justify-between gap-4 px-6">
+        <BackToPlans />
+        {toolbar}
+      </header>
+
+      <div className="flex w-full justify-center gap-10 px-6">
+        <article className="w-full min-w-0 max-w-doc pb-32 pt-4" lang={lang}>
+          {children}
+        </article>
+        {aside}
+      </div>
     </div>
   )
 }
@@ -23,7 +48,6 @@ function PlanFrame({ children, lang }: { children: ReactNode; lang?: string }) {
 export function PlanDetailPage() {
   const { planId = '' } = useParams()
   const { data: plan, isPending, error } = usePlan(planId)
-  const details = useUpdatePlanDetails(planId)
 
   if (isPending) {
     return (
@@ -36,12 +60,24 @@ export function PlanDetailPage() {
     return <PlanFrame>{isNotFound(error) ? <MissingPlan /> : <ErrorState error={error} />}</PlanFrame>
   }
 
+  // Keyed on the plan so switching plans builds a new editor rather than re-feeding the old one.
+  return <PlanView key={plan.id} plan={plan} />
+}
+
+function PlanView({ plan }: { plan: Plan }) {
+  const details = useUpdatePlanDetails(plan.id)
   const editable = plan.actions.canEditBlocks
+  const { editor, menu } = usePlanEditor(plan, editable)
+
   const save = (patch: { title?: string; summary?: string }) =>
     details.mutate(patch, { onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not save') })
 
   return (
-    <PlanFrame lang={plan.language}>
+    <PlanFrame
+      lang={plan.language}
+      toolbar={<PlanToolbar plan={plan} />}
+      aside={editor && <PlanOutline editor={editor} />}
+    >
       <ProseField
         value={plan.title}
         editable={editable}
@@ -61,7 +97,7 @@ export function PlanDetailPage() {
 
       <hr className="my-8 border-line" />
 
-      <PlanEditor key={plan.id} plan={plan} editable={editable} />
+      <PlanEditor editor={editor} menu={menu} editable={editable} />
     </PlanFrame>
   )
 }

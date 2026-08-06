@@ -2,7 +2,7 @@ import { CircleHelp, GitBranch, LayoutList, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
-import { PlanRowActions } from '@/components/plans/PlanRowActions'
+import { PlanActionsMenu } from '@/components/plans/PlanActionsMenu'
 import { AlertBadge } from '@/components/plans/AlertBadge'
 import { SignalPill } from '@/components/plans/SignalPill'
 import { StatusBadge } from '@/components/plans/StatusBadge'
@@ -79,7 +79,13 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
       </div>
 
       <div className="relative shrink-0">
-        <PlanRowActions plan={plan} />
+        <PlanActionsMenu
+          planId={plan.id}
+          title={plan.title}
+          archived={Boolean(plan.archivedAt)}
+          blockCount={plan.blockCount}
+          className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+        />
       </div>
     </div>
   )

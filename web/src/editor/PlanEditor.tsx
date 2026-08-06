@@ -1,6 +1,7 @@
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
-import { useCallback, useMemo, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import type { Plan } from '@/api/types'
 import { BlockGutter } from '@/editor/BlockGutter'
@@ -11,7 +12,12 @@ import { SlashCommand } from '@/editor/slashCommand'
 import { useSlashMenu } from '@/editor/SlashMenu'
 import { useDocumentSave } from '@/editor/useDocumentSave'
 
-export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }) {
+/**
+ * The editor lives here but is owned by the page, because the outline beside the document reads
+ * the same instance: it lists the headings the document has right now, not the ones it was saved
+ * with.
+ */
+export function usePlanEditor(plan: Plan, editable: boolean): { editor: Editor | null; menu: ReactNode } {
   // The save needs the editor to write minted ids back, and the editor needs the save on update.
   const instance = useRef<Editor | null>(null)
   const getEditor = useCallback(() => instance.current, [])
@@ -45,12 +51,27 @@ export function PlanEditor({ plan, editable }: { plan: Plan; editable: boolean }
     onUpdate: ({ editor: updated }) => onChange(updated.getJSON()),
   })
 
+  // Approving freezes the plan under an open document; useEditor does not re-read this option.
+  useEffect(() => {
+    editor?.setEditable(editable)
+  }, [editor, editable])
+
+  return { editor, menu: editable ? menu : null }
+}
+
+interface PlanEditorProps {
+  editor: Editor | null
+  menu: ReactNode
+  editable: boolean
+}
+
+export function PlanEditor({ editor, menu, editable }: PlanEditorProps) {
   return (
     <>
       <EditorContent editor={editor} />
       {editor && editable && <SelectionToolbar editor={editor} />}
       {editor && editable && <BlockGutter editor={editor} />}
-      {editable && menu}
+      {menu}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 interface ProseFieldProps {
   value: string
@@ -26,13 +26,7 @@ export function ProseField({
   const ref = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => setDraft(value), [value])
-
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    node.style.height = 'auto'
-    node.style.height = `${node.scrollHeight}px`
-  }, [draft])
+  useAutoSize(ref, draft)
 
   if (!editable) {
     if (!value) return null
@@ -61,4 +55,34 @@ export function ProseField({
       className={`${className} w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-ink-3`}
     />
   )
+}
+
+/**
+ * Grows the field to its text. Measured again when the column changes width or the webfont swaps
+ * in — the same sentence needs a different number of lines, and a stale height clips it.
+ */
+function useAutoSize(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
+  useEffect(() => {
+    const node = ref.current
+    if (!node?.parentElement) return
+
+    const fit = () => {
+      node.style.height = 'auto'
+      node.style.height = `${node.scrollHeight}px`
+    }
+    fit()
+
+    // Width only: growing the field changes the parent's height, and reacting to that would loop.
+    let width = node.parentElement.clientWidth
+    const observer = new ResizeObserver(() => {
+      const next = node.parentElement?.clientWidth ?? width
+      if (next === width) return
+      width = next
+      fit()
+    })
+    observer.observe(node.parentElement)
+    void document.fonts?.ready.then(fit)
+
+    return () => observer.disconnect()
+  }, [ref, value])
 }

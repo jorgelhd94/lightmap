@@ -55,6 +55,13 @@ div:has(> .lm-doc) {
   color: var(--ink);
 }
 
+/* Jumping from the outline lands the heading below the top edge, not against it. */
+.lm-doc h2,
+.lm-doc h3,
+.lm-doc h4 {
+  scroll-margin-top: 2.5rem;
+}
+
 .lm-doc > :first-child,
 .lm-doc blockquote > :first-child {
   margin-top: 0;
