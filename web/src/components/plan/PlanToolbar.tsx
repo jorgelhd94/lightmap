@@ -54,11 +54,16 @@ export function PlanToolbar({ plan, commentsOpen, onToggleComments }: PlanToolba
         aria-label={`${commentsOpen ? 'Hide' : 'Show'} comments`}
         aria-pressed={commentsOpen}
         onClick={onToggleComments}
-        className={cn('px-2 text-ink-3 hover:text-ink', commentsOpen && 'bg-raised text-ink')}
+        className={cn(
+          'gap-1.5 border border-line bg-surface px-2.5 text-ink-2 shadow-e1 hover:border-line-strong hover:bg-raised hover:text-ink',
+          commentsOpen && 'border-line-strong bg-raised text-ink',
+        )}
       >
         <MessageSquare className="size-4" aria-hidden />
+        Comments
+        {/* Recessed rather than tinted: an accent here reads as a second status beside the real one. */}
         {unresolved > 0 && (
-          <span className="rounded bg-question-soft px-1 text-2xs font-medium text-question">
+          <span className="rounded bg-canvas px-1 text-2xs font-medium tabular-nums text-ink-2">
             {unresolved}
           </span>
         )}
