@@ -18,6 +18,8 @@ interface CommentRailProps {
   counts: Record<string, number>
   /** The block whose thread is showing, kept lit while it is. */
   active: string | null
+  /** False while the panel holds the thread, so it is never drawn in both places at once. */
+  floating: boolean
   onPick: (blockId: string) => void
   /** The thread itself, drawn beside the block it belongs to. */
   children?: ReactNode
@@ -28,7 +30,14 @@ interface CommentRailProps {
  * its tab; the rest show one while the pointer is on them, so the affordance is where the eye
  * already is without lighting up the whole page.
  */
-export function CommentRail({ editor, counts, active, onPick, children }: CommentRailProps) {
+export function CommentRail({
+  editor,
+  counts,
+  active,
+  floating,
+  onPick,
+  children,
+}: CommentRailProps) {
   // Blocks come and go as the reviewer edits, and each arrival moves every tab below it.
   const ids = useEditorState({
     editor,
@@ -49,7 +58,7 @@ export function CommentRail({ editor, counts, active, onPick, children }: Commen
   if (!host) return null
 
   return createPortal(
-    <Popover open={active !== null} onOpenChange={(next) => !next && onPick('')}>
+    <Popover open={floating && active !== null} onOpenChange={(next) => !next && onPick('')}>
       {anchors.map(({ blockId, top }) => {
         const count = counts[blockId] ?? 0
         const open = active === blockId
@@ -77,7 +86,7 @@ export function CommentRail({ editor, counts, active, onPick, children }: Commen
         )
 
         // Only the open one anchors the card; the rest are plain buttons in the margin.
-        return open ? (
+        return open && floating ? (
           <PopoverAnchor key={blockId} asChild>
             {tab}
           </PopoverAnchor>

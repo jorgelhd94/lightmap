@@ -106,8 +106,13 @@ function PlanView({ plan }: { plan: Plan }) {
 
   // The thread opens beside the block, not in the panel: a comment is about something, and the
   // something has to stay on screen. An empty id is the popover asking to be dismissed.
-  const pick = (blockId: string) =>
-    setTarget((current) => (!blockId || current === blockId ? null : blockId))
+  const pick = (blockId: string) => {
+    if (!blockId) return setTarget(null)
+    // Reaching for the tab is asking to work on this block, so browsing gets out of the way
+    // rather than drawing the same thread a second time behind the card.
+    setCommentsOpen(false)
+    setTarget((current) => (current === blockId ? null : blockId))
+  }
 
   const jumpTo = (blockId: string) => {
     if (!editor) return
@@ -175,7 +180,14 @@ function PlanView({ plan }: { plan: Plan }) {
       <PlanEditor editor={editor} menu={menu} editable={editable} />
 
       {editor && (
-        <CommentRail editor={editor} counts={counts} active={target} onPick={pick}>
+        <CommentRail
+          editor={editor}
+          counts={counts}
+          active={target}
+          // One surface at a time: with the panel open the same thread would be drawn twice.
+          floating={!commentsOpen}
+          onPick={pick}
+        >
           {target && (
             <BlockThread
               blockId={target}
