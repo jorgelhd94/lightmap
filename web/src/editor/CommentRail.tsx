@@ -1,8 +1,9 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import { MessageSquare, MessageSquarePlus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 
 interface Anchor {
@@ -18,6 +19,8 @@ interface CommentRailProps {
   /** The block whose thread is showing, kept lit while it is. */
   active: string | null
   onPick: (blockId: string) => void
+  /** The thread itself, drawn beside the block it belongs to. */
+  children?: ReactNode
 }
 
 /**
@@ -25,7 +28,7 @@ interface CommentRailProps {
  * its tab; the rest show one while the pointer is on them, so the affordance is where the eye
  * already is without lighting up the whole page.
  */
-export function CommentRail({ editor, counts, active, onPick }: CommentRailProps) {
+export function CommentRail({ editor, counts, active, onPick, children }: CommentRailProps) {
   // Blocks come and go as the reviewer edits, and each arrival moves every tab below it.
   const ids = useEditorState({
     editor,
@@ -46,15 +49,14 @@ export function CommentRail({ editor, counts, active, onPick }: CommentRailProps
   if (!host) return null
 
   return createPortal(
-    <>
+    <Popover open={active !== null} onOpenChange={(next) => !next && onPick('')}>
       {anchors.map(({ blockId, top }) => {
         const count = counts[blockId] ?? 0
         const open = active === blockId
         const Icon = count > 0 ? MessageSquare : MessageSquarePlus
 
-        return (
+        const tab = (
           <button
-            key={blockId}
             type="button"
             onClick={() => onPick(blockId)}
             aria-label={count > 0 ? `${count} open comments on this block` : 'Comment on this block'}
@@ -73,8 +75,27 @@ export function CommentRail({ editor, counts, active, onPick }: CommentRailProps
             {count > 0 && count}
           </button>
         )
+
+        // Only the open one anchors the card; the rest are plain buttons in the margin.
+        return open ? (
+          <PopoverAnchor key={blockId} asChild>
+            {tab}
+          </PopoverAnchor>
+        ) : (
+          <Fragment key={blockId}>{tab}</Fragment>
+        )
       })}
-    </>,
+
+      <PopoverContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        collisionPadding={16}
+        className="w-auto border-line bg-overlay p-3"
+      >
+        {children}
+      </PopoverContent>
+    </Popover>,
     host,
   )
 }

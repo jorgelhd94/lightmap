@@ -8,7 +8,9 @@ import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { BackToPlans } from '@/components/plan/BackToPlans'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
+import { BlockThread } from '@/components/plan/comments/BlockThread'
 import { CommentsPanel, openCountsByBlock } from '@/components/plan/comments/CommentsPanel'
+import { useCommentActions } from '@/components/plan/comments/useCommentActions'
 import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
 import { PlanToolbar } from '@/components/plan/PlanToolbar'
@@ -36,9 +38,9 @@ function PlanFrame({ children, aside, toolbar, panel, lang }: PlanFrameProps) {
     // The panel is its own column with its own scroll, so reading the thread never moves the plan.
     <div className="flex h-full bg-canvas">
       <div className="min-w-0 flex-1 overflow-y-auto">
-        {/* No fill: the row belongs to the page, not to a chrome bar. The outline starts below it
-            so the review controls at its right always have the corner to themselves. */}
-        <header className="flex h-14 items-center justify-between gap-4 px-6">
+        {/* Sticky, so a decision is one click away from anywhere in a long plan. Blurred rather
+            than filled: the row still reads as the page's, not as a chrome bar bolted on top. */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 bg-canvas/80 px-6 backdrop-blur">
           <BackToPlans />
           {toolbar}
         </header>
@@ -74,10 +76,18 @@ export function PlanDetailPage() {
   return <PlanView key={plan.id} plan={plan} />
 }
 
+/** One block's conversation, open ones first — a resolved thread is history, not the ask. */
+function threadFor(plan: Plan, blockId: string) {
+  return [...plan.comments]
+    .filter((comment) => comment.blockId === blockId)
+    .sort((a, b) => Number(a.resolved) - Number(b.resolved) || a.createdAt.localeCompare(b.createdAt))
+}
+
 function PlanView({ plan }: { plan: Plan }) {
   const details = useUpdatePlanDetails(plan.id)
   const editable = plan.actions.canEditBlocks
   const { editor, menu } = usePlanEditor(plan, editable)
+  const actions = useCommentActions(plan.id)
 
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
@@ -94,11 +104,10 @@ function PlanView({ plan }: { plan: Plan }) {
     if (editor) markChanged(editor, touched)
   }, [editor, touched])
 
-  // Picking a block is asking to comment on it, so the panel comes along.
-  const pick = (blockId: string) => {
-    setCommentsOpen(true)
-    setTarget((current) => (current === blockId ? null : blockId))
-  }
+  // The thread opens beside the block, not in the panel: a comment is about something, and the
+  // something has to stay on screen. An empty id is the popover asking to be dismissed.
+  const pick = (blockId: string) =>
+    setTarget((current) => (!blockId || current === blockId ? null : blockId))
 
   const jumpTo = (blockId: string) => {
     if (!editor) return
@@ -130,10 +139,14 @@ function PlanView({ plan }: { plan: Plan }) {
         commentsOpen && (
           <CommentsPanel
             plan={plan}
-            target={target}
+            active={target}
             describe={describe}
+            actions={actions}
             onClose={() => setCommentsOpen(false)}
-            onTargetChange={setTarget}
+            onFocusBlock={(blockId) => {
+              jumpTo(blockId)
+              setTarget(blockId)
+            }}
           />
         )
       }
@@ -162,7 +175,17 @@ function PlanView({ plan }: { plan: Plan }) {
       <PlanEditor editor={editor} menu={menu} editable={editable} />
 
       {editor && (
-        <CommentRail editor={editor} counts={counts} active={target} onPick={pick} />
+        <CommentRail editor={editor} counts={counts} active={target} onPick={pick}>
+          {target && (
+            <BlockThread
+              blockId={target}
+              comments={threadFor(plan, target)}
+              where={describe(target)}
+              actions={actions}
+              onDone={() => setTarget(null)}
+            />
+          )}
+        </CommentRail>
       )}
     </PlanFrame>
   )
