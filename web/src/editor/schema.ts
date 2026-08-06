@@ -15,6 +15,7 @@ import { Plugin } from '@tiptap/pm/state'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 
 import { PlanBlockView } from '@/editor/blocks/PlanBlockView'
+import { ChangedBlocks } from '@/editor/changedBlocks'
 import { CalloutView } from '@/editor/nodeviews/CalloutView'
 
 /** A block the server already knows. Splitting must not copy it, or two nodes claim one id. */
@@ -216,5 +217,6 @@ export const planSchema = [
   ListKeymap,
   ...marks,
   DropIndicator,
+  ChangedBlocks,
   History,
 ]

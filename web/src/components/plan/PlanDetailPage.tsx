@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -7,11 +7,13 @@ import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { BackToPlans } from '@/components/plan/BackToPlans'
+import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
 import { CommentsPanel, openCountsByBlock } from '@/components/plan/comments/CommentsPanel'
 import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
 import { PlanToolbar } from '@/components/plan/PlanToolbar'
 import { ProseField } from '@/components/plan/ProseField'
+import { markChanged } from '@/editor/changedBlocks'
 import { CommentRail } from '@/editor/CommentRail'
 import { PlanEditor, usePlanEditor } from '@/editor/PlanEditor'
 import { labelsById } from '@/lib/blockLabel'
@@ -82,12 +84,29 @@ function PlanView({ plan }: { plan: Plan }) {
 
   const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
   const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
+  const touched = useMemo(() => changedBlockIds(plan.changes), [plan.changes])
   const describe = (blockId: string) => labels[blockId] ?? 'a block that is gone'
+
+  // The marks are the API's answer, not the document's, so they are pushed in rather than derived.
+  useEffect(() => {
+    if (editor) markChanged(editor, touched)
+  }, [editor, touched])
 
   // Picking a block is asking to comment on it, so the panel comes along.
   const pick = (blockId: string) => {
     setCommentsOpen(true)
     setTarget((current) => (current === blockId ? null : blockId))
+  }
+
+  const jumpTo = (blockId: string) => {
+    if (!editor) return
+    let found: HTMLElement | null = null
+    editor.state.doc.forEach((node, pos) => {
+      if (found || String(node.attrs?.blockId ?? '') !== blockId) return
+      const dom = editor.view.nodeDOM(pos)
+      if (dom instanceof HTMLElement) found = dom
+    })
+    ;(found as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   const save = (patch: { title?: string; summary?: string }) =>
@@ -117,6 +136,8 @@ function PlanView({ plan }: { plan: Plan }) {
         )
       }
     >
+      <WhatChanged changes={plan.changes} describe={describe} onJump={jumpTo} />
+
       <ProseField
         value={plan.title}
         editable={editable}

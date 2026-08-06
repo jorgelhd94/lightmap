@@ -55,6 +55,23 @@ div:has(> .lm-doc) {
   color: var(--ink);
 }
 
+/* A block the agent touched since the last decision. The bar sits further out than the grip, which
+   occupies the first 2rem of the gutter, so the two never land on each other. */
+.lm-doc .lm-changed {
+  position: relative;
+}
+
+.lm-doc .lm-changed::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--question);
+}
+
 /* Jumping from the outline lands the heading below the top edge, not against it. */
 .lm-doc h2,
 .lm-doc h3,
