@@ -171,6 +171,6 @@ The line runs between **prose** and **identifiers**:
 - Follows the reviewer: plan title and summary, `heading` text, and the text inside blocks (`note`, `quote`, `list_item`, `callout`, `open_question`, captions, notes).
 - Stays as it is in the codebase, always: file paths, symbol names, block ids, HTTP methods and routes, `data_model` field names, `api_contract` parameter names, and the contents of `code` and `diff` blocks.
 
-The UI chrome around a plan stays English regardless — the `LanguageBadge` exists to mark that the prose below it is not.
+The UI chrome around a plan stays English regardless. The document itself carries `lang` so screen readers and hyphenation get it right, but nothing marks it visibly: a reviewer reading their own language does not need to be told which one it is.
 
 Nothing about this loosens the rule above. Seed fixtures may contain Spanish plan *content* because they are demo data of exactly this feature; the Go around them, including their comments, stays English.

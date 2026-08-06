@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { useDecidePlan, usePublishPlan } from '@/api/queries'
 import type { Plan, PlanActions } from '@/api/types'
 import { DecisionButton } from '@/components/plan/DecisionButton'
-import { LanguageBadge } from '@/components/plan/LanguageBadge'
 import { PlanActionsMenu } from '@/components/plans/PlanActionsMenu'
 import { StatusBadge } from '@/components/plans/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -70,7 +69,6 @@ export function PlanToolbar({ plan, commentsOpen, onToggleComments }: PlanToolba
       </Button>
 
       <StatusBadge status={plan.status} />
-      <LanguageBadge language={plan.language} />
 
       <DecisionButton
         actions={offered}
