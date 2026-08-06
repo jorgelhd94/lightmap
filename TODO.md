@@ -136,8 +136,9 @@ Everything in idea.md §6 and the graph MCP tool family. This is the deliberate 
 - Indexer: `go/packages` + SSA + `callgraph/vta`, per-package incremental
 - Tools: `trace_flow`, `get_callers` / `get_callees`, `impact_of`, `find_dead_code`,
   `search_symbols`, `get_conventions`
-- Real sources: `github` (App clone + push webhook), `local_mount` (fsnotify),
-  `local_push` (`lightmap watch`). Today `sources` only holds placeholder rows.
+- Attaching real code to a project: `github` (clone + push webhook), `local_mount` (fsnotify),
+  `local_push` (`lightmap watch`). Today a project stores the repository that names it and
+  nothing is cloned; the indexer hangs off the project rather than replacing it (§5.1).
 - Blocks carry no refs field. `block_refs` is derived from block payloads — the paths in a
   `file_tree`, the route in an `api_contract` — and that table is what lets the UI paint a plan
   onto the map (§16.2).
