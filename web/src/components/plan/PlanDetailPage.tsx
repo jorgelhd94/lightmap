@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -7,16 +7,20 @@ import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { BackToPlans } from '@/components/plan/BackToPlans'
+import { CommentsPanel, openCountsByBlock } from '@/components/plan/comments/CommentsPanel'
 import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
 import { PlanToolbar } from '@/components/plan/PlanToolbar'
 import { ProseField } from '@/components/plan/ProseField'
+import { CommentRail } from '@/editor/CommentRail'
 import { PlanEditor, usePlanEditor } from '@/editor/PlanEditor'
+import { labelsById } from '@/lib/blockLabel'
 
 interface PlanFrameProps {
   children: ReactNode
   aside?: ReactNode
   toolbar?: ReactNode
+  panel?: ReactNode
   lang?: string
 }
 
@@ -25,22 +29,26 @@ interface PlanFrameProps {
  * column keeps its measure whatever the viewport does; the aside takes the space beside it and
  * takes none at all when it has nothing to show.
  */
-function PlanFrame({ children, aside, toolbar, lang }: PlanFrameProps) {
+function PlanFrame({ children, aside, toolbar, panel, lang }: PlanFrameProps) {
   return (
-    <div className="h-full overflow-y-auto bg-canvas">
-      {/* No fill: the row belongs to the page, not to a chrome bar. The outline starts below it
-          so the review controls at its right always have the corner to themselves. */}
-      <header className="flex h-14 items-center justify-between gap-4 px-6">
-        <BackToPlans />
-        {toolbar}
-      </header>
+    // The panel is its own column with its own scroll, so reading the thread never moves the plan.
+    <div className="flex h-full bg-canvas">
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        {/* No fill: the row belongs to the page, not to a chrome bar. The outline starts below it
+            so the review controls at its right always have the corner to themselves. */}
+        <header className="flex h-14 items-center justify-between gap-4 px-6">
+          <BackToPlans />
+          {toolbar}
+        </header>
 
-      <div className="flex w-full justify-center gap-10 px-6">
-        <article className="w-full min-w-0 max-w-doc pb-32 pt-4" lang={lang}>
-          {children}
-        </article>
-        {aside}
+        <div className="flex w-full justify-center gap-10 px-6">
+          <article className="w-full min-w-0 max-w-doc pb-32 pt-4" lang={lang}>
+            {children}
+          </article>
+          {aside}
+        </div>
       </div>
+      {panel}
     </div>
   )
 }
@@ -69,14 +77,45 @@ function PlanView({ plan }: { plan: Plan }) {
   const editable = plan.actions.canEditBlocks
   const { editor, menu } = usePlanEditor(plan, editable)
 
+  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [target, setTarget] = useState<string | null>(null)
+
+  const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
+  const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
+  const describe = (blockId: string) => labels[blockId] ?? 'a block that is gone'
+
+  // Picking a block is asking to comment on it, so the panel comes along.
+  const pick = (blockId: string) => {
+    setCommentsOpen(true)
+    setTarget((current) => (current === blockId ? null : blockId))
+  }
+
   const save = (patch: { title?: string; summary?: string }) =>
     details.mutate(patch, { onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not save') })
 
   return (
     <PlanFrame
       lang={plan.language}
-      toolbar={<PlanToolbar plan={plan} />}
-      aside={editor && <PlanOutline editor={editor} />}
+      toolbar={
+        <PlanToolbar
+          plan={plan}
+          commentsOpen={commentsOpen}
+          onToggleComments={() => setCommentsOpen((open) => !open)}
+        />
+      }
+      // Two panels competing for the right margin is worse than either; the thread wins while open.
+      aside={!commentsOpen && editor && <PlanOutline editor={editor} />}
+      panel={
+        commentsOpen && (
+          <CommentsPanel
+            plan={plan}
+            target={target}
+            describe={describe}
+            onClose={() => setCommentsOpen(false)}
+            onTargetChange={setTarget}
+          />
+        )
+      }
     >
       <ProseField
         value={plan.title}
@@ -98,6 +137,10 @@ function PlanView({ plan }: { plan: Plan }) {
       <hr className="my-8 border-line" />
 
       <PlanEditor editor={editor} menu={menu} editable={editable} />
+
+      {editor && (
+        <CommentRail editor={editor} counts={counts} active={target} onPick={pick} />
+      )}
     </PlanFrame>
   )
 }

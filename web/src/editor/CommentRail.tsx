@@ -1,0 +1,141 @@
+import { useEditorState, type Editor } from '@tiptap/react'
+import { MessageSquare, MessageSquarePlus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import { cn } from '@/lib/utils'
+
+interface Anchor {
+  blockId: string
+  top: number
+}
+
+interface CommentRailProps {
+  editor: Editor
+  /** Open comments per block, so a block that carries feedback stays marked. */
+  counts: Record<string, number>
+  /** The block whose thread is showing, kept lit while it is. */
+  active: string | null
+  onPick: (blockId: string) => void
+}
+
+/**
+ * One tab per block in the margin to the right of the document. A block carrying comments keeps
+ * its tab; the rest show one while the pointer is on them, so the affordance is where the eye
+ * already is without lighting up the whole page.
+ */
+export function CommentRail({ editor, counts, active, onPick }: CommentRailProps) {
+  // Blocks come and go as the reviewer edits, and each arrival moves every tab below it.
+  const ids = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      const out: string[] = []
+      current.state.doc.forEach((node) => {
+        const id = String(node.attrs?.blockId ?? '')
+        // A block minted this session has no id until the save returns, and a comment needs one.
+        if (id) out.push(id)
+      })
+      return out.join(' ')
+    },
+  })
+
+  const anchors = useAnchors(editor, ids)
+  const hovered = useHoveredBlock(editor)
+  const host = editor.view.dom.parentElement
+  if (!host) return null
+
+  return createPortal(
+    <>
+      {anchors.map(({ blockId, top }) => {
+        const count = counts[blockId] ?? 0
+        const open = active === blockId
+        const Icon = count > 0 ? MessageSquare : MessageSquarePlus
+
+        return (
+          <button
+            key={blockId}
+            type="button"
+            onClick={() => onPick(blockId)}
+            aria-label={count > 0 ? `${count} open comments on this block` : 'Comment on this block'}
+            style={{ top }}
+            className={cn(
+              'absolute left-full ml-2 flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs transition-opacity',
+              count > 0 || open || hovered === blockId ? 'opacity-100' : 'opacity-0',
+              open
+                ? 'bg-question-soft text-question'
+                : count > 0
+                  ? 'bg-raised text-ink-2 hover:text-ink'
+                  : 'text-ink-3 hover:bg-raised hover:text-ink-2',
+            )}
+          >
+            <Icon className="size-3.5" aria-hidden />
+            {count > 0 && count}
+          </button>
+        )
+      })}
+    </>,
+    host,
+  )
+}
+
+/**
+ * Where each block sits inside the editor's box. Re-measured when the document changes shape or
+ * the column resizes; scrolling moves the box and the tabs with it, so it is not a trigger.
+ */
+function useAnchors(editor: Editor, ids: string): Anchor[] {
+  const [anchors, setAnchors] = useState<Anchor[]>([])
+
+  useEffect(() => {
+    const host = editor.view.dom.parentElement
+    if (!host) return
+
+    const measure = () => {
+      const base = host.getBoundingClientRect()
+      const next: Anchor[] = []
+      editor.state.doc.forEach((node, pos) => {
+        const id = String(node.attrs?.blockId ?? '')
+        const dom = id ? editor.view.nodeDOM(pos) : null
+        if (dom instanceof HTMLElement) {
+          next.push({ blockId: id, top: dom.getBoundingClientRect().top - base.top })
+        }
+      })
+      setAnchors(next)
+    }
+
+    measure()
+    // Blocks render their own content — a diagram, a highlighted fence — after the doc settles.
+    const observer = new ResizeObserver(measure)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [editor, ids])
+
+  return anchors
+}
+
+/** The top-level block under the pointer, which is the one its tab belongs to. */
+function useHoveredBlock(editor: Editor): string | null {
+  const [hovered, setHovered] = useState<string | null>(null)
+
+  useEffect(() => {
+    const host = editor.view.dom.parentElement
+    if (!host) return
+
+    const onMove = (event: MouseEvent) => {
+      const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
+      if (!at) return setHovered(null)
+      const $pos = editor.state.doc.resolve(at.pos)
+      const block = $pos.depth > 0 ? $pos.node(1) : null
+      setHovered(String(block?.attrs?.blockId ?? '') || null)
+    }
+
+    const onLeave = () => setHovered(null)
+    host.addEventListener('mousemove', onMove)
+    host.addEventListener('mouseleave', onLeave)
+    return () => {
+      host.removeEventListener('mousemove', onMove)
+      host.removeEventListener('mouseleave', onLeave)
+    }
+  }, [editor])
+
+  return hovered
+}
