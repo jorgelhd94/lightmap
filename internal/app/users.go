@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
@@ -19,8 +18,9 @@ func NewUserService(users UserRepository, clock Clock, ids IDGenerator) *UserSer
 	return &UserService{users: users, clock: clock, ids: ids}
 }
 
-func (s *UserService) EnsureUser(ctx context.Context, login, name, avatarURL string) (*user.User, error) {
-	existing, err := s.users.GetByLogin(ctx, login)
+// EnsureGuest resolves the one identity the product has, creating its row the first time.
+func (s *UserService) EnsureGuest(ctx context.Context) (*user.User, error) {
+	existing, err := s.users.Get(ctx, user.GuestID)
 	switch {
 	case err == nil:
 		return existing, nil
@@ -28,12 +28,9 @@ func (s *UserService) EnsureUser(ctx context.Context, login, name, avatarURL str
 		return nil, err
 	}
 
-	created, err := user.New(s.ids.NewID(), login, name, avatarURL, s.clock.Now())
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrValidation, err)
-	}
-	if err := s.users.Create(ctx, created); err != nil {
+	guest := user.Guest(s.clock.Now())
+	if err := s.users.Create(ctx, guest); err != nil {
 		return nil, err
 	}
-	return created, nil
+	return guest, nil
 }

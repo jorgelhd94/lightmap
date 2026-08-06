@@ -8,34 +8,30 @@ import (
 
 var ErrNotFound = errors.New("user not found")
 
+// There is one identity in the product and no authentication anywhere, by the owner's decision:
+// the server binds to 127.0.0.1 on their own machine. The id is fixed so it survives a restart
+// and every plan, comment and decision keeps pointing at the same row.
+const (
+	GuestID   = "guest"
+	GuestName = "Guest"
+)
+
 type User struct {
-	ID          string
-	GitHubLogin string
-	Name        string
-	AvatarURL   string
-	CreatedAt   time.Time
+	ID        string
+	Name      string
+	CreatedAt time.Time
 }
 
-func New(id, login, name, avatarURL string, now time.Time) (*User, error) {
-	login = strings.TrimSpace(login)
-	if login == "" {
-		return nil, errors.New("github_login: must not be empty")
-	}
-	if strings.TrimSpace(name) == "" {
-		name = login
-	}
-	return &User{
-		ID:          id,
-		GitHubLogin: login,
-		Name:        strings.TrimSpace(name),
-		AvatarURL:   strings.TrimSpace(avatarURL),
-		CreatedAt:   now,
-	}, nil
+func Guest(now time.Time) *User {
+	return &User{ID: GuestID, Name: GuestName, CreatedAt: now}
 }
 
-func (u *User) Display() string {
-	if u.Name != "" {
-		return u.Name
+func New(id, name string, now time.Time) (*User, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("name: must not be empty")
 	}
-	return u.GitHubLogin
+	return &User{ID: id, Name: name, CreatedAt: now}, nil
 }
+
+func (u *User) Display() string { return u.Name }

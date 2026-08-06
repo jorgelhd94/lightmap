@@ -38,7 +38,7 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 		t.Fatalf("creating source: %v", err)
 	}
 
-	author, err := user.New("u-1", "jorge", "Jorge", "", now)
+	author, err := user.New("u-1", "Jorge", now)
 	if err != nil {
 		t.Fatalf("building user: %v", err)
 	}

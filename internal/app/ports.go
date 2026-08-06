@@ -84,6 +84,5 @@ type SourceRepository interface {
 type UserRepository interface {
 	Create(ctx context.Context, u *user.User) error
 	Get(ctx context.Context, id string) (*user.User, error)
-	GetByLogin(ctx context.Context, login string) (*user.User, error)
 	List(ctx context.Context) ([]user.User, error)
 }

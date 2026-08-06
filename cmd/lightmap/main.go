@@ -73,8 +73,6 @@ type config struct {
 	dbPath     string
 	addr       string
 	baseURL    string
-	localLogin string
-	agentLogin string
 }
 
 func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
@@ -82,14 +80,10 @@ func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 		dbPath:     envOr("LIGHTMAP_DB", filepath.Join("data", "lightmap.db")),
 		addr:       ":" + envOr("LIGHTMAP_PORT", "8080"),
 		baseURL:    envOr("LIGHTMAP_BASE_URL", "http://localhost:8080"),
-		localLogin: envOr("LIGHTMAP_LOCAL_USER", "local"),
-		agentLogin: envOr("LIGHTMAP_AGENT_USER", "agent"),
 	}
 	fs.StringVar(&cfg.dbPath, "db", cfg.dbPath, "path to the SQLite database")
 	fs.StringVar(&cfg.addr, "addr", cfg.addr, "address to listen on")
 	fs.StringVar(&cfg.baseURL, "base-url", cfg.baseURL, "public base URL, used in links handed to the agent")
-	fs.StringVar(&cfg.localLogin, "local-user", cfg.localLogin, "identity the web UI acts as")
-	fs.StringVar(&cfg.agentLogin, "agent-user", cfg.agentLogin, "identity plans written over MCP are attributed to")
 	if err := fs.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -158,8 +152,8 @@ func runServe(args []string) error {
 		return fmt.Errorf("loading embedded UI: %w", err)
 	}
 
-	handler := httpapi.NewHandler(svc.plans, svc.users, svc.sources, svc.userRepo, cfg.localLogin)
-	mcpServer := mcpapi.New(svc.plans, svc.users, svc.sourceSvc, svc.userRepo, svc.clock, version, cfg.agentLogin)
+	handler := httpapi.NewHandler(svc.plans, svc.users, svc.sources, svc.userRepo)
+	mcpServer := mcpapi.New(svc.plans, svc.users, svc.sourceSvc, svc.userRepo, svc.clock, version)
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Handler:    handler,
 		MCPHandler: mcpServer.Handler(),

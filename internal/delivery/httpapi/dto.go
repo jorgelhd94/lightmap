@@ -108,10 +108,8 @@ type sourceResponse struct {
 }
 
 type userResponse struct {
-	ID          string `json:"id"`
-	GitHubLogin string `json:"githubLogin"`
-	Name        string `json:"name"`
-	AvatarURL   string `json:"avatarUrl"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type nameLookup map[string]string
@@ -252,7 +250,7 @@ func toSources(items []source.Source) []sourceResponse {
 }
 
 func toUser(u *user.User) userResponse {
-	return userResponse{ID: u.ID, GitHubLogin: u.GitHubLogin, Name: u.Name, AvatarURL: u.AvatarURL}
+	return userResponse{ID: u.ID, Name: u.Name}
 }
 
 func emptyIfNil(values []string) []string {

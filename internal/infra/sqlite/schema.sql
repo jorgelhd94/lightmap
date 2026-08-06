@@ -10,11 +10,9 @@ CREATE TABLE IF NOT EXISTS sources (
 );
 
 CREATE TABLE IF NOT EXISTS users (
-    id           TEXT PRIMARY KEY,
-    github_login TEXT NOT NULL UNIQUE,
-    name         TEXT NOT NULL DEFAULT '',
-    avatar_url   TEXT NOT NULL DEFAULT '',
-    created_at   TEXT NOT NULL
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS plans (

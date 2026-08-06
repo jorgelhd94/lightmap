@@ -20,13 +20,12 @@ import (
 type Handler struct {
 	plans      *app.PlanService
 	users      *app.UserService
-	sources    app.SourceRepository
-	userRepo   app.UserRepository
-	localLogin string
+	sources  app.SourceRepository
+	userRepo app.UserRepository
 }
 
-func NewHandler(plans *app.PlanService, users *app.UserService, sources app.SourceRepository, userRepo app.UserRepository, localLogin string) *Handler {
-	return &Handler{plans: plans, users: users, sources: sources, userRepo: userRepo, localLogin: localLogin}
+func NewHandler(plans *app.PlanService, users *app.UserService, sources app.SourceRepository, userRepo app.UserRepository) *Handler {
+	return &Handler{plans: plans, users: users, sources: sources, userRepo: userRepo}
 }
 
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {

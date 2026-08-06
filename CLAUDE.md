@@ -26,8 +26,8 @@ What joins both worlds is anchoring plan **blocks** to graph symbols (`block_ref
 - SQLite via `modernc.org/sqlite` — pure Go, no CGO, so cross-compilation and Docker stay trivial. Do not introduce a CGO-dependent driver.
 - Precision over breadth: `go/packages` + SSA + `callgraph/vta`. VTA resolves calls through interfaces; that is the whole point versus tree-sitter indexers. Go-only in v1; SCIP consumption is the multi-language path, behind an indexer interface.
 - Plans are **typed JSON blocks validated in the domain**, never MDX and never executable content. The reviewer edits them through a block editor (Tiptap, headless ProseMirror) that reads and writes those same blocks — markdown is a projection of the document, never its storage.
-- GitHub **App** (not OAuth App), with a configurable base URL so GitHub Enterprise Server works with the same code.
-- MCP over **Streamable HTTP** at `/mcp` — the server lives in a container, so stdio is not an option. **There is no authentication anywhere in the product**, by the owner's decision: it binds to `127.0.0.1` on their own machine. Do not add a token, a login or a session to any surface unless asked.
+- **There is one identity and no authentication.** Every action belongs to a single `Guest` user with a fixed id, created on first request; there is no sign-in, no session, no avatar and no GitHub App. The server binds to `127.0.0.1` on the owner's machine, which is the whole reason. Do not add a login, a token or a second user to any surface unless asked — and note the agent and the reviewer are the same row, so `createdByName` and `decidedByName` both read Guest.
+- MCP over **Streamable HTTP** at `/mcp` — the server lives in a container, so stdio is not an option.
 - `go-chi/chi` for routing; React + Vite + Tailwind for the UI, embedded in the binary. **TypeScript** throughout the frontend, and **pnpm** as the package manager — never npm or yarn; commit `pnpm-lock.yaml`.
 - The system connects **sources**, not repos: `github`, `local_mount`, `local_push`. The `github` source is the team's shared truth (main branch); `local_*` is the dirty working tree that the plan loop actually operates against.
 - Hook-based enforcement **with a configurable threshold**. The threshold is not optional polish — without it, process fatigue kills the tool.
@@ -55,7 +55,7 @@ What joins both worlds is anchoring plan **blocks** to graph symbols (`block_ref
 
 The roadmap (§14) is sequenced so each phase ships standalone value; build in this order rather than vertically slicing everything at once.
 
-P0 manual baseline (`deadcode`, `go-callvis` by hand, zero code) → P1 indexer + graph MCP tools + Docker, **no UI** → P2 plans (schema, tool family, minimal UI, GitHub login) → P3 enforcement hook → P4 map view, drift reports, `local_mount`/`local_push` watch.
+P0 manual baseline (`deadcode`, `go-callvis` by hand, zero code) → P1 indexer + graph MCP tools + Docker, **no UI** → P2 plans (schema, tool family, minimal UI) → P3 enforcement hook → P4 map view, drift reports, `local_mount`/`local_push` watch.
 
 The gate that blocks writing code arrives in P3, deliberately not on day one — read-only value first, mandatory process later.
 
@@ -74,7 +74,7 @@ The Go side is built as an **onion architecture**. Dependencies point inward, al
 
 - **Domain (center)** — the model of the problem: symbols, edges, entry points, flows, plans, typed blocks, the outline derived from them, status lifecycle. Pure Go, no SQL, no HTTP, no MCP, no `go/packages`. It must be testable with zero infrastructure.
 - **Application / use cases** — the operations the product offers: index a source, trace a flow, compute impact, find dead code, create a plan, apply feedback, approve. This layer orchestrates the domain and speaks only to **interfaces** it declares itself (`SymbolRepository`, `SourceIndexer`, `CodeHost`, `Clock`, …).
-- **Infrastructure (outer)** — the implementations: SQLite via `modernc.org/sqlite`, the SSA/VTA indexer, the GitHub App client, fsnotify watching, file system access.
+- **Infrastructure (outer)** — the implementations: SQLite via `modernc.org/sqlite`, the SSA/VTA indexer, fsnotify watching, file system access.
 - **Delivery (outer)** — chi HTTP handlers, the MCP tool surface, webhook receiver, the CLI commands, the embedded UI. These are adapters; they translate transport into use-case calls and carry no business rules.
 
 Consequences worth stating because they are easy to violate here:
@@ -101,7 +101,7 @@ Everything else gets a test when it breaks or when the behaviour is non-obvious,
 
 §4 already states the criterion — *boring, proven technology; this is an internal tool, not a playground* — and it is a standing rule, not just a rationale for the initial stack picks.
 
-Before implementing anything non-trivial, look for an established library with real mileage (mature, maintained, widely adopted) and use it. Write custom code only for what is genuinely specific to LightMap: the SSA/VTA indexing pipeline, the plan schema and its semantics, the MCP tool surface, the graph↔plan anchoring. Everything around that — routing, DAG layout, JSON Schema validation, GitHub App auth, file watching, SQLite access, UI primitives — is solved-problem territory; take the known-good dependency.
+Before implementing anything non-trivial, look for an established library with real mileage (mature, maintained, widely adopted) and use it. Write custom code only for what is genuinely specific to LightMap: the SSA/VTA indexing pipeline, the plan schema and its semantics, the MCP tool surface, the graph↔plan anchoring. Everything around that — routing, DAG layout, JSON Schema validation, file watching, SQLite access, UI primitives — is solved-problem territory; take the known-good dependency.
 
 When a choice is not already fixed by §4, prefer the option the ecosystem has converged on over the newer or cleverer one, and say which library you picked and why. Do not hand-roll a partial reimplementation of something that exists.
 

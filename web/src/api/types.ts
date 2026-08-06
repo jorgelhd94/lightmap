@@ -285,11 +285,10 @@ export interface Source {
   lastIndexedAt?: string
 }
 
+/** The one identity in the product; there is no authentication anywhere. */
 export interface CurrentUser {
   id: string
-  githubLogin: string
   name: string
-  avatarUrl: string
 }
 
 export type Decision = 'approve' | 'request_changes' | 'reject' | 'done'

@@ -73,7 +73,7 @@ func writeMigratedPlan(t *testing.T, db *DB, language string) *plan.Plan {
 	if err := NewSourceRepo(db).Create(ctx, src); err != nil {
 		t.Fatalf("creating source: %v", err)
 	}
-	author, err := user.New("u-1", "jorge", "Jorge", "", now)
+	author, err := user.New("u-1", "Jorge", now)
 	if err != nil {
 		t.Fatalf("building user: %v", err)
 	}

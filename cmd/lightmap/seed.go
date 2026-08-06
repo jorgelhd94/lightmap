@@ -28,14 +28,12 @@ func runSeed(args []string) error {
 
 	ctx := context.Background()
 
-	reviewer, err := svc.users.EnsureUser(ctx, cfg.localLogin, "Local reviewer", "")
+	// One identity: the same guest writes the plans and reviews them.
+	guest, err := svc.users.EnsureGuest(ctx)
 	if err != nil {
 		return err
 	}
-	agent, err := svc.users.EnsureUser(ctx, "claude-code", "Claude Code", "")
-	if err != nil {
-		return err
-	}
+	reviewer, agent := guest, guest
 
 	src, err := svc.sources.GetByName(ctx, *sourceName)
 	if errors.Is(err, source.ErrNotFound) {

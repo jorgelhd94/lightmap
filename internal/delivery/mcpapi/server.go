@@ -18,13 +18,12 @@ type Server struct {
 	repo       app.UserRepository
 	clock      app.Clock
 	version    string
-	agentLogin string
 }
 
-func New(plans *app.PlanService, users *app.UserService, sources *app.SourceService, repo app.UserRepository, clock app.Clock, version, agentLogin string) *Server {
+func New(plans *app.PlanService, users *app.UserService, sources *app.SourceService, repo app.UserRepository, clock app.Clock, version string) *Server {
 	return &Server{
 		plans: plans, users: users, sources: sources, repo: repo,
-		clock: clock, version: version, agentLogin: agentLogin,
+		clock: clock, version: version,
 	}
 }
 
@@ -54,7 +53,7 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) withCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		caller, err := s.users.EnsureUser(r.Context(), s.agentLogin, "", "")
+		caller, err := s.users.EnsureGuest(r.Context())
 		if err != nil {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return

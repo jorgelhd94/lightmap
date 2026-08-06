@@ -20,13 +20,15 @@ func identityFrom(ctx context.Context) (*user.User, bool) {
 	return u, ok
 }
 
+// There is no authentication anywhere in the product, by the owner's decision: every request is
+// the one guest, and this exists to give the handlers below a user to attribute the action to.
 func (h *Handler) identity(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		local, err := h.users.EnsureUser(r.Context(), h.localLogin, "", "")
+		guest, err := h.users.EnsureGuest(r.Context())
 		if err != nil {
 			writeError(w, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(withIdentity(r.Context(), local)))
+		next.ServeHTTP(w, r.WithContext(withIdentity(r.Context(), guest)))
 	})
 }
