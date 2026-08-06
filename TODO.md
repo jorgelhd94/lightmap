@@ -163,20 +163,18 @@ the redesign; the forms come back as in-place editors inside their node views, s
 longer a separate task. Kept as an entry only so the ordering is not lost: `api_contract` and
 `data_model` are the two worth doing first, being the fiddliest to hand-edit as JSON.
 
-## 7. GitHub App login
+## 7. An identity per person — closed for now, on the owner's decision
 
-The MCP API is properly authenticated (hashed bearer tokens, scope checked, 401 without one).
-The **web UI is not**: it attributes every action to `LIGHTMAP_LOCAL_USER`.
+**Not a task.** There is no authentication anywhere and there is one user: a `Guest` with a
+fixed id, created on first request. No sign-in, no session, no token, no avatar. The server
+binds to `127.0.0.1` on the owner's own machine, which is the whole reason it can be this way.
 
-Until this lands, do not expose the UI beyond a trusted network. Setting `--local-user ""`
-forces token auth on the UI too, which is a stopgap, not a login.
+The consequence to know: the agent and the reviewer are the same row, so a plan reads Guest as
+both author and decider. `plans.agent_session` is what still records which run wrote it.
 
-Design doc §11: GitHub App (not OAuth App), user-to-server flow, configurable base URL so
-GitHub Enterprise works with the same code.
-
-The UI is already shaped for it: [UserMenu.tsx](web/src/components/layout/UserMenu.tsx) renders
-the avatar and says out loud that the identity is local, and `CurrentUser.avatarUrl` is already
-on the wire and rendered through `AvatarImage`.
+Keep the port on loopback. The sketch for the day this is shared with a team — GitHub App,
+user-to-server flow, server-issued scoped tokens — is parked in design doc §11 and is not to be
+implemented unasked.
 
 
 ---

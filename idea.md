@@ -18,7 +18,7 @@ Acknowledged inspiration: Builder.io's `visual-plan` skill (typed blocks, first-
 ## 2. Goals and non-goals
 
 **Goals (v1)**
-- Precise call graph for Go (interfaces resolved) over one or more code sources.
+- Precise call graph for Go (interfaces resolved) over the code of one or more projects.
 - Structured, commentable, approvable plans, created and revised by the agent via MCP.
 - Real enforcement: the agent cannot write code without an approved plan (Claude Code hook).
 - Dead-code report and impact analysis.
@@ -35,14 +35,15 @@ Acknowledged inspiration: Builder.io's `visual-plan` skill (typed blocks, first-
 
 A single Go binary, `lightmap`, with two modes:
 
-- **`lightmap serve`** — the server: embedded web UI (`embed.FS`), MCP API over Streamable HTTP, internal REST API for the UI, webhook receiver, and the indexer for remote sources. Runs in Docker.
+- **`lightmap serve`** — the server: embedded web UI (`embed.FS`), MCP API over Streamable HTTP, internal REST API for the UI, webhook receiver, and the indexer for remote code. Runs in Docker.
 - **`lightmap index` / `lightmap watch`** — CLI mode: indexes a local folder on the developer's machine and pushes the resulting graph to the server over authenticated HTTP.
 
 ```
    You (browser) ─────────────┐
    Claude Code (MCP HTTP) ────┤──▶  [ Docker container: lightmap serve ]
-   GitHub (OAuth + webhooks) ─┘        Web UI · MCP API · Indexer · SQLite (/data)
-   Your PC (lightmap watch) ── graph push ──▶
+   Your PC (lightmap watch) ──┘        Web UI · MCP API · Indexer · SQLite (/data)
+
+   No auth on any of those arrows: it binds to 127.0.0.1 (§11).
 ```
 
 Storage: SQLite on the `/data` volume (WAL mode, foreign keys on). Backups = copy the volume.
@@ -58,35 +59,51 @@ Guiding criteria: boring, proven technology (this is an internal tool, not a pla
 | Database | SQLite via `modernc.org/sqlite` | Pure-Go driver, no CGO → trivial cross-compile and Docker |
 | MCP | Official `modelcontextprotocol/go-sdk` (fallback: `mark3labs/mcp-go`) | Streamable HTTP supported out of the box |
 | HTTP router | `go-chi/chi` | stdlib-compatible, mature middleware, zero magic |
-| GitHub | `google/go-github` + `golang-jwt` for App auth | The standard for GitHub Apps in Go |
+| GitHub | `google/go-github` + `golang-jwt`, *deferred with §11* | The standard for GitHub Apps in Go, for the day one is needed |
 | Local watch | `fsnotify` with debounce | The standard, full stop |
 | Frontend | React + Vite + Tailwind, built and embedded in the binary | The stack agents write with the fewest mistakes; pragmatism over purity |
 | Graph layout | `dagre` for the plan DAG; ELK (`elkjs`) for the hierarchical package map | Deterministic layouts; pure force-directed looks pretty and reads terribly |
 
-## 5. Code sources
+## 5. Projects
 
-The system does not connect "repos": it connects **sources**. A source is any indexable origin of code.
+Plans are filed under a **project**. A project carries a name, an optional description and the
+**repository** that identifies it — a clone URL or the absolute path of a checkout. That is all it
+carries: no kind, no branch, no index status.
+
+The repository is stored for one reason. `project.Identity()` collapses every spelling of it —
+`git@github.com:acme/payments.git`, `https://github.com/ACME/Payments/`, a Windows path — to a
+single key, so an agent standing in a checkout recognises the project without asking. When it
+cannot, it asks the human rather than inventing one (§8).
+
+A monorepo is one project. Deleting a project that still holds plans is refused, not cascaded.
+
+### 5.1 Connecting code to a project — P1 and P4, not built
+
+Indexing is a separate concern, and it will **hang off** a project rather than replace it. The
+three mechanisms, for when that lands:
 
 | Type | Mechanism | Refresh |
 |---|---|---|
 | `github` | GitHub App clones with an installation token | Push webhook (fallback: configurable polling) |
 | `local_mount` | Folder bind-mounted into the container (`-v ~/code/x:/sources/x:ro`) | fsnotify watcher with debounce |
-| `local_push` | `lightmap watch <dir> --server URL --token T` on the dev machine | Incremental on save/commit |
+| `local_push` | `lightmap watch <dir> --server URL` on the dev machine | Incremental on save/commit |
 
 **Distinct roles, both needed:**
-- The `github` source is the **team's shared truth**: it reflects main, feeds the map, dead-code reports and weekly drift.
-- The `local_*` source is **your live session**: it reflects the dirty working tree, which is what the agent needs while planning and implementing. The plan loop operates against this one.
+- `github` is the **team's shared truth**: it reflects main, feeds the map, dead-code reports and weekly drift.
+- `local_*` is **your live session**: it reflects the dirty working tree, which is what the agent needs while planning and implementing. The plan loop operates against this one.
 
-**`local_push` privacy:** by default it uploads structure only — symbols, edges, signatures and positions — not code bodies. Optional `--include-source` flag if code browsing in the UI is wanted for that source.
+A project may end up with both attached. They are two views of the same code, not two projects.
+
+**`local_push` privacy:** by default it uploads structure only — symbols, edges, signatures and positions — not code bodies. Optional `--include-source` flag if code browsing in the UI is wanted.
 
 ## 6. Indexer
 
 - **Loading and types:** `golang.org/x/tools/go/packages` with `LoadAllSyntax` (full type-checking, not just parsing).
 - **Call graph:** SSA construction + **VTA** analysis (`go/callgraph/vta`), which resolves calls through interfaces — critical in idiomatic Go. This is the decisive advantage over generic tree-sitter-based indexers.
-- **Entry points:** detection of `main`, HTTP handlers (net/http, chi, gin, echo), gRPC services and Kafka consumers, via configurable patterns in `lightmap.yaml` per source. Flows are defined as paths from entry points.
+- **Entry points:** detection of `main`, HTTP handlers (net/http, chi, gin, echo), gRPC services and Kafka consumers, via configurable patterns in `lightmap.yaml` per project. Flows are defined as paths from entry points.
 - **Dead code:** reachability from entry points (same approach as `x/tools/cmd/deadcode`), nearly free from the same pipeline.
 - **Incremental:** per-package hash; on change, only affected packages and their reverse dependents are re-indexed.
-- **Conventions:** each source may have a `CONVENTIONS.md`; the `get_conventions` tool serves it verbatim to the agent.
+- **Conventions:** each project may have a `CONVENTIONS.md`; the `get_conventions` tool serves it verbatim to the agent.
 - **Future languages:** the extension path is consuming **SCIP** indexes (Sourcegraph's format, with existing indexers for TypeScript, Python, Java) behind an indexer interface — not writing one analyzer per language. The Go/SSA indexer is simply the first plugin.
 
 ## 7. Data model (SQLite)
@@ -94,20 +111,23 @@ The system does not connect "repos": it connects **sources**. A source is any in
 > **Superseded in part by §16.** `plan_steps` and `step_refs` do not exist: a plan is one ordered list of blocks, `plan_blocks` has no `step_id`, and refs are derived from block payloads rather than authored. The rest of this section stands.
 
 ```sql
-sources(id, kind, name, location, default_branch, last_indexed_at, index_status)
-files(id, source_id, path, hash)
-symbols(id, source_id, file_id, kind, name, package, signature,
+projects(id, name, description, repo, created_at, updated_at)
+
+-- P1, not built. The indexer hangs off a project; it does not replace it.
+code_sources(id, project_id, kind, location, default_branch, last_indexed_at, index_status)
+files(id, code_source_id, path, hash)
+symbols(id, code_source_id, file_id, kind, name, package, signature,
         pos_start, pos_end, exported)          -- kind: func | method | type | iface | var
-edges(id, source_id, from_symbol, to_symbol, kind)   -- kind: call | implements | references
+edges(id, code_source_id, from_symbol, to_symbol, kind)  -- kind: call | implements | references
 entry_points(symbol_id, kind, route)           -- kind: main | http | grpc | kafka
 
-plans(id, source_id, title, status, created_by, agent_session, created_at, updated_at)
+plans(id, project_id, title, status, created_by, agent_session, created_at, updated_at)
   -- status: draft | in_review | changes_requested | approved | done | rejected
 plan_blocks(id, plan_id, type, payload, position)   -- payload: schema-validated JSON
 block_refs(block_id, symbol_id, file_id)            -- P4: derived from payloads, never authored
 
 comments(id, plan_id, block_id, author_id, body, resolved, created_at)
-users(id, github_login, name, avatar_url)
+users(id, name)                                -- one row: the Guest (§11)
 ```
 
 `block_refs` is the table that joins both worlds: it lets the UI render the plan *on top of* the map (which areas the change touches) and lets the agent reason about real impact. It is P4 work and nothing is built yet — what has to hold today is that a block never carries a hand-authored refs field, so the derivation stays possible (§16.2).
@@ -117,6 +137,8 @@ users(id, github_login, name, avatar_url)
 > **Superseded in part by §16.** `update_plan_step` is deleted; `update_plan_blocks` owns every block and takes `edit` / `add` / `move` / `remove`, where `add` and `move` carry an `after` anchor. Nothing takes a `step_id`.
 >
 > **Superseded by the owner's decision on authentication:** there is none, anywhere. The server binds to `127.0.0.1` and `/mcp` takes no token.
+>
+> **Superseded by the move to projects:** `ensure_source` is deleted. It created a project silently whenever a name looked close enough, which files plans under duplicates nobody meant to make. `resolve_project` never creates; `create_project` does, and only once the human has said so.
 
 Transport: **Streamable HTTP** at `/mcp`. Living in a container rules out stdio.
 
@@ -127,15 +149,18 @@ Transport: **Streamable HTTP** at `/mcp`. Living in a container rules out stdio.
 | `trace_flow` | `entry` (symbol or http/grpc/kafka route), `depth` | Summarized call tree from the entry point |
 | `get_callers` / `get_callees` | `symbol`, `depth=1` | Symbols with signature and position |
 | `impact_of` | `symbol` | Transitive callers + affected entry points |
-| `find_dead_code` | `source`, `package?` | Symbols unreachable from any entry point |
+| `find_dead_code` | `project`, `package?` | Symbols unreachable from any entry point |
 | `search_symbols` | `query`, `kind?` | Matches with signature and location |
-| `get_conventions` | `source` | The source's CONVENTIONS.md |
+| `get_conventions` | `project` | The project's CONVENTIONS.md |
 
 **Plan family** (feedback loop):
 
 | Tool | Input | Output |
 |---|---|---|
-| `create_plan` | `source_id`, `title`, `summary`, `blocks[]` | `plan_id` + URL for the human |
+| `resolve_project` | `repo`, `name?` | *certain* when the repository matched; *uncertain* on a name-only match; *no match* otherwise. The last two return the candidates and say to ask the human |
+| `create_project` | `name`, `repo?`, `description?` | `project_id`. Only after the human has answered |
+| `list_projects` | — | Every project with its repository |
+| `create_plan` | `project_id`, `title`, `summary`, `blocks[]` | `plan_id` + URL for the human |
 | `get_plan_status` | `plan_id` | Current status |
 | `get_plan_feedback` | `plan_id`, `since?` | Unresolved comments, anchored to a block or the plan |
 | `update_plan_blocks` | `plan_id`, `edit[]`, `add[]`, `move[]`, `remove[]` | The revised plan |
@@ -193,7 +218,7 @@ Three views, in build order:
 
 1. **Plans** — list and detail: the document with its derived outline, rendered blocks, comments anchored per block, approve / request-changes button. The view that replaces the wall of text.
 2. **Map** — packages → flows from entry points → functions. Symbol search, impact view ("if I touch this, what is affected?"). Active plans overlay as layers.
-3. **Reports** — dead code per source, and weekly drift (diff between index snapshots: what appeared, what died, what became orphaned).
+3. **Reports** — dead code per project, and weekly drift (diff between index snapshots: what appeared, what died, what became orphaned).
 
 Stack: light SPA embedded in the binary. DAG rendering with dagre; the map with hierarchical per-package layout via ELK (avoid pure force-directed: pretty, unreadable).
 
@@ -227,11 +252,23 @@ the patterns, and copy code only where the licence plainly allows it.**
 
 ## 11. Authentication and identity
 
-> **Not built, and deliberately so.** The owner's decision is that the product has **no authentication anywhere**: it binds to `127.0.0.1` on their own machine, the UI acts as a fixed local user and MCP writes are attributed to a fixed agent user. Everything below is the design for the day this is shared with a team; do not implement any of it unasked.
+**There is no authentication, and there is one user.** Every action — a plan written over MCP, a
+comment, an approval — belongs to a single `Guest` with a fixed id, created on first request. No
+sign-in, no session, no token, no avatar. The server binds to `127.0.0.1` on the owner's own
+machine, which is the whole reason it can be this way.
 
-- **GitHub App** (not a plain OAuth App): `contents:read` + `metadata:read` permissions, `push` webhook. Short-lived installation tokens for cloning. Configurable base URL → supports GitHub Enterprise Server with the same code.
-- **User login** via the same App's user-to-server flow. Every action (comment, approval) is tied to a real GitHub identity — traceability of who approved what.
-- The server issues its **own tokens** (hashed in DB, expirable) with scopes: `mcp` (each dev's Claude Code), `cli` (`lightmap watch`), `ui` (web session).
+The agent and the reviewer are the same row, so a plan reads Guest as both author and decider.
+What still tells them apart is `plans.agent_session`, which records the run that wrote it.
+
+Do not add a login, a token or a second user to any surface unless asked.
+
+> **The design for the day this is shared with a team**, kept as the sketch to start from and not
+> because any of it is pending. A **GitHub App** (not a plain OAuth App) with `contents:read` +
+> `metadata:read` and a `push` webhook, short-lived installation tokens for cloning, and a
+> configurable base URL so GitHub Enterprise Server works with the same code; user login through
+> the same App's user-to-server flow, so an approval is tied to a real identity; and server-issued
+> tokens, hashed and expirable, scoped `mcp` / `cli` / `ui`. Implementing any of it unasked is
+> the mistake.
 
 ## 12. Claude Code integration
 
@@ -242,8 +279,7 @@ Project `.mcp.json`:
   "mcpServers": {
     "lightmap": {
       "type": "http",
-      "url": "http://lightmap.internal:8080/mcp",
-      "headers": {"Authorization": "Bearer ${LIGHTMAP_TOKEN}"}
+      "url": "http://localhost:8080/mcp"
     }
   }
 }
@@ -256,8 +292,8 @@ Project `.mcp.json`:
 ## 13. Deployment
 
 - **Multi-stage Dockerfile**: build stage compiles `lightmap`; the final image is based on `golang:1.x-alpine` because the indexer needs the toolchain (`go/packages` type-checks, it does not just parse) — it cannot be `FROM scratch`.
-- **`/data` volume**: SQLite, clones of github sources, `GOMODCACHE`.
-- **Env vars**: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_BASE_URL` (GHES), `GOPRIVATE`, `LIGHTMAP_BASE_URL`, `LIGHTMAP_PORT`.
+- **`/data` volume**: SQLite, clones once there is an indexer, `GOMODCACHE`.
+- **Env vars**: `LIGHTMAP_BASE_URL`, `LIGHTMAP_PORT`, `GOPRIVATE`. The `GITHUB_*` ones belong to the deferred design in §11.
 - Single-service `docker compose` with a healthcheck. Nothing multi-platform to maintain: the platform is Docker.
 
 ## 14. Roadmap
@@ -266,9 +302,9 @@ Each phase delivers standalone value:
 
 - **P0 (1 day)** — Run `deadcode` and `go-callvis` by hand on the monorepo. Dead-code baseline and team-appetite validation. Zero code written.
 - **P1 (1–2 weeks)** — Indexer + graph tool family over MCP + Docker. No UI. Immediate value: Claude Code queries structure instead of grepping, over-writes less code.
-- **P2 (2–3 weeks)** — Plans: block schema, tool family, minimal plan UI with comments, GitHub login.
+- **P2 (2–3 weeks)** — Plans: block schema, tool family, projects, and the plan UI with comments and the review loop.
 - **P3 (1 week)** — Enforcement hook with thresholds. Only here does the gate become mandatory.
-- **P4** — Navigable map, drift reports, `local_mount`/`local_push` sources with watch.
+- **P4** — Navigable map, drift reports, `local_mount`/`local_push` code attached to a project, with watch.
 
 ## 15. Risks and mitigations
 
@@ -278,7 +314,7 @@ Each phase delivers standalone value:
 | Process fatigue: every change requires a plan | Hook threshold, path whitelist, a plan may be two blocks long |
 | VTA slow on a large monorepo | Per-module/service indexing, SSA cache, measure in P1 before committing |
 | Team adoption | Start read-only (map + dead code deliver value asking nothing); the gate arrives in P3, not day one |
-| Webhooks cannot reach the internal network (github.com) | Configurable polling per source |
+| Webhooks cannot reach the internal network (github.com) | Configurable polling per project |
 
 ---
 
@@ -395,7 +431,7 @@ Note while you are in this file: the comment stating *identity is the block id, 
 
 ```json
 {
-  "source_id": "src_4f2a91",
+  "project_id": "prj_4f2a91",
   "title": "Rate-limit the plan write routes per token",
   "summary": "One runaway agent loop filled the review queue with 300 drafts overnight...",
   "language": "en",
@@ -425,7 +461,7 @@ The §8 plan-family table becomes:
 
 | Tool | Input | Output |
 |---|---|---|
-| `create_plan` | `source_id`, `title`, `summary`, `blocks[]` | `plan_id` + URL for the human |
+| `create_plan` | `project_id`, `title`, `summary`, `blocks[]` | `plan_id` + URL for the human |
 | `get_plan` / `get_plan_status` | `plan_id` | The document / current status |
 | `get_plan_feedback` | `plan_id`, `since?` | Unresolved comments, anchored to block or plan |
 | `update_plan_blocks` | `plan_id`, `edit[]`, `add[]`, `remove[]` | Updated plan |

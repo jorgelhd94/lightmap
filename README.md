@@ -21,7 +21,7 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   without touching the decision it records; an archived plan can be restored, or deleted for good.
   Deleting is refused on anything that was not archived first, so the one destructive action in
   the product takes two deliberate steps.
-- **The review queue** — a sidebar of plans with a ⌘K palette, filters by source and status, and
+- **The review queue** — a sidebar of plans with a ⌘K palette, filters by project and status, and
   per-row signals: block count, open questions, unresolved comments, and the loudest warning or
   danger callout the plan carries. Dark theme throughout, fonts in the binary, nothing from a CDN.
 
@@ -41,7 +41,7 @@ has since changed is refused with a 409 rather than silently overwriting it.
 
 There is **no authentication anywhere**. LightMap runs on the machine of the person using it,
 the port is bound to loopback, and the user identity exists only so a plan records who wrote
-it. Do not put this on a network. Real authentication arrives with the GitHub App.
+it. Do not put this on a network. Every action belongs to a single `Guest` user; there is no sign-in and no token anywhere.
 
 ### Block types
 
@@ -69,7 +69,7 @@ difference from MDX-based plan tools: nothing the agent writes is executed by th
 
 ```bash
 make build          # builds the UI, then the Go binary that embeds it
-./lightmap seed      # a demo source and four plans, one of them in Spanish
+./lightmap seed      # a demo project and four plans, one of them in Spanish
 ./lightmap serve     # http://localhost:8080
 ```
 
@@ -88,12 +88,12 @@ With Docker:
 docker compose up --build
 ```
 
-`seed` is for looking around. For real use, skip it and register your own source instead —
+`seed` is for looking around. For real use, skip it and create your own project instead —
 otherwise the demo plans sit in the queue next to yours:
 
 ```bash
-docker compose exec lightmap lightmap source add --name your-repo
-docker compose exec lightmap lightmap source list
+docker compose exec lightmap lightmap project add --name your-repo --repo git@github.com:you/your-repo.git
+docker compose exec lightmap lightmap project list
 ```
 
 ## Connecting Claude Code
@@ -105,15 +105,16 @@ sees it:
 claude mcp add --scope user --transport http lightmap http://localhost:8080/mcp
 ```
 
-Plans written over MCP are attributed to `LIGHTMAP_AGENT_USER`, so the review trail
-distinguishes what the agent wrote from what you decided.
+Everything is attributed to the one `Guest` user, so a plan reads Guest as both its author
+and its decider. What still tells the two apart is `agentSession`, recorded on the plan.
 
 ### MCP tools
 
 | Tool | What it is for |
 |---|---|
-| `ensure_source` | Resolve the `source_id` for the repository the agent is in, creating it once |
-| `list_sources` | List the sources plans are filed under |
+| `resolve_project` | Work out which project the repository is; never creates, and says so when it cannot tell |
+| `create_project` | Create one, after the human has said which it should be |
+| `list_projects` | List the projects plans are filed under |
 | `create_plan` | Create the plan as one ordered document of typed blocks; optionally publish it |
 | `publish_plan` | Send a draft for review |
 | `get_plan` | Read the plan back, every block with the id that addresses it |
@@ -121,7 +122,7 @@ distinguishes what the agent wrote from what you decided.
 | `get_plan_feedback` | Unresolved comments, anchored to the block they are about |
 | `update_plan_blocks` | Revise the document: edit, add, move or remove blocks by id |
 | `resolve_comment` | Close a comment with the reply describing the fix |
-| `list_plans` | Find plans by source, status or title (archived ones are left out) |
+| `list_plans` | Find plans by project, status or title (archived ones are left out) |
 
 Tool output is compact text sized for an LLM context window, not JSON to re-parse.
 
@@ -141,8 +142,8 @@ left. `get_plan` on an archived plan still works, and says out loud that it is a
 Onion, with dependencies pointing inward only:
 
 ```
-cmd/lightmap          composition root: flags, wiring, serve/source/seed commands
-internal/domain      plan, comment, source, user — pure, no SQL and no HTTP
+cmd/lightmap          composition root: flags, wiring, serve/project/seed commands
+internal/domain      plan, comment, project, user — pure, no SQL and no HTTP
 internal/app         use cases and the ports they need (repositories, clock, ids)
 internal/infra       SQLite (database/sql + modernc.org/sqlite, no CGO), system clock, ids
 internal/delivery    httpapi (chi REST for the UI) and mcpapi (MCP tools) — two adapters,
@@ -185,17 +186,15 @@ cd web && pnpm run typecheck
 | `LIGHTMAP_PORT` | `8080` | Listen port |
 | `LIGHTMAP_DB` | `data/lightmap.db` | SQLite file |
 | `LIGHTMAP_BASE_URL` | `http://localhost:8080` | Used for the plan links handed to the agent |
-| `LIGHTMAP_LOCAL_USER` | `local` | Identity the web UI acts as until GitHub login exists |
-| `LIGHTMAP_AGENT_USER` | `agent` | Identity plans written over MCP are attributed to |
 
 ## Not implemented yet
 
 See [TODO.md](TODO.md) for the full list with context. The headlines:
 
-- **Any authentication at all.** There is none, by design for a single-user local tool: the UI
-  acts as `LIGHTMAP_LOCAL_USER` and MCP as `LIGHTMAP_AGENT_USER`. Keep the port on loopback.
-  The GitHub App is what makes this multi-user.
+- **Any authentication at all.** There is none, by design for a single-user local tool: every
+  action belongs to one `Guest`. Keep the port on loopback. Sharing it would need an identity
+  per person, which is the deferred design in idea.md §11.
 - **The code map**: indexer, call graph, dead code, `trace_flow`/`impact_of` and the rest of the
   graph tool family.
 - **The enforcement hook** that blocks edits without an approved plan.
-- Sources are placeholders; nothing is cloned or watched yet.
+- A project stores the repository that names it, but nothing is cloned, indexed or watched yet.

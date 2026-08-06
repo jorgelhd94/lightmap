@@ -41,4 +41,4 @@ Plans hang off a source, and nothing discovers one until the indexer lands:
 lightmap source add --name your-repo
 ```
 
-The agent finds it with `list_sources`; you do not need to hand it the id.
+The agent finds it with `resolve_project`, and asks you when it cannot tell; you do not need to hand it the id.
