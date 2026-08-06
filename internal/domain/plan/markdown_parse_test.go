@@ -88,6 +88,32 @@ func TestMarkdownRoundTripsEveryBlockType(t *testing.T) {
 	}
 }
 
+func TestADiagramCaptionKeepsTheUnderscoresThatAreItsOwn(t *testing.T) {
+	// A caption is plain text, so the italics the renderer wraps it in are the only ones to peel
+	// off. Stripping every underscore at the edges rewrites a caption that ends in an identifier.
+	p := &Plan{
+		ID: "p1", SourceID: "src-1", Title: "Reintentos", Status: StatusDraft,
+		Blocks: []Block{
+			blockOf(t, "b1", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"ordena por next_run_at_"}`),
+		},
+	}
+
+	doc, err := ParseMarkdown(p.Markdown("revo"))
+	if err != nil {
+		t.Fatalf("ParseMarkdown: %v", err)
+	}
+
+	var got struct {
+		Caption string `json:"caption"`
+	}
+	if err := json.Unmarshal(doc.Blocks[0].Payload, &got); err != nil {
+		t.Fatalf("decoding payload: %v", err)
+	}
+	if got.Caption != "ordena por next_run_at_" {
+		t.Errorf("caption = %q, want it back exactly as it went in", got.Caption)
+	}
+}
+
 func equalJSON(t *testing.T, a, b json.RawMessage) bool {
 	t.Helper()
 	var left, right any

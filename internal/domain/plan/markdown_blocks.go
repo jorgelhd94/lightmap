@@ -50,7 +50,7 @@ func parseBlockMarkdown(kind BlockType, body string) (json.RawMessage, error) {
 		return encodePayload(diagramPayload{
 			Kind:    DiagramMermaid,
 			Source:  source,
-			Caption: strings.Trim(strings.TrimSpace(after), "_"),
+			Caption: unwrap(after, "_"),
 		})
 
 	case BlockCode:
@@ -115,9 +115,13 @@ func unquote(body string) []string {
 	return out
 }
 
-func unbold(value string) string {
-	return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(value), "**"), "**"))
+// unwrap peels exactly one fence off each end — Trim would take a second one that is part of the text.
+func unwrap(value, fence string) string {
+	value = strings.TrimSpace(value)
+	return strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(value, fence), fence))
 }
+
+func unbold(value string) string { return unwrap(value, "**") }
 
 // parseListItem reads back what renderBlockMarkdown wrote: two spaces of indent per level, then
 // the marker. An ordered item accepts any number, since the one rendered is only ever "1.".

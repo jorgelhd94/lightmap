@@ -67,7 +67,7 @@ func runSeed(args []string) error {
 			},
 			{
 				Type:    plan.BlockDataModel,
-				Payload: json.RawMessage(`{"name":"idempotency_keys","fields":[{"name":"key","type":"text","pk":true,"notes":"client supplied"},{"name":"account_id","type":"text","pk":true,"fk":"accounts.id"},{"name":"request_hash","type":"text","required":true,"notes":"rejects key reuse with a different body"},{"name":"response_body","type":"blob"},{"name":"status_code","type":"integer"},{"name":"created_at","type":"timestamptz","required":true}],"relations":[{"from":"idempotency_keys","to":"accounts","cardinality":"n:1"},{"from":"payments","to":"idempotency_keys","cardinality":"1:1","notes":"a replayed key returns the original payment"}],"notes":"Composite primary key **(account_id, key)**; the sweeper drives off ` + "`created_at`" + `."}`),
+				Payload: json.RawMessage(`{"name":"idempotency_keys","fields":[{"name":"key","type":"text","pk":true,"notes":"client supplied"},{"name":"account_id","type":"text","pk":true,"fk":"accounts.id"},{"name":"request_hash","type":"text","required":true,"notes":"rejects key reuse with a different body"},{"name":"response_body","type":"blob"},{"name":"status_code","type":"integer"},{"name":"created_at","type":"timestamptz","required":true}],"relations":[{"from":"idempotency_keys","to":"accounts","cardinality":"n:1"},{"from":"payments","to":"idempotency_keys","cardinality":"1:1","notes":"a replayed key returns the original payment"}],"notes":"Composite primary key (account_id, key); the sweeper drives off created_at."}`),
 			},
 			{
 				Type:    plan.BlockFileTree,
@@ -79,7 +79,7 @@ func runSeed(args []string) error {
 			},
 			{
 				Type:    plan.BlockOpenQuestion,
-				Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: **24h fixed** or configurable per client?","options":["24h fixed","configurable per client","configurable, capped at 7d"],"recommended":"configurable, capped at 7d"},{"q":"Which of these must the first release carry?","options":["Replay of the stored response","A sweeper for expired keys","A metric per replayed request"],"multi":true,"recommended":"Replay of the stored response"}]}`),
+				Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: 24h fixed, or configurable per client?","options":["24h fixed","configurable per client","configurable, capped at 7d"],"recommended":"configurable, capped at 7d"},{"q":"Which of these must the first release carry?","options":["Replay of the stored response","A sweeper for expired keys","A metric per replayed request"],"multi":true,"recommended":"Replay of the stored response"}]}`),
 			},
 			{
 				Type:    plan.BlockCode,
@@ -192,7 +192,7 @@ func runSeed(args []string) error {
 	translated, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
 		SourceID: src.ID,
 		Title:    "Reintentar los webhooks con retroceso exponencial",
-		Summary:  "Una caída del receptor pierde eventos hoy. Guardamos el intento y lo reprogramamos con **jitter** para no sincronizar todos los reintentos.",
+		Summary:  "Una caída del receptor pierde eventos hoy. Guardamos el intento y lo reprogramamos con jitter para no sincronizar todos los reintentos.",
 		Language: "es",
 		Blocks: []plan.BlockDraft{
 			{

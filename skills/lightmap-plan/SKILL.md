@@ -223,8 +223,12 @@ An approved plan is **frozen**: `update_plan_blocks` will refuse it. That is del
 - **`create_plan` validates at the edge.** A malformed or over-budget block comes back as a
   field error and never reaches the UI. Read the error, fix that field — and when it tells you
   to move detail into a block, move it rather than trimming adjectives until it fits.
-- **Diagrams are Mermaid only.** Raw HTML or SVG is rejected. Prose renders as markdown
-  and embedded HTML is dropped — use bold, inline `code` and short lists.
+- **Diagrams are Mermaid only.** Raw HTML or SVG is rejected, and embedded HTML is dropped.
+- **Inline markdown works in five blocks only:** `note`, `heading`, `quote`, `list_item` and
+  `callout`. The plan summary and every field of a structured block — an `api_contract` summary,
+  a `data_model` note, an `open_question`, a `file_tree` note, a `diagram` caption — are plain
+  text, and asterisks or backticks written there reach the reviewer literally. Those blocks
+  already set their paths and symbols apart without them.
 - **Quote every Mermaid label:** `A["do (x)"] -->|"call()"| B`. A bare `(` in a label is a
   parse error, and writing function names into labels is exactly how you hit it. For a line
   break put a real newline inside the quotes, not `\n` or `<br>`. Leave colours to the

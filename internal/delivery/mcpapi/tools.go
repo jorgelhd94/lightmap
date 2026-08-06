@@ -25,7 +25,7 @@ type createPlanInput struct {
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
 	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences. 500 characters is a hard limit the server enforces. Not a table of contents for the blocks below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
-	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, file maps and risks"`
+	Blocks       []blockInput `json:"blocks,omitempty" jsonschema:"typed blocks that carry questions, contracts, diagrams and file trees"`
 	Publish      bool         `json:"publish,omitempty" jsonschema:"true sends it straight to review; false leaves it as a draft"`
 	AgentSession string       `json:"agent_session,omitempty" jsonschema:"identifier of your session, used to trace which run produced the plan"`
 }
@@ -155,8 +155,11 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 			"callout to make one decision or warning impossible to miss. " +
 			"Put every unresolved decision in an open_question block, with options and the one you recommend; the UI collects them " +
 			"all into a single Open questions section, so never scatter asks into the chat instead.\n\n" +
-			"Prose renders as markdown: the plan summary and the text of note, quote, list_item, risk, callout, " +
-			"open_question and data_model blocks. Use bold lead-ins and inline `code` for symbols and paths. " +
+			"Inline markdown — bold, italic, strike, `code` and links — renders in the text of note, heading, quote, " +
+			"list_item and callout blocks, and nowhere else. The plan summary and every field of a structured block " +
+			"(an api_contract summary, a data_model note, an open_question, a file_tree note, a diagram caption) are " +
+			"plain text, and markdown written there reaches the reviewer as literal asterisks and backticks — those " +
+			"blocks already set their paths and symbols apart on their own. " +
 			"A list is not markdown inside a note — it is a run of list_item blocks, which is what lets the reviewer " +
 			"comment on one bullet. Raw HTML is never rendered.\n\n" +
 			"Write the prose in the user's language, and set `language` to match. Infer it from the language they are speaking to " +
