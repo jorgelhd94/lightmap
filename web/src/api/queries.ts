@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addComment,
   archivePlan,
+  createProject,
   decidePlan,
   deleteComment,
   deletePlan,
+  deleteProject,
   editComment,
   fetchCurrentUser,
   fetchPlan,
@@ -18,10 +20,12 @@ import {
   unarchivePlan,
   updateBlock,
   updatePlanDetails,
+  updateProject,
   type PlanDetailsPatch,
   type PlanDocumentBody,
   type NewComment,
   type PlanListParams,
+  type ProjectDraft,
 } from './client'
 import type { Decision } from './types'
 
@@ -49,6 +53,33 @@ export function usePlan(planId: string) {
 
 export function useProjects() {
   return useQuery({ queryKey: queryKeys.projects, queryFn: fetchProjects })
+}
+
+/** Plans carry their project name, so a rename has to reach the lists as well as the switcher. */
+function useInvalidateProjects() {
+  const client = useQueryClient()
+  return () => {
+    void client.invalidateQueries({ queryKey: queryKeys.projects })
+    void client.invalidateQueries({ queryKey: ['plans'] })
+  }
+}
+
+export function useCreateProject() {
+  const invalidate = useInvalidateProjects()
+  return useMutation({ mutationFn: (draft: ProjectDraft) => createProject(draft), onSuccess: invalidate })
+}
+
+export function useUpdateProject() {
+  const invalidate = useInvalidateProjects()
+  return useMutation({
+    mutationFn: ({ id, draft }: { id: string; draft: ProjectDraft }) => updateProject(id, draft),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteProject() {
+  const invalidate = useInvalidateProjects()
+  return useMutation({ mutationFn: (id: string) => deleteProject(id), onSuccess: invalidate })
 }
 
 export function useCurrentUser() {

@@ -76,6 +76,24 @@ export function fetchProjects(): Promise<Project[]> {
   return request<Project[]>('/projects')
 }
 
+export interface ProjectDraft {
+  name: string
+  description: string
+  repo: string
+}
+
+export function createProject(draft: ProjectDraft): Promise<Project> {
+  return request<Project>('/projects', { method: 'POST', body: JSON.stringify(draft) })
+}
+
+export function updateProject(id: string, draft: ProjectDraft): Promise<Project> {
+  return request<Project>(`/projects/${id}`, { method: 'PATCH', body: JSON.stringify(draft) })
+}
+
+export function deleteProject(id: string): Promise<void> {
+  return request<void>(`/projects/${id}`, { method: 'DELETE' })
+}
+
 export function fetchCurrentUser(): Promise<CurrentUser> {
   return request<CurrentUser>('/me')
 }

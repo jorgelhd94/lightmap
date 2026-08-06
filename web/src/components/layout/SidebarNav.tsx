@@ -1,10 +1,13 @@
-import { Archive, Inbox, Layers, PanelLeftClose, Plug, Search } from 'lucide-react'
+import { Archive, Inbox, Layers, PanelLeftClose, Search } from 'lucide-react'
+import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-import { usePlans, useProjects } from '@/api/queries'
+import { usePlans } from '@/api/queries'
 import type { PlanStatus } from '@/api/types'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { NavItem } from '@/components/layout/NavItem'
+import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
+import { ProjectDialog } from '@/components/projects/ProjectDialog'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -31,8 +34,8 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
   const { data: plans, isPending } = usePlans(scope)
   const { data: archived } = usePlans({ ...scope, archived: true })
   const { data: allPlans } = usePlans({})
-  const { data: projects } = useProjects()
   const { pathname, search } = useLocation()
+  const [creating, setCreating] = useState(false)
 
   const counts = countByStatus(plans)
   const perProject = countByProject(allPlans)
@@ -58,6 +61,15 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
             <TooltipContent side="right">Hide navigation · ⌘B</TooltipContent>
           </Tooltip>
         )}
+      </div>
+
+      <div className="px-2 pb-1">
+        <ProjectSwitcher
+          current={project}
+          counts={perProject}
+          onNavigate={onNavigate}
+          onCreate={() => setCreating(true)}
+        />
       </div>
 
       <div className="px-2.5 pb-2">
@@ -127,34 +139,13 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
               })}
         </div>
 
-        {projects && projects.length > 0 && (
-          <>
-            <SectionLabel>Projects</SectionLabel>
-            <div className="space-y-0.5">
-              {projects.map((candidate) => {
-                const selected = candidate.id === project
-                return (
-                  <NavItem
-                    key={candidate.id}
-                    // Clicking the scope you are already in is how you get back out of it.
-                    to={planListHref([], selected ? '' : candidate.id)}
-                    icon={Plug}
-                    label={candidate.name}
-                    title={candidate.repo || candidate.name}
-                    count={perProject[candidate.id]}
-                    active={selected}
-                    onNavigate={onNavigate}
-                  />
-                )
-              })}
-            </div>
-          </>
-        )}
       </nav>
 
       <div className="shrink-0 border-t border-line px-2.5 py-2">
         <UserMenu />
       </div>
+
+      <ProjectDialog open={creating} onOpenChange={setCreating} />
     </div>
   )
 }

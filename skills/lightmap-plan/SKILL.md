@@ -27,7 +27,7 @@ There are no credentials to configure — LightMap runs on the user's own machin
 ## The loop
 
 ```
-ensure_source  →  create_plan(publish: true)  →  hand over the URL and stop
+resolve_project  →  create_plan(publish: true)  →  hand over the URL and stop
                                                         │
                         ┌───────────────────────────────┘
                         ▼
@@ -39,32 +39,38 @@ ensure_source  →  create_plan(publish: true)  →  hand over the URL and stop
               get_plan_feedback  →  update_plan_blocks  →  resolve_comment  →  publish_plan
 ```
 
-### 1. Identify the project yourself
+### 1. Identify the project, and ask when you cannot
 
-Plans are grouped by repository, and working out which one is **your job — never ask the
-user, and never guess from whatever source happens to exist**. Read it from the checkout:
+Plans are filed under a project. Work out which one from the checkout rather than from
+whatever happens to exist:
 
 ```bash
-git remote get-url origin      # the location; identifies the repository
-git rev-parse --show-toplevel  # the fallback location, and its last segment is the name
+git remote get-url origin      # the repository; this is what makes a match certain
+git rev-parse --show-toplevel  # the fallback, and its last segment is the name
 ```
 
-The name is what the reviewer sees in the sidebar, so use the repository name as a person
-would say it (`payments`, not `git@github.com:acme/payments.git`). Then:
-
 ```
-ensure_source(name: "payments", location: "git@github.com:acme/payments.git")
+resolve_project(repo: "git@github.com:acme/payments.git", name: "payments")
 ```
 
-It returns the same id every time for the same repository — the URL spelling, the protocol
-and the `.git` suffix do not matter — and creates the source the first time. Pass that id to
-`create_plan`.
+It answers in one of three ways, and only the first lets you carry on alone:
 
-Two things to get right, because a wrong source is invisible until the sidebar fills with
-plans filed under the wrong project:
+- **certain** — the repository matched. The URL spelling, the protocol and the `.git` suffix
+  do not matter; the same checkout always resolves to the same id. Use it for `create_plan`.
+- **uncertain** — only the name matched, and two checkouts can share a folder name.
+- **no match** — LightMap has never seen this repository.
+
+For the last two, **stop and ask the user**. Show them the candidates it returned and ask
+which project this is, or whether to make a new one. Then use the id they pick, or call
+`create_project` once they have said to. Never create one on your own initiative: a plan
+filed under a project nobody chose is worse than a question, and duplicates are tedious to
+merge back.
+
+Two things to get right, because a wrong project is invisible until the sidebar fills with
+plans filed under it:
 
 - **Use the repository you are planning changes for**, not the one you happen to be reading.
-- **A monorepo is one source.** Do not invent a source per package.
+- **A monorepo is one project.** Do not invent a project per package.
 
 ### 2. Explore before you write
 
