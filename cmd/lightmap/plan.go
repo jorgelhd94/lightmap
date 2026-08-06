@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/jorgelhd94/lightmap/internal/app"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 func runPlan(args []string) error {
@@ -47,9 +47,9 @@ func runPlanMove(args []string) error {
 	defer svc.db.Close()
 
 	ctx := context.Background()
-	target, err := svc.sources.GetByName(ctx, *to)
+	target, err := svc.projects.GetByName(ctx, *to)
 	if err != nil {
-		if errors.Is(err, source.ErrNotFound) {
+		if errors.Is(err, project.ErrNotFound) {
 			return fmt.Errorf("no source named %q; create it with: lightmap source add --name %s", *to, *to)
 		}
 		return err
@@ -80,9 +80,9 @@ func plansToMove(ctx context.Context, svc *services, from, planID string) ([]str
 		return []string{planID}, nil
 	}
 
-	origin, err := svc.sources.GetByName(ctx, from)
+	origin, err := svc.projects.GetByName(ctx, from)
 	if err != nil {
-		if errors.Is(err, source.ErrNotFound) {
+		if errors.Is(err, project.ErrNotFound) {
 			return nil, fmt.Errorf("no source named %q", from)
 		}
 		return nil, err
@@ -91,7 +91,7 @@ func plansToMove(ctx context.Context, svc *services, from, planID string) ([]str
 	// Archived plans are hidden from the list view, and refiling has to reach them too.
 	var ids []string
 	for _, archived := range []bool{false, true} {
-		found, err := svc.plans.ListPlans(ctx, app.PlanFilter{SourceID: origin.ID, Archived: archived, Limit: 500})
+		found, err := svc.plans.ListPlans(ctx, app.PlanFilter{ProjectID: origin.ID, Archived: archived, Limit: 500})
 		if err != nil {
 			return nil, err
 		}

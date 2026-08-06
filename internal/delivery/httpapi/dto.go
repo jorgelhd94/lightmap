@@ -6,14 +6,14 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
 type planSummaryResponse struct {
 	ID                 string     `json:"id"`
-	SourceID           string     `json:"sourceId"`
-	SourceName         string     `json:"sourceName"`
+	ProjectID          string     `json:"projectId"`
+	ProjectName        string     `json:"projectName"`
 	Title              string     `json:"title"`
 	Status             string     `json:"status"`
 	CreatedBy          string     `json:"createdBy"`
@@ -64,8 +64,8 @@ type availableActions struct {
 
 type planResponse struct {
 	ID            string            `json:"id"`
-	SourceID      string            `json:"sourceId"`
-	SourceName    string            `json:"sourceName"`
+	ProjectID     string            `json:"projectId"`
+	ProjectName   string            `json:"projectName"`
 	Title         string            `json:"title"`
 	Summary       string            `json:"summary"`
 	Language      string            `json:"language"`
@@ -97,14 +97,13 @@ type changeResponse struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-type sourceResponse struct {
-	ID            string     `json:"id"`
-	Kind          string     `json:"kind"`
-	Name          string     `json:"name"`
-	Location      string     `json:"location"`
-	DefaultBranch string     `json:"defaultBranch"`
-	IndexStatus   string     `json:"indexStatus"`
-	LastIndexedAt *time.Time `json:"lastIndexedAt,omitempty"`
+type projectResponse struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Repo        string    `json:"repo"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 type userResponse struct {
@@ -126,8 +125,8 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 	for _, s := range items {
 		out = append(out, planSummaryResponse{
 			ID:                 s.ID,
-			SourceID:           s.SourceID,
-			SourceName:         s.SourceName,
+			ProjectID:          s.ProjectID,
+			ProjectName:        s.ProjectName,
 			Title:              s.Title,
 			Status:             string(s.Status),
 			CreatedBy:          s.CreatedBy,
@@ -144,7 +143,7 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 	return out
 }
 
-func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, changes []plan.Change, names nameLookup) planResponse {
+func toPlanResponse(p *plan.Plan, projectName string, comments []plan.Comment, changes []plan.Change, names nameLookup) planResponse {
 	blocks := make([]blockResponse, 0, len(p.Blocks))
 	for _, b := range p.Blocks {
 		blocks = append(blocks, blockResponse{
@@ -171,8 +170,8 @@ func toPlanResponse(p *plan.Plan, sourceName string, comments []plan.Comment, ch
 
 	return planResponse{
 		ID:            p.ID,
-		SourceID:      p.SourceID,
-		SourceName:    sourceName,
+		ProjectID:     p.ProjectID,
+		ProjectName:   projectName,
 		Title:         p.Title,
 		Summary:       p.Summary,
 		Language:      p.Language,
@@ -233,20 +232,23 @@ func actionsFor(p *plan.Plan) availableActions {
 	}
 }
 
-func toSources(items []source.Source) []sourceResponse {
-	out := make([]sourceResponse, 0, len(items))
-	for _, s := range items {
-		out = append(out, sourceResponse{
-			ID:            s.ID,
-			Kind:          string(s.Kind),
-			Name:          s.Name,
-			Location:      s.Location,
-			DefaultBranch: s.DefaultBranch,
-			IndexStatus:   s.IndexStatus,
-			LastIndexedAt: s.LastIndexedAt,
-		})
+func toProjects(items []project.Project) []projectResponse {
+	out := make([]projectResponse, 0, len(items))
+	for _, p := range items {
+		out = append(out, toProject(p))
 	}
 	return out
+}
+
+func toProject(p project.Project) projectResponse {
+	return projectResponse{
+		ID:          p.ID,
+		Name:        p.Name,
+		Description: p.Description,
+		Repo:        p.Repo,
+		CreatedAt:   p.CreatedAt,
+		UpdatedAt:   p.UpdatedAt,
+	}
 }
 
 func toUser(u *user.User) userResponse {

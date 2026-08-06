@@ -8,7 +8,7 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
@@ -56,7 +56,7 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, app.ErrNotFound),
 		errors.Is(err, plan.ErrNotFound),
-		errors.Is(err, source.ErrNotFound),
+		errors.Is(err, project.ErrNotFound),
 		errors.Is(err, user.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, errorResponse{Error: err.Error()})
 	case errors.Is(err, plan.ErrTransitionDenied),

@@ -9,12 +9,12 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 func runSeed(args []string) error {
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
-	sourceName := fs.String("source", "payments", "name of the demo source")
+	projectName := fs.String("project", "payments", "name of the demo project")
 
 	cfg, err := loadConfig(fs, args)
 	if err != nil {
@@ -35,19 +35,14 @@ func runSeed(args []string) error {
 	}
 	reviewer, agent := guest, guest
 
-	src, err := svc.sources.GetByName(ctx, *sourceName)
-	if errors.Is(err, source.ErrNotFound) {
-		src, err = source.New(source.NewParams{
-			ID:       svc.ids.NewID(),
-			Kind:     source.KindPlaceholder,
-			Name:     *sourceName,
-			Location: "seeded for the plan viewer demo",
-			Now:      svc.clock.Now(),
+	src, err := svc.projects.GetByName(ctx, *projectName)
+	if errors.Is(err, project.ErrNotFound) {
+		src, err = svc.projectSvc.Create(ctx, app.SaveProjectInput{
+			Name:        *projectName,
+			Description: "Seeded for the plan viewer demo.",
+			Repo:        "git@github.com:acme/payments.git",
 		})
 		if err != nil {
-			return err
-		}
-		if err := svc.sources.Create(ctx, src); err != nil {
 			return err
 		}
 	} else if err != nil {
@@ -55,9 +50,9 @@ func runSeed(args []string) error {
 	}
 
 	idempotency, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
-		SourceID: src.ID,
-		Title:    "Add idempotency to POST /payments",
-		Summary:  "Retries currently double-charge. Make the endpoint safe to replay with a client-supplied key.",
+		ProjectID: src.ID,
+		Title:     "Add idempotency to POST /payments",
+		Summary:   "Retries currently double-charge. Make the endpoint safe to replay with a client-supplied key.",
 		Blocks: []plan.BlockDraft{
 			{
 				Type:    plan.BlockHeading,
@@ -149,9 +144,9 @@ func runSeed(args []string) error {
 	}
 
 	drafted, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
-		SourceID: src.ID,
-		Title:    "Split the ledger writer out of the payments handler",
-		Summary:  "The handler currently owns both HTTP concerns and ledger invariants.",
+		ProjectID: src.ID,
+		Title:     "Split the ledger writer out of the payments handler",
+		Summary:   "The handler currently owns both HTTP concerns and ledger invariants.",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Should the interface live in the payments package or in ledger?"}]}`)},
 		},
@@ -163,9 +158,9 @@ func runSeed(args []string) error {
 	}
 
 	approved, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
-		SourceID:     src.ID,
-		Title:   "Raise the webhook delivery timeout to 30s",
-		Summary: "Slow receivers time out at 10s and the delivery is recorded as failed.",
+		ProjectID: src.ID,
+		Title:     "Raise the webhook delivery timeout to 30s",
+		Summary:   "Slow receivers time out at 10s and the delivery is recorded as failed.",
 		Blocks: []plan.BlockDraft{
 			{
 				Type:    plan.BlockCallout,
@@ -188,10 +183,10 @@ func runSeed(args []string) error {
 	}
 
 	translated, err := svc.plans.CreatePlan(ctx, app.CreatePlanInput{
-		SourceID: src.ID,
-		Title:    "Reintentar los webhooks con retroceso exponencial",
-		Summary:  "Una caída del receptor pierde eventos hoy. Guardamos el intento y lo reprogramamos con jitter para no sincronizar todos los reintentos.",
-		Language: "es",
+		ProjectID: src.ID,
+		Title:     "Reintentar los webhooks con retroceso exponencial",
+		Summary:   "Una caída del receptor pierde eventos hoy. Guardamos el intento y lo reprogramamos con jitter para no sincronizar todos los reintentos.",
+		Language:  "es",
 		Blocks: []plan.BlockDraft{
 			{
 				Type:    plan.BlockCallout,
@@ -222,7 +217,7 @@ func runSeed(args []string) error {
 		return err
 	}
 
-	fmt.Printf("Seeded source %q with 4 plans:\n", src.Name)
+	fmt.Printf("Seeded project %q with 4 plans:\n", src.Name)
 	fmt.Printf("  %s  changes_requested  %s\n", idempotency.ID, idempotency.Title)
 	fmt.Printf("  %s  draft              %s\n", drafted.ID, drafted.Title)
 	fmt.Printf("  %s  approved           %s\n", approved.ID, approved.Title)

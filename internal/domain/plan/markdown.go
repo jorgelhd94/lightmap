@@ -11,14 +11,14 @@ import (
 // copies out, and what the editor will parse back, so every block carries an anchor comment
 // with its id. Anchors are HTML comments because no renderer shows them and no parser trips
 // on them.
-func (p *Plan) Markdown(sourceName string) string {
+func (p *Plan) Markdown(projectName string) string {
 	var b strings.Builder
 
 	b.WriteString("---\n")
 	b.WriteString("lightmap: plan\n")
 	fmt.Fprintf(&b, "id: %s\n", p.ID)
-	if sourceName != "" {
-		fmt.Fprintf(&b, "source: %s\n", sourceName)
+	if projectName != "" {
+		fmt.Fprintf(&b, "source: %s\n", projectName)
 	}
 	fmt.Fprintf(&b, "status: %s\n", p.Status)
 	fmt.Fprintf(&b, "language: %s\n", languageOr(p.Language))

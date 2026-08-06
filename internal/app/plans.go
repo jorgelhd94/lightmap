@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 type PlanService struct {
 	plans    PlanRepository
 	comments CommentRepository
-	sources  SourceRepository
+	sources  ProjectRepository
 	changes  ChangeRepository
 	clock    Clock
 	ids      IDGenerator
@@ -25,7 +25,7 @@ type PlanService struct {
 func NewPlanService(
 	plans PlanRepository,
 	comments CommentRepository,
-	sources SourceRepository,
+	sources ProjectRepository,
 	changes ChangeRepository,
 	clock Clock,
 	ids IDGenerator,
@@ -43,7 +43,7 @@ func NewPlanService(
 }
 
 type CreatePlanInput struct {
-	SourceID     string
+	ProjectID    string
 	Title        string
 	Summary      string
 	Language     string
@@ -54,16 +54,16 @@ type CreatePlanInput struct {
 }
 
 func (s *PlanService) CreatePlan(ctx context.Context, in CreatePlanInput) (*plan.Plan, error) {
-	if _, err := s.resolveSource(ctx, in.SourceID); err != nil {
+	if _, err := s.resolveProject(ctx, in.ProjectID); err != nil {
 		return nil, err
 	}
 
 	draft := plan.Draft{
-		SourceID: in.SourceID,
-		Title:    in.Title,
-		Summary:  in.Summary,
-		Language: in.Language,
-		Blocks:   in.Blocks,
+		ProjectID: in.ProjectID,
+		Title:     in.Title,
+		Summary:   in.Summary,
+		Language:  in.Language,
+		Blocks:    in.Blocks,
 	}
 	now := s.clock.Now()
 	p, err := plan.NewPlan(draft, plan.NewPlanParams{
@@ -197,7 +197,7 @@ func (s *PlanService) DeletePlan(ctx context.Context, id string) error {
 }
 
 func (s *PlanService) MovePlan(ctx context.Context, planID, sourceID string) (*plan.Plan, error) {
-	if _, err := s.resolveSource(ctx, sourceID); err != nil {
+	if _, err := s.resolveProject(ctx, sourceID); err != nil {
 		return nil, err
 	}
 	p, err := s.GetPlan(ctx, planID)
@@ -420,13 +420,13 @@ func (s *PlanService) PlanURL(planID string) string {
 	return s.baseURL + "/plans/" + planID
 }
 
-func (s *PlanService) resolveSource(ctx context.Context, id string) (*source.Source, error) {
+func (s *PlanService) resolveProject(ctx context.Context, id string) (*project.Project, error) {
 	if strings.TrimSpace(id) == "" {
-		return nil, fmt.Errorf("%w: source_id must not be empty", ErrValidation)
+		return nil, fmt.Errorf("%w: project_id must not be empty", ErrValidation)
 	}
 	src, err := s.sources.Get(ctx, id)
 	if err != nil {
-		if errors.Is(err, source.ErrNotFound) {
+		if errors.Is(err, project.ErrNotFound) {
 			return nil, notFound("source", id)
 		}
 		return nil, err

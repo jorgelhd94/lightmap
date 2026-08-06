@@ -233,8 +233,8 @@ export interface PlanActions {
 
 export interface Plan {
   id: string
-  sourceId: string
-  sourceName: string
+  projectId: string
+  projectName: string
   title: string
   summary: string
   /** BCP 47 tag the prose is written in. The UI chrome stays English. */
@@ -259,8 +259,8 @@ export interface Plan {
 
 export interface PlanSummary {
   id: string
-  sourceId: string
-  sourceName: string
+  projectId: string
+  projectName: string
   title: string
   status: PlanStatus
   createdBy: string
@@ -275,14 +275,14 @@ export interface PlanSummary {
   archivedAt?: string
 }
 
-export interface Source {
+/** What plans are filed under. Repo is what lets an agent recognise the project it is standing in. */
+export interface Project {
   id: string
-  kind: string
   name: string
-  location: string
-  defaultBranch: string
-  indexStatus: string
-  lastIndexedAt?: string
+  description: string
+  repo: string
+  createdAt: string
+  updatedAt: string
 }
 
 /** The one identity in the product; there is no authentication anywhere. */

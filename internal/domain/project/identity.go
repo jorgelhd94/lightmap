@@ -1,4 +1,4 @@
-package source
+package project
 
 import (
 	"regexp"
@@ -7,7 +7,7 @@ import (
 
 var scheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
-// Identity collapses the ways one repository is spelled so it resolves to a single source.
+// Identity collapses the ways one repository is spelled so it resolves to a single project.
 func Identity(location string) string {
 	value := strings.TrimSpace(location)
 	if value == "" {

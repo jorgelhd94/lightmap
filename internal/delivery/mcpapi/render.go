@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
-func renderPlan(p *plan.Plan, src *source.Source, comments []plan.Comment, names map[string]string, url string, now time.Time) string {
+func renderPlan(p *plan.Plan, src *project.Project, comments []plan.Comment, names map[string]string, url string, now time.Time) string {
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "plan %s %q [%s]\n", p.ID, p.Title, p.Status)
-	fmt.Fprintf(&b, "source: %s\n", renderSourceLine(src))
+	fmt.Fprintf(&b, "source: %s\n", renderProjectLine(src))
 	fmt.Fprintf(&b, "url: %s\n", url)
 	if p.Language != "" && p.Language != plan.DefaultLanguage {
 		fmt.Fprintf(&b, "language: %s\n", p.Language)
@@ -287,14 +287,14 @@ type planListItem struct {
 	Unresolved    int
 }
 
-func renderSourceLine(src *source.Source) string {
-	if src == nil {
+func renderProjectLine(p *project.Project) string {
+	if p == nil {
 		return "unknown"
 	}
-	if src.LastIndexedAt == nil {
-		return fmt.Sprintf("%s (%s, code map not indexed yet)", src.Name, src.Kind)
+	if p.Repo == "" {
+		return p.Name
 	}
-	return fmt.Sprintf("%s (%s, indexed %s)", src.Name, src.Kind, src.LastIndexedAt.Format(time.RFC3339))
+	return fmt.Sprintf("%s (%s)", p.Name, p.Repo)
 }
 
 func nextStepHint(status plan.Status) string {
@@ -360,4 +360,16 @@ func humanizeSince(t, now time.Time) string {
 	default:
 		return fmt.Sprintf("%d d ago", int(d.Hours()/24))
 	}
+}
+
+func renderProjectList(items []project.Project) string {
+	if len(items) == 0 {
+		return "no projects yet.\n"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d project(s):\n", len(items))
+	for i := range items {
+		fmt.Fprintf(&b, "  %s  %s\n", items[i].ID, renderProjectLine(&items[i]))
+	}
+	return b.String()
 }

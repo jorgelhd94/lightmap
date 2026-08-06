@@ -8,9 +8,9 @@ import (
 
 func draftWith(mutate func(d *Draft)) *Draft {
 	d := &Draft{
-		SourceID: "src-1",
-		Title:    "Add idempotency to POST /payments",
-		Blocks:   []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"Store the key"}`)}},
+		ProjectID: "src-1",
+		Title:     "Add idempotency to POST /payments",
+		Blocks:    []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"Store the key"}`)}},
 	}
 	mutate(d)
 	return d

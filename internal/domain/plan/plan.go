@@ -14,7 +14,7 @@ type IDMinter func() string
 // itself with heading blocks; the server stores no other structure.
 type Plan struct {
 	ID           string
-	SourceID     string
+	ProjectID    string
 	Title        string
 	Summary      string
 	Language     string
@@ -64,7 +64,7 @@ func NewPlan(d Draft, p NewPlanParams) (*Plan, error) {
 
 	return &Plan{
 		ID:           p.ID,
-		SourceID:     d.SourceID,
+		ProjectID:    d.ProjectID,
 		Title:        d.Title,
 		Summary:      d.Summary,
 		Language:     d.Language,
@@ -154,7 +154,7 @@ func (p *Plan) touched(now time.Time) {
 }
 
 func (p *Plan) toDraft() Draft {
-	d := Draft{SourceID: p.SourceID, Title: p.Title, Summary: p.Summary, Language: p.Language}
+	d := Draft{ProjectID: p.ProjectID, Title: p.Title, Summary: p.Summary, Language: p.Language}
 	for _, b := range p.Blocks {
 		d.Blocks = append(d.Blocks, BlockDraft{Type: b.Type, Payload: b.Payload, id: b.ID})
 	}
@@ -166,12 +166,12 @@ func (p *Plan) toDraft() Draft {
 func (p *Plan) MoveTo(sourceID string, now time.Time) error {
 	id := strings.TrimSpace(sourceID)
 	if id == "" {
-		return newFieldError("source_id", "must not be empty", nil)
+		return newFieldError("project_id", "must not be empty", nil)
 	}
-	if id == p.SourceID {
+	if id == p.ProjectID {
 		return nil
 	}
-	p.SourceID = id
+	p.ProjectID = id
 	p.UpdatedAt = now
 	return nil
 }

@@ -17,12 +17,12 @@ func blockOf(t *testing.T, id string, kind BlockType, payload string) Block {
 
 func TestMarkdownRendersAWholePlan(t *testing.T) {
 	p := &Plan{
-		ID:       "p1",
-		SourceID: "src-1",
-		Title:    "Bloqueo parcial de balance",
-		Summary:  "El balance completo se congela ante una sospecha. Queremos congelar solo el importe en disputa.",
-		Language: "es",
-		Status:   StatusInReview,
+		ID:        "p1",
+		ProjectID: "src-1",
+		Title:     "Bloqueo parcial de balance",
+		Summary:   "El balance completo se congela ante una sospecha. Queremos congelar solo el importe en disputa.",
+		Language:  "es",
+		Status:    StatusInReview,
 		Blocks: []Block{
 			blockOf(t, "b1", BlockOpenQuestion, `{"questions":[{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No"}]}`),
 			blockOf(t, "b2", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"Flujo de retención"}`),

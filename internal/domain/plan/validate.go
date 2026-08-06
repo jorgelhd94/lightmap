@@ -17,9 +17,9 @@ const (
 )
 
 type Draft struct {
-	SourceID string
-	Title    string
-	Summary  string
+	ProjectID string
+	Title     string
+	Summary   string
 	// BCP 47 tag for the prose. Empty means DefaultLanguage.
 	Language string
 	Blocks   []BlockDraft
@@ -45,9 +45,9 @@ func (b BlockDraft) ID() string { return b.id }
 func (d *Draft) Validate() error {
 	var c validationCollector
 
-	d.SourceID = strings.TrimSpace(d.SourceID)
-	if d.SourceID == "" {
-		c.add("source_id", "must not be empty")
+	d.ProjectID = strings.TrimSpace(d.ProjectID)
+	if d.ProjectID == "" {
+		c.add("project_id", "must not be empty")
 	}
 
 	d.Title = strings.TrimSpace(d.Title)

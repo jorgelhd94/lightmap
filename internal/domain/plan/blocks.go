@@ -46,6 +46,7 @@ var calloutTones = map[string]bool{
 var parameterLocations = map[string]bool{
 	"body": true, "query": true, "path": true, "header": true, "cookie": true,
 }
+
 const (
 	MaxTextLen = 4000
 

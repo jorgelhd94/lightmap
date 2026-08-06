@@ -1,12 +1,10 @@
-CREATE TABLE IF NOT EXISTS sources (
-    id              TEXT PRIMARY KEY,
-    kind            TEXT NOT NULL,
-    name            TEXT NOT NULL UNIQUE,
-    location        TEXT NOT NULL DEFAULT '',
-    default_branch  TEXT NOT NULL DEFAULT 'main',
-    created_at      TEXT NOT NULL,
-    last_indexed_at TEXT,
-    index_status    TEXT NOT NULL DEFAULT 'not_indexed'
+CREATE TABLE IF NOT EXISTS projects (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    repo        TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -17,7 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS plans (
     id            TEXT PRIMARY KEY,
-    source_id     TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    project_id     TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     title         TEXT NOT NULL,
     summary       TEXT NOT NULL DEFAULT '',
     language      TEXT NOT NULL DEFAULT 'en',
@@ -32,7 +30,7 @@ CREATE TABLE IF NOT EXISTS plans (
     updated_at    TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_plans_source ON plans(source_id);
+CREATE INDEX IF NOT EXISTS idx_plans_project ON plans(project_id);
 CREATE INDEX IF NOT EXISTS idx_plans_status ON plans(status);
 CREATE INDEX IF NOT EXISTS idx_plans_updated ON plans(updated_at DESC);
 

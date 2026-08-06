@@ -7,8 +7,8 @@ import (
 
 func draftFromDoc() Draft {
 	return Draft{
-		SourceID: "src-1",
-		Title:    "Add idempotency to POST /payments",
+		ProjectID: "src-1",
+		Title:     "Add idempotency to POST /payments",
 		Blocks: []BlockDraft{
 			{Type: BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: 24h or configurable per client?"}]}`)},
 			{Type: BlockCallout, Payload: json.RawMessage(`{"text":"El reintento no debe cobrar dos veces."}`)},
@@ -31,7 +31,7 @@ func TestDraftRequiresTitleAndSource(t *testing.T) {
 	}
 
 	d = draftFromDoc()
-	d.SourceID = ""
+	d.ProjectID = ""
 	if err := d.Validate(); err == nil {
 		t.Error("expected a missing source to be rejected")
 	}
@@ -48,9 +48,9 @@ func TestDraftRequiresAtLeastOneBlock(t *testing.T) {
 
 func TestSingleBlockPlanIsAllowed(t *testing.T) {
 	d := Draft{
-		SourceID: "src-1",
-		Title:    "Bump the timeout",
-		Blocks:   []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"Raise ctx timeout to 30s"}`)}},
+		ProjectID: "src-1",
+		Title:     "Bump the timeout",
+		Blocks:    []BlockDraft{{Type: BlockNote, Payload: json.RawMessage(`{"text":"Raise ctx timeout to 30s"}`)}},
 	}
 	if err := d.Validate(); err != nil {
 		t.Fatalf("single-block plans must be allowed, got %v", err)
@@ -107,7 +107,7 @@ func TestValidateNormalizesInPlace(t *testing.T) {
 }
 
 func TestTooManyBlocksIsRejected(t *testing.T) {
-	d := Draft{SourceID: "src-1", Title: "Huge"}
+	d := Draft{ProjectID: "src-1", Title: "Huge"}
 	for i := 0; i <= MaxBlocks; i++ {
 		d.Blocks = append(d.Blocks, BlockDraft{Type: BlockNote, Payload: json.RawMessage(`{"text":"x"}`)})
 	}

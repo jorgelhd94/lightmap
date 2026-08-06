@@ -45,8 +45,8 @@ func TestAnsweringAQuestionMovesTheRevision(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t)
 	p, err := h.svc.CreatePlan(ctx, CreatePlanInput{
-		SourceID: h.sourceID,
-		Title:    "Ask something",
+		ProjectID: h.sourceID,
+		Title:     "Ask something",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"TTL?"}]}`)},
 		},

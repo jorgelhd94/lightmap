@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
@@ -66,11 +66,11 @@ func writeMigratedPlan(t *testing.T, db *DB, language string) *plan.Plan {
 	ctx := context.Background()
 	now := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
 
-	src, err := source.New(source.NewParams{ID: "src-1", Kind: source.KindPlaceholder, Name: "payments", Now: now})
+	src, err := project.New(project.NewParams{ID: "src-1", Name: "payments", Now: now})
 	if err != nil {
 		t.Fatalf("building source: %v", err)
 	}
-	if err := NewSourceRepo(db).Create(ctx, src); err != nil {
+	if err := NewProjectRepo(db).Create(ctx, src); err != nil {
 		t.Fatalf("creating source: %v", err)
 	}
 	author, err := user.New("u-1", "Jorge", now)
@@ -82,10 +82,10 @@ func writeMigratedPlan(t *testing.T, db *DB, language string) *plan.Plan {
 	}
 
 	draft := plan.Draft{
-		SourceID: src.ID,
-		Title:    "Reintentar los webhooks",
-		Language: language,
-		Blocks:   []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Tabla de intentos"}`)}},
+		ProjectID: src.ID,
+		Title:     "Reintentar los webhooks",
+		Language:  language,
+		Blocks:    []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Tabla de intentos"}`)}},
 	}
 	built, err := plan.NewPlan(draft, plan.NewPlanParams{
 		ID: "p-1", CreatedBy: author.ID, Now: now, MintBlockID: func() string { return "b-1" },

@@ -21,10 +21,10 @@ func NewPlanRepo(db *DB) *PlanRepo { return &PlanRepo{db: db} }
 func (r *PlanRepo) Create(ctx context.Context, p *plan.Plan) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO plans (id, source_id, title, summary, language, status, created_by, agent_session,
+			INSERT INTO plans (id, project_id, title, summary, language, status, created_by, agent_session,
 			                   revision, decided_by, decided_at, archived_at, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			p.ID, p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.CreatedBy, p.AgentSession,
+			p.ID, p.ProjectID, p.Title, p.Summary, p.Language, string(p.Status), p.CreatedBy, p.AgentSession,
 			p.Revision, p.DecidedBy, formatNullableTime(p.DecidedAt), formatNullableTime(p.ArchivedAt),
 			formatTime(p.CreatedAt), formatTime(p.UpdatedAt))
 		if err != nil {
@@ -37,10 +37,10 @@ func (r *PlanRepo) Create(ctx context.Context, p *plan.Plan) error {
 func (r *PlanRepo) Save(ctx context.Context, p *plan.Plan) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `
-			UPDATE plans SET source_id = ?, title = ?, summary = ?, language = ?, status = ?, revision = ?, decided_by = ?,
+			UPDATE plans SET project_id = ?, title = ?, summary = ?, language = ?, status = ?, revision = ?, decided_by = ?,
 			                 decided_at = ?, archived_at = ?, updated_at = ?
 			WHERE id = ?`,
-			p.SourceID, p.Title, p.Summary, p.Language, string(p.Status), p.Revision, p.DecidedBy, formatNullableTime(p.DecidedAt),
+			p.ProjectID, p.Title, p.Summary, p.Language, string(p.Status), p.Revision, p.DecidedBy, formatNullableTime(p.DecidedAt),
 			formatNullableTime(p.ArchivedAt), formatTime(p.UpdatedAt), p.ID)
 		if err != nil {
 			return fmt.Errorf("updating plan: %w", err)
@@ -103,10 +103,10 @@ func (r *PlanRepo) Get(ctx context.Context, id string) (*plan.Plan, error) {
 		archivedAt sql.NullString
 	)
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, source_id, title, summary, language, status, created_by, agent_session,
+		SELECT id, project_id, title, summary, language, status, created_by, agent_session,
 		       revision, decided_by, decided_at, archived_at, created_at, updated_at
 		FROM plans WHERE id = ?`, id).
-		Scan(&p.ID, &p.SourceID, &p.Title, &p.Summary, &p.Language, &status, &p.CreatedBy, &p.AgentSession,
+		Scan(&p.ID, &p.ProjectID, &p.Title, &p.Summary, &p.Language, &status, &p.CreatedBy, &p.AgentSession,
 			&p.Revision, &p.DecidedBy, &decidedAt, &archivedAt, &createdAt, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, plan.ErrNotFound
@@ -165,9 +165,9 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		conditions []string
 		args       []any
 	)
-	if f.SourceID != "" {
-		conditions = append(conditions, "p.source_id = ?")
-		args = append(args, f.SourceID)
+	if f.ProjectID != "" {
+		conditions = append(conditions, "p.project_id = ?")
+		args = append(args, f.ProjectID)
 	}
 	if len(f.Statuses) > 0 {
 		placeholders := make([]string, len(f.Statuses))
@@ -194,7 +194,7 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 	args = append(args, f.Limit, f.Offset)
 
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT p.id, p.source_id, s.name, p.title, p.status, p.created_by,
+		SELECT p.id, p.project_id, s.name, p.title, p.status, p.created_by,
 		       COALESCE(u.name, ''),
 		       (SELECT COUNT(*) FROM plan_blocks b WHERE b.plan_id = p.id),
 		       -- Questions, not blocks: one block holds a set of them, and the queue counts what
@@ -212,7 +212,7 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		                 WHEN 'danger' THEN 2 ELSE 1 END DESC LIMIT 1),
 		       p.created_at, p.updated_at, p.archived_at
 		FROM plans p
-		JOIN sources s ON s.id = p.source_id
+		JOIN projects s ON s.id = p.project_id
 		LEFT JOIN users u ON u.id = p.created_by
 		`+where+`
 		ORDER BY p.updated_at DESC
@@ -232,7 +232,7 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 			updatedAt  string
 			archivedAt sql.NullString
 		)
-		if err := rows.Scan(&s.ID, &s.SourceID, &s.SourceName, &s.Title, &status, &s.CreatedBy,
+		if err := rows.Scan(&s.ID, &s.ProjectID, &s.ProjectName, &s.Title, &status, &s.CreatedBy,
 			&s.CreatedByName, &s.BlockCount, &s.OpenQuestions, &s.UnresolvedComments, &alert,
 			&createdAt, &updatedAt, &archivedAt); err != nil {
 			return nil, err

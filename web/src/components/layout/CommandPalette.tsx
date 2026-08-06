@@ -61,12 +61,12 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 return (
                   <CommandItem
                     key={plan.id}
-                    value={`${plan.title} ${plan.sourceName} ${meta.label}`}
+                    value={`${plan.title} ${plan.projectName} ${meta.label}`}
                     onSelect={() => go(`/plans/${plan.id}`)}
                   >
                     <span className={cn('size-1.5 shrink-0 rounded-full', meta.dot)} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{plan.title}</span>
-                    <span className="shrink-0 text-2xs text-ink-3">{plan.sourceName}</span>
+                    <span className="shrink-0 text-2xs text-ink-3">{plan.projectName}</span>
                   </CommandItem>
                 )
               })}

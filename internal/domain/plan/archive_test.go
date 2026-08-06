@@ -10,8 +10,8 @@ import (
 func archivablePlan(t *testing.T) *Plan {
 	t.Helper()
 	draft := Draft{
-		SourceID: "src-1",
-		Title:    "Add idempotency",
+		ProjectID: "src-1",
+		Title:     "Add idempotency",
 		Blocks: []BlockDraft{
 			{Type: BlockNote, Payload: json.RawMessage(`{"text":"behind a flag"}`)},
 		},

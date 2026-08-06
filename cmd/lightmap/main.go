@@ -35,8 +35,8 @@ func main() {
 	switch os.Args[1] {
 	case "serve":
 		err = runServe(os.Args[2:])
-	case "source":
-		err = runSource(os.Args[2:])
+	case "project":
+		err = runProject(os.Args[2:])
 	case "plan":
 		err = runPlan(os.Args[2:])
 	case "seed":
@@ -59,27 +59,27 @@ func usage() {
 
 Usage:
   lightmap serve                     Run the server (web UI + REST API + MCP, no auth)
-  lightmap source add --name <name>  Register a source for plans to hang off
-  lightmap source list               Show the registered sources
-  lightmap source rm --name <name>   Remove a source that has no plans
-  lightmap plan move --to <name>     Refile plans under another source (--from or --plan)
-  lightmap seed                      Insert a demo source and four demo plans
+  lightmap project add --name <name> Create a project for plans to be filed under
+  lightmap project list              Show the projects plans are filed under
+  lightmap project rm --name <name>  Remove a project that has no plans
+  lightmap plan move --to <name>     Refile plans under another project (--from or --plan)
+  lightmap seed                      Insert a demo project and four demo plans
   lightmap version
 
 `)
 }
 
 type config struct {
-	dbPath     string
-	addr       string
-	baseURL    string
+	dbPath  string
+	addr    string
+	baseURL string
 }
 
 func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 	cfg := config{
-		dbPath:     envOr("LIGHTMAP_DB", filepath.Join("data", "lightmap.db")),
-		addr:       ":" + envOr("LIGHTMAP_PORT", "8080"),
-		baseURL:    envOr("LIGHTMAP_BASE_URL", "http://localhost:8080"),
+		dbPath:  envOr("LIGHTMAP_DB", filepath.Join("data", "lightmap.db")),
+		addr:    ":" + envOr("LIGHTMAP_PORT", "8080"),
+		baseURL: envOr("LIGHTMAP_BASE_URL", "http://localhost:8080"),
 	}
 	fs.StringVar(&cfg.dbPath, "db", cfg.dbPath, "path to the SQLite database")
 	fs.StringVar(&cfg.addr, "addr", cfg.addr, "address to listen on")
@@ -91,14 +91,14 @@ func loadConfig(fs *flag.FlagSet, args []string) (config, error) {
 }
 
 type services struct {
-	db        *sqlite.DB
-	plans     *app.PlanService
-	users     *app.UserService
-	sources   *sqlite.SourceRepo
-	sourceSvc *app.SourceService
-	userRepo  *sqlite.UserRepo
-	clock     app.Clock
-	ids       app.IDGenerator
+	db         *sqlite.DB
+	plans      *app.PlanService
+	users      *app.UserService
+	projects   *sqlite.ProjectRepo
+	projectSvc *app.ProjectService
+	userRepo   *sqlite.UserRepo
+	clock      app.Clock
+	ids        app.IDGenerator
 }
 
 func wire(cfg config) (*services, error) {
@@ -118,19 +118,19 @@ func wire(cfg config) (*services, error) {
 	)
 	planRepo := sqlite.NewPlanRepo(db)
 	commentRepo := sqlite.NewCommentRepo(db)
-	sourceRepo := sqlite.NewSourceRepo(db)
+	projectRepo := sqlite.NewProjectRepo(db)
 	changeRepo := sqlite.NewChangeRepo(db)
 	userRepo := sqlite.NewUserRepo(db)
 
 	return &services{
-		db:        db,
-		plans:     app.NewPlanService(planRepo, commentRepo, sourceRepo, changeRepo, clock, ids, cfg.baseURL),
-		users:     app.NewUserService(userRepo, clock, ids),
-		sources:   sourceRepo,
-		sourceSvc: app.NewSourceService(sourceRepo, clock, ids),
-		userRepo:  userRepo,
-		clock:     clock,
-		ids:       ids,
+		db:         db,
+		plans:      app.NewPlanService(planRepo, commentRepo, projectRepo, changeRepo, clock, ids, cfg.baseURL),
+		users:      app.NewUserService(userRepo, clock, ids),
+		projects:   projectRepo,
+		projectSvc: app.NewProjectService(projectRepo, planRepo, clock, ids),
+		userRepo:   userRepo,
+		clock:      clock,
+		ids:        ids,
 	}, nil
 }
 
@@ -152,8 +152,8 @@ func runServe(args []string) error {
 		return fmt.Errorf("loading embedded UI: %w", err)
 	}
 
-	handler := httpapi.NewHandler(svc.plans, svc.users, svc.sources, svc.userRepo)
-	mcpServer := mcpapi.New(svc.plans, svc.users, svc.sourceSvc, svc.userRepo, svc.clock, version)
+	handler := httpapi.NewHandler(svc.plans, svc.users, svc.projectSvc, svc.userRepo)
+	mcpServer := mcpapi.New(svc.plans, svc.users, svc.projectSvc, svc.userRepo, svc.clock, version)
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Handler:    handler,
 		MCPHandler: mcpServer.Handler(),

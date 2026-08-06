@@ -11,7 +11,7 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
@@ -21,7 +21,7 @@ type blockInput struct {
 }
 
 type createPlanInput struct {
-	SourceID     string       `json:"source_id" jsonschema:"id of the repository this plan is about, as returned by ensure_source; work it out from the repository you are in rather than asking the human"`
+	ProjectID    string       `json:"project_id" jsonschema:"id of the repository this plan is about, as returned by ensure_source; work it out from the repository you are in rather than asking the human"`
 	Title        string       `json:"title" jsonschema:"one line describing the change being planned"`
 	Summary      string       `json:"summary,omitempty" jsonschema:"the problem and the outcome, in two or three sentences. 500 characters is a hard limit the server enforces. Not a table of contents for the blocks below"`
 	Language     string       `json:"language,omitempty" jsonschema:"BCP 47 tag for the language you wrote the plan in, such as en, es or pt-BR; infer it from the language the user is speaking to you in, and honour an explicit request to use another. Defaults to en"`
@@ -30,10 +30,15 @@ type createPlanInput struct {
 	AgentSession string       `json:"agent_session,omitempty" jsonschema:"identifier of your session, used to trace which run produced the plan"`
 }
 
-type ensureSourceInput struct {
-	Name     string `json:"name" jsonschema:"repository name as a human would say it, such as payments or acme-web"`
-	Location string `json:"location,omitempty" jsonschema:"clone URL from git remote get-url origin, or the absolute path of the repository root when there is no remote"`
-	Kind     string `json:"kind,omitempty" jsonschema:"github, local_mount, local_push or placeholder; omit it, the default is placeholder until an indexer claims the source"`
+type resolveProjectInput struct {
+	Repo string `json:"repo,omitempty" jsonschema:"clone URL from git remote get-url origin, or the absolute path of the repository root when there is no remote; this is what makes a match certain"`
+	Name string `json:"name,omitempty" jsonschema:"repository name as a human would say it, such as payments or acme-web; only ever a hint, never proof"`
+}
+
+type createProjectInput struct {
+	Name        string `json:"name" jsonschema:"what the human calls this project"`
+	Repo        string `json:"repo,omitempty" jsonschema:"clone URL or absolute path of the repository root, so the project is recognised next time without asking"`
+	Description string `json:"description,omitempty" jsonschema:"one line on what the project is; 300 characters is a hard limit"`
 }
 
 type planIDInput struct {
@@ -74,10 +79,10 @@ type resolveCommentInput struct {
 }
 
 type listPlansInput struct {
-	SourceID string `json:"source_id,omitempty" jsonschema:"restrict to one code source"`
-	Status   string `json:"status,omitempty" jsonschema:"comma separated: draft, in_review, changes_requested, approved, done, rejected"`
-	Query    string `json:"query,omitempty" jsonschema:"substring match on the title"`
-	Limit    int    `json:"limit,omitempty" jsonschema:"maximum number of plans to return; defaults to 20"`
+	ProjectID string `json:"project_id,omitempty" jsonschema:"restrict to one code source"`
+	Status    string `json:"status,omitempty" jsonschema:"comma separated: draft, in_review, changes_requested, approved, done, rejected"`
+	Query     string `json:"query,omitempty" jsonschema:"substring match on the title"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"maximum number of plans to return; defaults to 20"`
 }
 
 func (s *Server) serverFor(caller *user.User) *mcp.Server {
@@ -88,44 +93,61 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "ensure_source",
-		Description: "Resolve the source id for the repository you are working in, creating it the first time lightmap sees it. " +
-			"Work it out yourself, never ask the human: name is the repository name and location is its clone URL " +
-			"(git remote get-url origin), or the absolute path of the repository root when there is no remote. " +
-			"The same repository always resolves to the same id however the URL is spelled, so call this before every create_plan.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ensureSourceInput) (*mcp.CallToolResult, any, error) {
-		src, created, err := s.sources.Ensure(ctx, app.EnsureSourceInput{
-			Name:     in.Name,
-			Location: in.Location,
-			Kind:     source.Kind(in.Kind),
+		Name: "resolve_project",
+		Description: "Work out which LightMap project the repository you are in belongs to. Never creates one. " +
+			"Pass repo as the clone URL from git remote get-url origin, or the absolute path of the repository root " +
+			"when there is no remote; the same repository resolves the same way however the URL is spelled. " +
+			"A repo match is certain and you can go straight to create_plan with it. Anything else is not: " +
+			"show the human the candidates it returns, ask which project this is, and only then call create_project " +
+			"or use the id they pick. Do not guess, and do not file a plan under a project nobody chose.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in resolveProjectInput) (*mcp.CallToolResult, any, error) {
+		match, err := s.projects.Resolve(ctx, in.Repo, in.Name)
+		if err != nil {
+			return nil, nil, err
+		}
+		if match.Confident {
+			return textResultf("certain: %s  %s\nthis is the project; use its id for create_plan.\n",
+				match.Project.ID, renderProjectLine(match.Project))
+		}
+
+		var b strings.Builder
+		if match.Project != nil {
+			fmt.Fprintf(&b, "uncertain: %s  %s matches by name only, which two checkouts can share.\n",
+				match.Project.ID, renderProjectLine(match.Project))
+		} else {
+			b.WriteString("no match: lightmap has never seen this repository.\n")
+		}
+		b.WriteString(renderProjectList(match.Candidates))
+		b.WriteString("\nask the human which project this is, or whether to create one, before going further.\n")
+		return textResult(b.String())
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "create_project",
+		Description: "Create a project to file plans under. Only call this after the human has said to: resolve_project " +
+			"tells you when it cannot identify the repository, and inventing a project they did not ask for scatters " +
+			"their plans across duplicates that are tedious to merge.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createProjectInput) (*mcp.CallToolResult, any, error) {
+		created, err := s.projects.Create(ctx, app.SaveProjectInput{
+			Name:        in.Name,
+			Description: in.Description,
+			Repo:        in.Repo,
 		})
 		if err != nil {
 			return nil, nil, err
 		}
-		state := "existing"
-		if created {
-			state = "created"
-		}
-		return textResult(fmt.Sprintf("%s  %s (%s)\n", src.ID, renderSourceLine(src), state))
+		return textResultf("%s  %s (created)\n", created.ID, renderProjectLine(created))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "list_sources",
-		Description: "List the code sources plans are attached to. Use ensure_source instead when you need an id for the repository you are in.",
+		Name:        "list_projects",
+		Description: "List the projects plans are filed under. Use resolve_project instead when you need the one for the repository you are in.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
-		sources, err := s.sources.List(ctx)
+		projects, err := s.projects.List(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
-		if len(sources) == 0 {
-			return textResult("no sources yet; ensure_source creates one from the repository you are in.")
-		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "%d source(s):\n", len(sources))
-		for _, src := range sources {
-			fmt.Fprintf(&b, "  %s  %s\n", src.ID, renderSourceLine(&src))
-		}
-		return textResult(b.String())
+		return textResult(renderProjectList(projects))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -174,7 +196,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		}
 
 		created, err := s.plans.CreatePlan(ctx, app.CreatePlanInput{
-			SourceID:     in.SourceID,
+			ProjectID:    in.ProjectID,
 			Title:        in.Title,
 			Summary:      in.Summary,
 			Language:     in.Language,
@@ -320,7 +342,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		Description: "Find plans by source, status or title. Plans a human has archived are left out; " +
 			"archiving is how they take a plan out of circulation, so do not plan against one.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listPlansInput) (*mcp.CallToolResult, any, error) {
-		filter := app.PlanFilter{SourceID: in.SourceID, Query: in.Query, Limit: in.Limit}
+		filter := app.PlanFilter{ProjectID: in.ProjectID, Query: in.Query, Limit: in.Limit}
 		if filter.Limit <= 0 {
 			filter.Limit = 20
 		}
@@ -363,8 +385,8 @@ func (s *Server) renderPlanResult(ctx context.Context, p *plan.Plan) (*mcp.CallT
 		return nil, nil, err
 	}
 
-	var src *source.Source
-	if found, err := s.sources.Get(ctx, p.SourceID); err == nil {
+	var src *project.Project
+	if found, err := s.projects.Get(ctx, p.ProjectID); err == nil {
 		src = found
 	}
 	return textResult(renderPlan(p, src, comments, s.userNames(ctx), s.plans.PlanURL(p.ID), s.clock.Now()))

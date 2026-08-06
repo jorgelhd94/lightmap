@@ -16,10 +16,10 @@ func fixedIDs() IDMinter {
 
 func samplePlan() *Plan {
 	return &Plan{
-		ID:       "p1",
-		SourceID: "src-1",
-		Title:    "Title",
-		Summary:  "Summary",
+		ID:        "p1",
+		ProjectID: "src-1",
+		Title:     "Title",
+		Summary:   "Summary",
 		Blocks: []Block{
 			{ID: "b1", Type: BlockNote, Position: 0, Payload: json.RawMessage(`{"text":"one"}`)},
 			{ID: "b2", Type: BlockCallout, Position: 1, Payload: json.RawMessage(`{"tone":"info","text":"x"}`)},

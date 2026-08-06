@@ -14,18 +14,18 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 type Handler struct {
-	plans      *app.PlanService
-	users      *app.UserService
-	sources  app.SourceRepository
+	plans    *app.PlanService
+	users    *app.UserService
+	projects *app.ProjectService
 	userRepo app.UserRepository
 }
 
-func NewHandler(plans *app.PlanService, users *app.UserService, sources app.SourceRepository, userRepo app.UserRepository) *Handler {
-	return &Handler{plans: plans, users: users, sources: sources, userRepo: userRepo}
+func NewHandler(plans *app.PlanService, users *app.UserService, projects *app.ProjectService, userRepo app.UserRepository) *Handler {
+	return &Handler{plans: plans, users: users, projects: projects, userRepo: userRepo}
 }
 
 func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
@@ -41,23 +41,63 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toUser(id))
 }
 
-func (h *Handler) listSources(w http.ResponseWriter, r *http.Request) {
-	sources, err := h.sources.List(r.Context())
+func (h *Handler) listProjects(w http.ResponseWriter, r *http.Request) {
+	projects, err := h.projects.List(r.Context())
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toSources(sources))
+	writeJSON(w, http.StatusOK, toProjects(projects))
+}
+
+type projectBody struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Repo        string `json:"repo"`
+}
+
+func (h *Handler) createProject(w http.ResponseWriter, r *http.Request) {
+	var body projectBody
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	created, err := h.projects.Create(r.Context(), app.SaveProjectInput(body))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toProject(*created))
+}
+
+func (h *Handler) updateProject(w http.ResponseWriter, r *http.Request) {
+	var body projectBody
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	updated, err := h.projects.Update(r.Context(), chi.URLParam(r, "projectID"), app.SaveProjectInput(body))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toProject(*updated))
+}
+
+func (h *Handler) deleteProject(w http.ResponseWriter, r *http.Request) {
+	if err := h.projects.Delete(r.Context(), chi.URLParam(r, "projectID")); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) listPlans(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	filter := app.PlanFilter{
-		SourceID: query.Get("source"),
-		Query:    query.Get("q"),
-		Archived: query.Get("archived") == "true",
-		Limit:    atoiOr(query.Get("limit"), 50),
-		Offset:   atoiOr(query.Get("offset"), 0),
+		ProjectID: query.Get("source"),
+		Query:     query.Get("q"),
+		Archived:  query.Get("archived") == "true",
+		Limit:     atoiOr(query.Get("limit"), 50),
+		Offset:    atoiOr(query.Get("offset"), 0),
 	}
 	for _, raw := range query["status"] {
 		for _, candidate := range strings.Split(raw, ",") {
@@ -83,11 +123,11 @@ func (h *Handler) listPlans(w http.ResponseWriter, r *http.Request) {
 }
 
 type createPlanRequest struct {
-	SourceID string              `json:"sourceId"`
-	Title    string              `json:"title"`
-	Summary  string              `json:"summary"`
-	Blocks   []blockDraftRequest `json:"blocks"`
-	Publish  bool                `json:"publish"`
+	ProjectID string              `json:"projectId"`
+	Title     string              `json:"title"`
+	Summary   string              `json:"summary"`
+	Blocks    []blockDraftRequest `json:"blocks"`
+	Publish   bool                `json:"publish"`
 }
 
 type blockDraftRequest struct {
@@ -103,7 +143,7 @@ func (h *Handler) createPlan(w http.ResponseWriter, r *http.Request) {
 	id, _ := identityFrom(r.Context())
 
 	created, err := h.plans.CreatePlan(r.Context(), app.CreatePlanInput{
-		SourceID:  body.SourceID,
+		ProjectID: body.ProjectID,
 		Title:     body.Title,
 		Summary:   body.Summary,
 		Blocks:    toBlockDrafts(body.Blocks),
@@ -133,7 +173,7 @@ func (h *Handler) getPlanMarkdown(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	sourceName, err := h.sourceName(ctx, p.SourceID)
+	projectName, err := h.projectName(ctx, p.ProjectID)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -141,7 +181,7 @@ func (h *Handler) getPlanMarkdown(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+markdownFilename(p)+"\"")
-	if _, err := io.WriteString(w, p.Markdown(sourceName)); err != nil {
+	if _, err := io.WriteString(w, p.Markdown(projectName)); err != nil {
 		slog.Error("writing markdown", "error", err)
 	}
 }
@@ -390,23 +430,23 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 		return
 	}
 
-	sourceName, err := h.sourceName(ctx, p.SourceID)
+	projectName, err := h.projectName(ctx, p.ProjectID)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toPlanResponse(p, sourceName, comments, changes, names))
+	writeJSON(w, http.StatusOK, toPlanResponse(p, projectName, comments, changes, names))
 }
 
-// sourceName falls back to the id when the source is gone, so a plan still renders.
-func (h *Handler) sourceName(ctx context.Context, sourceID string) (string, error) {
-	src, err := h.sources.Get(ctx, sourceID)
+// projectName falls back to the id when the project is gone, so a plan still renders.
+func (h *Handler) projectName(ctx context.Context, projectID string) (string, error) {
+	found, err := h.projects.Get(ctx, projectID)
 	switch {
 	case err == nil:
-		return src.Name, nil
-	case errors.Is(err, source.ErrNotFound):
-		return sourceID, nil
+		return found.Name, nil
+	case errors.Is(err, project.ErrNotFound):
+		return projectID, nil
 	default:
 		return "", err
 	}

@@ -28,11 +28,11 @@ func (p *Plan) ApplyDocument(doc *Document, mintID IDMinter, now time.Time) erro
 	}
 
 	draft := Draft{
-		SourceID: p.SourceID,
-		Title:    doc.Title,
-		Summary:  doc.Summary,
-		Language: doc.Language,
-		Blocks:   doc.Blocks,
+		ProjectID: p.ProjectID,
+		Title:     doc.Title,
+		Summary:   doc.Summary,
+		Language:  doc.Language,
+		Blocks:    doc.Blocks,
 	}
 	if err := draft.Validate(); err != nil {
 		return err

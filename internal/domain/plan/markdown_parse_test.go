@@ -10,12 +10,12 @@ import (
 func everyBlockPlan(t *testing.T) *Plan {
 	t.Helper()
 	return &Plan{
-		ID:       "p1",
-		SourceID: "src-1",
-		Title:    "Bloqueo parcial de balance",
-		Summary:  "El balance completo se congela ante una sospecha.\n\nQueremos congelar solo el importe en disputa.",
-		Language: "es",
-		Status:   StatusInReview,
+		ID:        "p1",
+		ProjectID: "src-1",
+		Title:     "Bloqueo parcial de balance",
+		Summary:   "El balance completo se congela ante una sospecha.\n\nQueremos congelar solo el importe en disputa.",
+		Language:  "es",
+		Status:    StatusInReview,
 		Blocks: []Block{
 			blockOf(t, "b01", BlockOpenQuestion, `{"questions":[{"q":"¿El merchant debe ver la retención?","options":["Sí","No"],"recommended":"No","chosen":["No"],"answer":"No, por ahora"},{"q":"¿Qué garantías necesita el payout?","options":["Idempotencia","Reintentos","Auditoría"],"multi":true,"chosen":["Idempotencia","Auditoría"]},{"q":"¿Algo más que aclarar?"}]}`),
 			blockOf(t, "b02", BlockCallout, `{"tone":"decision","title":"Una columna","text":"Escalar en accounts.\n\nSegundo párrafo del callout."}`),
@@ -92,7 +92,7 @@ func TestADiagramCaptionKeepsTheUnderscoresThatAreItsOwn(t *testing.T) {
 	// A caption is plain text, so the italics the renderer wraps it in are the only ones to peel
 	// off. Stripping every underscore at the edges rewrites a caption that ends in an identifier.
 	p := &Plan{
-		ID: "p1", SourceID: "src-1", Title: "Reintentos", Status: StatusDraft,
+		ID: "p1", ProjectID: "src-1", Title: "Reintentos", Status: StatusDraft,
 		Blocks: []Block{
 			blockOf(t, "b1", BlockDiagram, `{"source":"flowchart TD\n  A --> B","caption":"ordena por next_run_at_"}`),
 		},

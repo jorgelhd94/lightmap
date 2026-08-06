@@ -22,8 +22,8 @@ func documentOf(p *plan.Plan) *plan.Document {
 func (h *harness) planWithBlocks(t *testing.T) *plan.Plan {
 	t.Helper()
 	p, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
-		SourceID: h.sourceID,
-		Title:    "Rework the plan document",
+		ProjectID: h.sourceID,
+		Title:     "Rework the plan document",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Context"}`)},
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"one"}`)},

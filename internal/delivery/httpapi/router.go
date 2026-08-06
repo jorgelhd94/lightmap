@@ -30,7 +30,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			r.Use(cfg.Handler.identity)
 
 			r.Get("/me", cfg.Handler.me)
-			r.Get("/sources", cfg.Handler.listSources)
+			r.Get("/projects", cfg.Handler.listProjects)
+			r.Post("/projects", cfg.Handler.createProject)
+			r.Patch("/projects/{projectID}", cfg.Handler.updateProject)
+			r.Delete("/projects/{projectID}", cfg.Handler.deleteProject)
 
 			r.Route("/plans", func(r chi.Router) {
 				r.Get("/", cfg.Handler.listPlans)

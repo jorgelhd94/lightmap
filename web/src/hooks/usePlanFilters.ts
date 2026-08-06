@@ -19,15 +19,15 @@ export function usePlanFilters() {
   )
   const query = params.get('q') ?? ''
   const archived = params.get('archived') === 'true'
-  const source = params.get('source') ?? ''
+  const project = params.get('project') ?? ''
 
-  const setSource = useCallback(
+  const setProject = useCallback(
     (next: string) => {
       setParams(
         (current) => {
           const updated = new URLSearchParams(current)
-          if (next) updated.set('source', next)
-          else updated.delete('source')
+          if (next) updated.set('project', next)
+          else updated.delete('project')
           return updated
         },
         { replace: true },
@@ -77,21 +77,21 @@ export function usePlanFilters() {
     [statuses, setStatuses],
   )
 
-  return { statuses, query, archived, source, setStatuses, setQuery, setSource, toggleStatus }
+  return { statuses, query, archived, project, setStatuses, setQuery, setProject, toggleStatus }
 }
 
 export const ARCHIVED_HREF = '/plans?archived=true'
 
-/** The source survives every other navigation: it scopes the queue, it is not a filter within it. */
-export function planListHref(statuses: PlanStatus[], source = ''): string {
+/** The project survives every other navigation: it scopes the queue, it is not a filter within it. */
+export function planListHref(statuses: PlanStatus[], project = ''): string {
   const params = new URLSearchParams()
   if (statuses.length) params.set('status', statuses.join(','))
-  if (source) params.set('source', source)
+  if (project) params.set('project', project)
 
   const query = params.toString()
   return query ? `/plans?${query}` : '/plans'
 }
 
-export function archivedHref(source = ''): string {
-  return source ? `${ARCHIVED_HREF}&source=${source}` : ARCHIVED_HREF
+export function archivedHref(project = ''): string {
+  return project ? `${ARCHIVED_HREF}&project=${project}` : ARCHIVED_HREF
 }

@@ -9,20 +9,20 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 type harness struct {
 	svc      *PlanService
-	sources  *memSources
+	sources  *memProjects
 	sourceID string
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	clock := newClock()
-	sources := newMemSources()
-	src, err := source.New(source.NewParams{ID: "src-1", Kind: source.KindPlaceholder, Name: "payments", Now: clock.Now()})
+	sources := newMemProjects()
+	src, err := project.New(project.NewParams{ID: "src-1", Name: "payments", Now: clock.Now()})
 	if err != nil {
 		t.Fatalf("seeding source: %v", err)
 	}
@@ -39,8 +39,8 @@ func newHarness(t *testing.T) *harness {
 func (h *harness) createPublished(t *testing.T) *plan.Plan {
 	t.Helper()
 	p, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
-		SourceID: h.sourceID,
-		Title:    "Add idempotency to POST /payments",
+		ProjectID: h.sourceID,
+		Title:     "Add idempotency to POST /payments",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
 			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"Key TTL: 24h or configurable?"}]}`)},
@@ -139,9 +139,9 @@ func TestApprovedPlanIsFrozen(t *testing.T) {
 func TestCreatePlanRejectsUnknownSource(t *testing.T) {
 	h := newHarness(t)
 	_, err := h.svc.CreatePlan(context.Background(), CreatePlanInput{
-		SourceID: "src-404",
-		Title:    "Whatever",
-		Blocks:   []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Do it"}`)}},
+		ProjectID: "src-404",
+		Title:     "Whatever",
+		Blocks:    []plan.BlockDraft{{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"Do it"}`)}},
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
@@ -193,7 +193,7 @@ func TestMovePlanRefilesEvenWhenTheStatusIsFrozen(t *testing.T) {
 		t.Fatalf("approving: %v", err)
 	}
 
-	other, err := source.New(source.NewParams{ID: "src-2", Kind: source.KindPlaceholder, Name: "orders", Now: time.Now()})
+	other, err := project.New(project.NewParams{ID: "src-2", Name: "orders", Now: time.Now()})
 	if err != nil {
 		t.Fatalf("building source: %v", err)
 	}
@@ -205,16 +205,16 @@ func TestMovePlanRefilesEvenWhenTheStatusIsFrozen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("moving an approved plan must be allowed: %v", err)
 	}
-	if moved.SourceID != other.ID {
-		t.Fatalf("plan still filed under %q", moved.SourceID)
+	if moved.ProjectID != other.ID {
+		t.Fatalf("plan still filed under %q", moved.ProjectID)
 	}
 
 	reloaded, err := h.svc.GetPlan(ctx, p.ID)
 	if err != nil {
 		t.Fatalf("reloading: %v", err)
 	}
-	if reloaded.SourceID != other.ID {
-		t.Fatalf("the move was not persisted: %q", reloaded.SourceID)
+	if reloaded.ProjectID != other.ID {
+		t.Fatalf("the move was not persisted: %q", reloaded.ProjectID)
 	}
 }
 
@@ -281,8 +281,8 @@ func TestUpdatingPlanLevelBlocksIsRecordedAsAChange(t *testing.T) {
 	h := newHarness(t)
 
 	p, err := h.svc.CreatePlan(ctx, CreatePlanInput{
-		SourceID: h.sourceID,
-		Title:    "Freeze part of the balance",
+		ProjectID: h.sourceID,
+		Title:     "Freeze part of the balance",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockNote, Payload: json.RawMessage(`{"text":"the field is frozen_balance"}`)},
 			{Type: plan.BlockCallout, Payload: json.RawMessage(`{"tone":"warning","text":"concurrent payouts"}`)},

@@ -10,7 +10,7 @@ import {
   fetchCurrentUser,
   fetchPlan,
   fetchPlans,
-  fetchSources,
+  fetchProjects,
   publishPlan,
   resolveComment,
   savePlanDocument,
@@ -28,7 +28,7 @@ import type { Decision } from './types'
 export const queryKeys = {
   plans: (params: PlanListParams) => ['plans', params] as const,
   plan: (planId: string) => ['plan', planId] as const,
-  sources: ['sources'] as const,
+  projects: ['projects'] as const,
   me: ['me'] as const,
 }
 
@@ -47,8 +47,8 @@ export function usePlan(planId: string) {
   })
 }
 
-export function useSources() {
-  return useQuery({ queryKey: queryKeys.sources, queryFn: fetchSources })
+export function useProjects() {
+  return useQuery({ queryKey: queryKeys.projects, queryFn: fetchProjects })
 }
 
 export function useCurrentUser() {

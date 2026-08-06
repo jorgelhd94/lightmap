@@ -1,7 +1,7 @@
 import { Archive, Inbox, Layers, PanelLeftClose, Plug, Search } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
-import { usePlans, useSources } from '@/api/queries'
+import { usePlans, useProjects } from '@/api/queries'
 import type { PlanStatus } from '@/api/types'
 import { BrandMark } from '@/components/layout/BrandMark'
 import { NavItem } from '@/components/layout/NavItem'
@@ -26,16 +26,16 @@ interface SidebarNavProps {
 }
 
 export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavProps) {
-  const { source } = usePlanFilters()
-  const scope = source ? { source } : {}
+  const { project } = usePlanFilters()
+  const scope = project ? { project } : {}
   const { data: plans, isPending } = usePlans(scope)
   const { data: archived } = usePlans({ ...scope, archived: true })
   const { data: allPlans } = usePlans({})
-  const { data: sources } = useSources()
+  const { data: projects } = useProjects()
   const { pathname, search } = useLocation()
 
   const counts = countByStatus(plans)
-  const perSource = countBySource(allPlans)
+  const perProject = countByProject(allPlans)
   const inbox = NEEDS_REVIEW.reduce((total, status) => total + (counts[status] ?? 0), 0)
   const activeHref = `${pathname}${search}`
 
@@ -77,29 +77,29 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
       <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Main">
         <div className="space-y-0.5">
           <NavItem
-            to={planListHref(NEEDS_REVIEW, source)}
+            to={planListHref(NEEDS_REVIEW, project)}
             icon={Inbox}
             label="Review queue"
             count={inbox}
             countClassName={inbox > 0 ? 'bg-brand-soft text-brand-hi' : undefined}
-            active={activeHref === planListHref(NEEDS_REVIEW, source)}
+            active={activeHref === planListHref(NEEDS_REVIEW, project)}
             onNavigate={onNavigate}
           />
           <NavItem
-            to={planListHref([], source)}
+            to={planListHref([], project)}
             icon={Layers}
             label="All plans"
             count={plans?.length}
-            active={activeHref === planListHref([], source)}
+            active={activeHref === planListHref([], project)}
             onNavigate={onNavigate}
           />
           {archived && archived.length > 0 && (
             <NavItem
-              to={archivedHref(source)}
+              to={archivedHref(project)}
               icon={Archive}
               label="Archived"
               count={archived.length}
-              active={activeHref === archivedHref(source)}
+              active={activeHref === archivedHref(project)}
               onNavigate={onNavigate}
             />
           )}
@@ -112,7 +112,7 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
                 <Skeleton key={index} className="h-8 w-full rounded-md" />
               ))
             : STATUS_ORDER.filter((status) => (counts[status] ?? 0) > 0).map((status) => {
-                const href = planListHref([status], source)
+                const href = planListHref([status], project)
                 return (
                   <NavItem
                     key={status}
@@ -127,12 +127,12 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
               })}
         </div>
 
-        {sources && sources.length > 0 && (
+        {projects && projects.length > 0 && (
           <>
-            <SectionLabel>Sources</SectionLabel>
+            <SectionLabel>Projects</SectionLabel>
             <div className="space-y-0.5">
-              {sources.map((candidate) => {
-                const selected = candidate.id === source
+              {projects.map((candidate) => {
+                const selected = candidate.id === project
                 return (
                   <NavItem
                     key={candidate.id}
@@ -140,8 +140,8 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
                     to={planListHref([], selected ? '' : candidate.id)}
                     icon={Plug}
                     label={candidate.name}
-                    title={candidate.location || candidate.name}
-                    count={perSource[candidate.id]}
+                    title={candidate.repo || candidate.name}
+                    count={perProject[candidate.id]}
                     active={selected}
                     onNavigate={onNavigate}
                   />
@@ -159,10 +159,10 @@ export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavP
   )
 }
 
-function countBySource(plans?: { sourceId: string }[]): Record<string, number> {
+function countByProject(plans?: { projectId: string }[]): Record<string, number> {
   const counts: Record<string, number> = {}
   for (const plan of plans ?? []) {
-    counts[plan.sourceId] = (counts[plan.sourceId] ?? 0) + 1
+    counts[plan.projectId] = (counts[plan.projectId] ?? 0) + 1
   }
   return counts
 }

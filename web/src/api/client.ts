@@ -6,7 +6,7 @@ import type {
   PlanComment,
   PlanStatus,
   PlanSummary,
-  Source,
+  Project,
 } from './types'
 
 export class ApiError extends Error {
@@ -52,7 +52,7 @@ export function isNotFound(error: unknown): boolean {
 
 export interface PlanListParams {
   status?: PlanStatus[]
-  source?: string
+  project?: string
   q?: string
   archived?: boolean
 }
@@ -60,7 +60,7 @@ export interface PlanListParams {
 export function fetchPlans(params: PlanListParams = {}): Promise<PlanSummary[]> {
   const search = new URLSearchParams()
   if (params.status?.length) search.set('status', params.status.join(','))
-  if (params.source) search.set('source', params.source)
+  if (params.project) search.set("project", params.project)
   if (params.q) search.set('q', params.q)
   if (params.archived) search.set('archived', 'true')
 
@@ -72,8 +72,8 @@ export function fetchPlan(planId: string): Promise<Plan> {
   return request<Plan>(`/plans/${planId}`)
 }
 
-export function fetchSources(): Promise<Source[]> {
-  return request<Source[]>('/sources')
+export function fetchProjects(): Promise<Project[]> {
+  return request<Project[]>('/projects')
 }
 
 export function fetchCurrentUser(): Promise<CurrentUser> {

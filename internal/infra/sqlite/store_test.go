@@ -11,7 +11,7 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
@@ -30,11 +30,11 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 	ctx := context.Background()
 	now := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
 
-	src, err := source.New(source.NewParams{ID: "src-1", Kind: source.KindPlaceholder, Name: "payments", Now: now})
+	src, err := project.New(project.NewParams{ID: "src-1", Name: "payments", Now: now})
 	if err != nil {
 		t.Fatalf("building source: %v", err)
 	}
-	if err := NewSourceRepo(db).Create(ctx, src); err != nil {
+	if err := NewProjectRepo(db).Create(ctx, src); err != nil {
 		t.Fatalf("creating source: %v", err)
 	}
 
@@ -52,8 +52,8 @@ func seedPlan(t *testing.T, db *DB) (*plan.Plan, *PlanRepo) {
 		return "b-" + string(rune('0'+seq))
 	}
 	p, err := plan.NewPlan(plan.Draft{
-		SourceID: "src-1",
-		Title:    "Add idempotency to POST /payments",
+		ProjectID: "src-1",
+		Title:     "Add idempotency to POST /payments",
 		Blocks: []plan.BlockDraft{
 			{Type: plan.BlockHeading, Payload: json.RawMessage(`{"level":2,"text":"Idempotency middleware"}`)},
 			{Type: plan.BlockOpenQuestion, Payload: json.RawMessage(`{"questions":[{"q":"TTL?"}]}`)},
@@ -193,8 +193,8 @@ func TestListSummarizesRiskQuestionsAndFeedback(t *testing.T) {
 	}
 
 	got := summaries[0]
-	if got.SourceName != "payments" {
-		t.Errorf("source name = %q", got.SourceName)
+	if got.ProjectName != "payments" {
+		t.Errorf("source name = %q", got.ProjectName)
 	}
 	if got.CreatedByName != "Jorge" {
 		t.Errorf("author name = %q", got.CreatedByName)
@@ -301,10 +301,10 @@ func TestGetMissingPlanReportsNotFound(t *testing.T) {
 func TestForeignKeysAreEnforced(t *testing.T) {
 	db := openTestDB(t)
 	orphan := &plan.Plan{
-		ID: "p-orphan", SourceID: "does-not-exist", Title: "Orphan", Status: plan.StatusDraft,
+		ID: "p-orphan", ProjectID: "does-not-exist", Title: "Orphan", Status: plan.StatusDraft,
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	}
 	if err := NewPlanRepo(db).Create(context.Background(), orphan); err == nil {
-		t.Fatal("expected the foreign key on source_id to reject the insert")
+		t.Fatal("expected the foreign key on project_id to reject the insert")
 	}
 }

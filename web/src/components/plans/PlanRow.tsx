@@ -44,7 +44,7 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
           <span className="inline-flex items-center gap-1.5 text-ink-2">
             <GitBranch className="size-3.5 text-ink-3" aria-hidden />
-            {plan.sourceName}
+            {plan.projectName}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <LayoutList className="size-3.5" aria-hidden />

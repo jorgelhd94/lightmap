@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
-	"github.com/jorgelhd94/lightmap/internal/domain/source"
+	"github.com/jorgelhd94/lightmap/internal/domain/project"
 )
 
 type fixedClock struct {
@@ -82,7 +82,7 @@ func (r *memPlans) Delete(_ context.Context, id string) error {
 func (r *memPlans) List(_ context.Context, f PlanFilter) ([]PlanSummary, error) {
 	var out []PlanSummary
 	for _, p := range r.items {
-		if f.SourceID != "" && p.SourceID != f.SourceID {
+		if f.ProjectID != "" && p.ProjectID != f.ProjectID {
 			continue
 		}
 		if p.IsArchived() != f.Archived {
@@ -96,7 +96,7 @@ func (r *memPlans) List(_ context.Context, f PlanFilter) ([]PlanSummary, error) 
 		}
 		out = append(out, PlanSummary{
 			ID:         p.ID,
-			SourceID:   p.SourceID,
+			ProjectID:  p.ProjectID,
 			Title:      p.Title,
 			Status:     p.Status,
 			CreatedBy:  p.CreatedBy,
@@ -184,29 +184,46 @@ func (r *memComments) List(_ context.Context, f CommentFilter) ([]plan.Comment, 
 	return out, nil
 }
 
-type memSources struct {
-	items map[string]*source.Source
+type memProjects struct {
+	items map[string]*project.Project
 }
 
-func newMemSources() *memSources { return &memSources{items: map[string]*source.Source{}} }
+func newMemProjects() *memProjects { return &memProjects{items: map[string]*project.Project{}} }
 
-func (r *memSources) Create(_ context.Context, s *source.Source) error {
+func (r *memProjects) Create(_ context.Context, s *project.Project) error {
 	copied := *s
 	r.items[s.ID] = &copied
 	return nil
 }
 
-func (r *memSources) Get(_ context.Context, id string) (*source.Source, error) {
+func (r *memProjects) Get(_ context.Context, id string) (*project.Project, error) {
 	s, ok := r.items[id]
 	if !ok {
-		return nil, source.ErrNotFound
+		return nil, project.ErrNotFound
 	}
 	copied := *s
 	return &copied, nil
 }
 
-func (r *memSources) List(_ context.Context) ([]source.Source, error) {
-	out := make([]source.Source, 0, len(r.items))
+func (r *memProjects) Save(_ context.Context, p *project.Project) error {
+	if _, ok := r.items[p.ID]; !ok {
+		return project.ErrNotFound
+	}
+	copied := *p
+	r.items[p.ID] = &copied
+	return nil
+}
+
+func (r *memProjects) Delete(_ context.Context, id string) error {
+	if _, ok := r.items[id]; !ok {
+		return project.ErrNotFound
+	}
+	delete(r.items, id)
+	return nil
+}
+
+func (r *memProjects) List(_ context.Context) ([]project.Project, error) {
+	out := make([]project.Project, 0, len(r.items))
 	for _, s := range r.items {
 		out = append(out, *s)
 	}

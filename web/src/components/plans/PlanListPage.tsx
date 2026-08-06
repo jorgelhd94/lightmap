@@ -1,7 +1,7 @@
 import { Archive, Inbox, Plug, SquareTerminal, X } from 'lucide-react'
 import { useMemo } from 'react'
 
-import { usePlans, useSources } from '@/api/queries'
+import { usePlans, useProjects } from '@/api/queries'
 import type { PlanListParams } from '@/api/client'
 import type { PlanStatus, PlanSummary } from '@/api/types'
 import { EmptyState, ErrorState } from '@/components/common/States'
@@ -13,25 +13,25 @@ import { usePlanFilters } from '@/hooks/usePlanFilters'
 import { STATUS_META, STATUS_ORDER } from '@/lib/status'
 
 export function PlanListPage() {
-  const { statuses, query, archived, source, setStatuses, setQuery, setSource, toggleStatus } =
+  const { statuses, query, archived, project, setStatuses, setQuery, setProject, toggleStatus } =
     usePlanFilters()
-  const { data: sources } = useSources()
-  const scope = sources?.find((candidate) => candidate.id === source)
+  const { data: projects } = useProjects()
+  const scope = projects?.find((candidate) => candidate.id === project)
 
   const params = useMemo<PlanListParams>(
     () => ({
       ...(statuses.length ? { status: statuses } : {}),
       ...(query.trim() ? { q: query.trim() } : {}),
       ...(archived ? { archived: true } : {}),
-      ...(source ? { source } : {}),
+      ...(project ? { project } : {}),
     }),
-    [statuses, query, archived, source],
+    [statuses, query, archived, project],
   )
 
   const { data: plans, isPending, error } = usePlans(params)
   const { data: allPlans } = usePlans({
     ...(archived ? { archived: true } : {}),
-    ...(source ? { source } : {}),
+    ...(project ? { project } : {}),
   })
 
   const counts = useMemo(() => countByStatus(allPlans), [allPlans])
@@ -54,7 +54,7 @@ export function PlanListPage() {
           {scope && (
             <button
               type="button"
-              onClick={() => setSource('')}
+              onClick={() => setProject('')}
               className="group mt-3 inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plug className="size-3.5 text-ink-3" aria-hidden />
