@@ -70,6 +70,36 @@ func TestEditRejectsEmptyAndOversizedBodies(t *testing.T) {
 	}
 }
 
+// The reply is what an agent owes for closing feedback, and that is the agent's contract to keep,
+// not the model's: a reviewer withdrawing their own remark has nothing to report.
+func TestAResolveWithoutAReplyIsAllowedAndStillCloses(t *testing.T) {
+	c := comment(t, "Da igual, había leído mal")
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	if err := c.Resolve("", now); err != nil {
+		t.Fatalf("Resolve with no reply: %v", err)
+	}
+	if !c.Resolved || c.ResolvedAt == nil {
+		t.Errorf("resolved = %v, resolvedAt = %v, want a closed thread", c.Resolved, c.ResolvedAt)
+	}
+	if c.Reply != "" {
+		t.Errorf("reply = %q, want it left empty rather than invented", c.Reply)
+	}
+	if c.CanEdit() {
+		t.Error("CanEdit() = true: closing freezes the thread whether or not it was answered")
+	}
+}
+
+func TestResolvingTwiceIsRefused(t *testing.T) {
+	c := comment(t, "Cambiar esto")
+	if err := c.Resolve("Hecho", time.Now()); err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if err := c.Resolve("Otra vez", time.Now()); err == nil {
+		t.Error("expected the second Resolve to be refused")
+	}
+}
+
 // A reply answers the exact words it was written against, so a closed thread is frozen.
 func TestAResolvedCommentCanNoLongerBeEditedOrDeleted(t *testing.T) {
 	c := comment(t, "Cambiar esto")

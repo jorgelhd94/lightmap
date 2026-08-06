@@ -12,6 +12,8 @@ interface CommentComposerProps {
   submitLabel: string
   pending: boolean
   autoFocus?: boolean
+  /** Resolving may say nothing: withdrawing your own remark has nothing to report. */
+  allowEmpty?: boolean
   className?: string
   onSubmit: (body: string) => void
   onCancel?: () => void
@@ -23,6 +25,7 @@ export function CommentComposer({
   submitLabel,
   pending,
   autoFocus = true,
+  allowEmpty = false,
   className,
   onSubmit,
   onCancel,
@@ -34,7 +37,7 @@ export function CommentComposer({
     if (autoFocus) ref.current?.focus()
   }, [autoFocus])
 
-  const ready = body.trim() !== '' && !pending
+  const ready = (allowEmpty || body.trim() !== '') && !pending
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>

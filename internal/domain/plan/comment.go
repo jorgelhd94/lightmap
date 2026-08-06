@@ -61,14 +61,14 @@ func NewComment(p NewCommentParams) (*Comment, error) {
 	}, nil
 }
 
+// Resolve closes the thread, with or without an answer. Owing one is the agent's contract — it is
+// reporting what it changed — and the MCP tool holds it there; a reviewer withdrawing their own
+// remark has nothing to report and should not have to invent it.
 func (c *Comment) Resolve(reply string, now time.Time) error {
 	if c.Resolved {
 		return fmt.Errorf("comment %q is already resolved", c.ID)
 	}
 	reply = strings.TrimSpace(reply)
-	if reply == "" {
-		return newFieldError("reply", "must not be empty: resolving without an answer hides the feedback", nil)
-	}
 	if len(reply) > MaxCommentLen {
 		return newFieldError("reply", fmt.Sprintf("must be at most %d characters", MaxCommentLen), nil)
 	}

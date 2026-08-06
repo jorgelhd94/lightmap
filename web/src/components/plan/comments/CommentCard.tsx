@@ -91,7 +91,7 @@ export function CommentCard({
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setReplying(true)}>
                 <Check className="size-4" />
-                Answer and resolve
+                Resolve
               </DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={onDelete}>
                 <Trash2 className="size-4" />
@@ -127,13 +127,15 @@ export function CommentCard({
         </div>
       )}
 
-      {/* The domain refuses an empty reply, so resolving is answering — one action, not two. */}
+      {/* An answer is what an agent owes over MCP; a reviewer closing their own remark may say
+          nothing, so the box is offered and the button does not wait for it. */}
       {!comment.resolved &&
         (replying ? (
           <CommentComposer
             className="mt-3"
-            placeholder="What changed, or why it stays as it is…"
+            placeholder="What changed, or why it stays as it is — optional"
             submitLabel="Resolve"
+            allowEmpty
             pending={pending}
             onSubmit={onResolve}
             onCancel={() => setReplying(false)}
@@ -144,7 +146,7 @@ export function CommentCard({
             onClick={() => setReplying(true)}
             className="mt-3 text-2xs text-ink-3 transition-colors hover:text-ink-2"
           >
-            Answer and resolve…
+            Resolve…
           </button>
         ))}
 

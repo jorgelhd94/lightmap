@@ -297,8 +297,12 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "resolve_comment",
-		Description: "Close a review comment with the reply describing what you changed. Do this after fixing the plan, not before.",
+		Description: "Close a review comment with the reply describing what you changed. The reply is required here: closing feedback silently would let a plan look reviewed without anything having been fixed. Do this after fixing the plan, not before.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in resolveCommentInput) (*mcp.CallToolResult, any, error) {
+		// The domain lets a reviewer close their own remark unanswered; an agent owes the answer.
+		if strings.TrimSpace(in.Reply) == "" {
+			return nil, nil, fmt.Errorf("%w: reply must say what you changed", plan.ErrValidation)
+		}
 		resolved, err := s.plans.ResolveComment(ctx, in.CommentID, in.Reply)
 		if err != nil {
 			return nil, nil, err
