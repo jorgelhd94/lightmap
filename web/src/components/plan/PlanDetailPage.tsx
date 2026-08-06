@@ -85,7 +85,9 @@ function PlanView({ plan }: { plan: Plan }) {
   const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
   const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
   const touched = useMemo(() => changedBlockIds(plan.changes), [plan.changes])
-  const describe = (blockId: string) => labels[blockId] ?? 'a block that is gone'
+  // No block is not a missing block: the domain anchors a comment to one or to the plan itself.
+  const describe = (blockId: string) =>
+    blockId ? (labels[blockId] ?? 'a block that is gone') : 'the plan as a whole'
 
   // The marks are the API's answer, not the document's, so they are pushed in rather than derived.
   useEffect(() => {

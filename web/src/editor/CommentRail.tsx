@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 interface Anchor {
   blockId: string
   top: number
+  height: number
 }
 
 interface CommentRailProps {
@@ -40,7 +41,7 @@ export function CommentRail({ editor, counts, active, onPick }: CommentRailProps
   })
 
   const anchors = useAnchors(editor, ids)
-  const hovered = useHoveredBlock(editor)
+  const hovered = useHoveredBlock(editor, anchors)
   const host = editor.view.dom.parentElement
   if (!host) return null
 
@@ -96,7 +97,8 @@ function useAnchors(editor: Editor, ids: string): Anchor[] {
         const id = String(node.attrs?.blockId ?? '')
         const dom = id ? editor.view.nodeDOM(pos) : null
         if (dom instanceof HTMLElement) {
-          next.push({ blockId: id, top: dom.getBoundingClientRect().top - base.top })
+          const rect = dom.getBoundingClientRect()
+          next.push({ blockId: id, top: rect.top - base.top, height: rect.height })
         }
       })
       setAnchors(next)
@@ -112,8 +114,12 @@ function useAnchors(editor: Editor, ids: string): Anchor[] {
   return anchors
 }
 
-/** The top-level block under the pointer, which is the one its tab belongs to. */
-function useHoveredBlock(editor: Editor): string | null {
+/**
+ * The block under the pointer, decided by the rows already measured rather than by asking
+ * ProseMirror. `posAtCoords` answers with a position, and an atom — every block with a node view,
+ * which is most of them — has no position inside it to resolve, so it left them all unreachable.
+ */
+function useHoveredBlock(editor: Editor, anchors: Anchor[]): string | null {
   const [hovered, setHovered] = useState<string | null>(null)
 
   useEffect(() => {
@@ -121,11 +127,11 @@ function useHoveredBlock(editor: Editor): string | null {
     if (!host) return
 
     const onMove = (event: MouseEvent) => {
-      const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
-      if (!at) return setHovered(null)
-      const $pos = editor.state.doc.resolve(at.pos)
-      const block = $pos.depth > 0 ? $pos.node(1) : null
-      setHovered(String(block?.attrs?.blockId ?? '') || null)
+      // Read at every event: the box moves as the document scrolls under it.
+      const base = host.getBoundingClientRect()
+      const y = event.clientY - base.top
+      const at = anchors.find((row) => y >= row.top && y < row.top + row.height)
+      setHovered(at?.blockId ?? null)
     }
 
     const onLeave = () => setHovered(null)
@@ -135,7 +141,7 @@ function useHoveredBlock(editor: Editor): string | null {
       host.removeEventListener('mousemove', onMove)
       host.removeEventListener('mouseleave', onLeave)
     }
-  }, [editor])
+  }, [editor, anchors])
 
   return hovered
 }
