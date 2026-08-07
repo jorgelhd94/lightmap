@@ -76,7 +76,7 @@ export function ApiContractBlock({ payload }: { payload: ApiContractPayload }) {
 
   return (
     <section className="my-3.5 rounded-lg border border-line bg-sunken">
-      <header className="flex items-center gap-2.5 px-4 py-3">
+      <header className="flex items-start gap-2.5 px-4 py-3">
         <button
           type="button"
           aria-label={open ? 'Collapse endpoint' : 'Expand endpoint'}
@@ -86,11 +86,19 @@ export function ApiContractBlock({ payload }: { payload: ApiContractPayload }) {
           {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
         </button>
 
-        <span className={cn(PILL, 'px-2 py-1', methodTone(payload.method))}>{payload.method}</span>
-        <span className="shrink-0 font-mono text-doc font-semibold text-ink">{payload.route}</span>
-        {payload.status && <span className={cn(PILL, statusTone(payload.status))}>{payload.status}</span>}
-        <span className="min-w-0 flex-1 truncate text-doc text-ink-3">{payload.summary}</span>
-        {payload.auth && <Lock className="size-3.5 shrink-0 text-ink-3" aria-label="Requires auth" />}
+        <span className={cn(PILL, 'shrink-0 px-2 py-1', methodTone(payload.method))}>{payload.method}</span>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {/* Real routes run long, and the tail is what identifies them — so it wraps rather than
+              truncating, which would spend the ellipsis on the only distinguishing part. */}
+          <span className="font-mono text-doc font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+            {payload.route}
+          </span>
+          {payload.summary && <span className="text-doc text-ink-3">{payload.summary}</span>}
+        </div>
+
+        {payload.status && <span className={cn(PILL, 'shrink-0', statusTone(payload.status))}>{payload.status}</span>}
+        {payload.auth && <Lock className="mt-1 size-3.5 shrink-0 text-ink-3" aria-label="Requires auth" />}
       </header>
 
       {open && (
