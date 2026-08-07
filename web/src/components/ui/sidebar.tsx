@@ -139,7 +139,7 @@ function SidebarProvider({
             } as React.CSSProperties
           }
           className={cn(
-            "group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar",
+            "group/sidebar-wrapper flex h-svh w-full has-data-[variant=inset]:bg-sidebar",
             className
           )}
           {...props}
@@ -362,7 +362,10 @@ function SidebarSeparator({
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn("mx-2 w-auto bg-sidebar-border", className)}
+      // The width has to be overridden at the same variant as the base, or twMerge keeps both and
+      // data-[orientation=horizontal]:w-full wins on specificity — 100% plus mx-2 is 16px of
+      // horizontal scrollbar across the whole navigation.
+      className={cn("mx-2 data-[orientation=horizontal]:w-auto bg-sidebar-border", className)}
       {...props}
     />
   )
