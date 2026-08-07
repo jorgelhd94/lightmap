@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react'
 
 import type { DiagramPayload } from '@/api/types'
 import { Highlighted } from '@/editor/highlight'
+import { DiagramView } from '@/editor/blocks/DiagramView'
 import { mermaidTheme } from '@/editor/mermaidTheme'
 
 let started: Promise<typeof import('mermaid').default> | null = null
@@ -70,7 +71,8 @@ export function DiagramBlock({ payload }: { payload: DiagramPayload }) {
   }
 
   return (
-    <figure className="my-3.5 overflow-hidden rounded-lg border border-line bg-sunken">
+    <figure className="group/diagram relative my-3.5 overflow-hidden rounded-lg border border-line bg-sunken">
+      {svg && <DiagramView svg={svg} caption={payload.caption} />}
       <div
         className="lm-diagram flex justify-center overflow-x-auto px-4 py-5"
         // Mermaid returns SVG it has already sanitised under securityLevel: strict.

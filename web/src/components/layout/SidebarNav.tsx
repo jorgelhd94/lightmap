@@ -1,152 +1,207 @@
-import { Archive, Inbox, Layers, PanelLeftClose, Search } from 'lucide-react'
+import { Archive, ChevronRight, FolderGit2, Inbox, Layers, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
-import { usePlans } from '@/api/queries'
+import { usePlans, useProjects } from '@/api/queries'
 import type { PlanStatus } from '@/api/types'
 import { BrandMark } from '@/components/layout/BrandMark'
-import { NavItem } from '@/components/layout/NavItem'
-import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
-import { ProjectDialog } from '@/components/projects/ProjectDialog'
+import { Mark, ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
 import { UserMenu } from '@/components/layout/UserMenu'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ProjectDialog } from '@/components/projects/ProjectDialog'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+  SidebarSeparator,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { archivedHref, planListHref, usePlanFilters } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
 
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <p className="px-2.5 pb-1 pt-4 text-2xs font-medium uppercase tracking-wider text-ink-3/80">
-      {children}
-    </p>
-  )
-}
-
-interface SidebarNavProps {
-  onOpenSearch: () => void
-  onNavigate?: () => void
-  onCollapse?: () => void
-}
-
-export function SidebarNav({ onOpenSearch, onNavigate, onCollapse }: SidebarNavProps) {
+export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { project } = usePlanFilters()
   const scope = project ? { project } : {}
-  const { data: plans, isPending } = usePlans(scope)
+  const { data: plans } = usePlans(scope)
   const { data: archived } = usePlans({ ...scope, archived: true })
   const { data: allPlans } = usePlans({})
+  const { data: projects } = useProjects()
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const { isMobile, setOpenMobile } = useSidebar()
+
   const [creating, setCreating] = useState(false)
 
   const counts = countByStatus(plans)
   const perProject = countByProject(allPlans)
   const inbox = NEEDS_REVIEW.reduce((total, status) => total + (counts[status] ?? 0), 0)
-  const activeHref = `${pathname}${search}`
+  const here = `${pathname}${search}`
+
+  const go = (href: string) => {
+    navigate(href)
+    if (isMobile) setOpenMobile(false)
+  }
+
+  // Open when you are already inside a status, so the tree reflects where you are.
+  const inStatus = STATUS_ORDER.some((status) => here === planListHref([status], project))
+  const hasStatuses = STATUS_ORDER.some((status) => (counts[status] ?? 0) > 0)
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-2 pl-4 pr-2">
-        <BrandMark className="min-w-0 flex-1" />
-        {onCollapse && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onCollapse}
-                className="shrink-0 rounded-md p-1.5 text-ink-3 transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="gap-2">
+        <div className="flex h-8 items-center px-2 group-data-[collapsible=icon]:hidden">
+          <BrandMark className="min-w-0 flex-1" />
+        </div>
+        <ProjectSwitcher current={project} counts={perProject} onCreate={() => setCreating(true)} />
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Review</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Search plans · ⌘K" onClick={onOpenSearch}>
+                <Search />
+                <span>Search plans</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Review queue"
+                isActive={here === planListHref(NEEDS_REVIEW, project)}
+                onClick={() => go(planListHref(NEEDS_REVIEW, project))}
               >
-                <PanelLeftClose className="size-4" />
-                <span className="sr-only">Hide navigation</span>
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">Hide navigation · ⌘B</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
+                <Inbox />
+                <span>Review queue</span>
+              </SidebarMenuButton>
+              {inbox > 0 && <SidebarMenuBadge className="text-brand-hi">{inbox}</SidebarMenuBadge>}
+            </SidebarMenuItem>
 
-      <div className="px-2 pb-1">
-        <ProjectSwitcher
-          current={project}
-          counts={perProject}
-          onNavigate={onNavigate}
-          onCreate={() => setCreating(true)}
-        />
-      </div>
+            {/* The statuses hang under All plans because they are the same list, narrowed. */}
+            <Collapsible asChild defaultOpen={inStatus} className="group/collapsible">
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="All plans"
+                  isActive={here === planListHref([], project)}
+                  onClick={() => go(planListHref([], project))}
+                >
+                  <Layers />
+                  <span>All plans</span>
+                </SidebarMenuButton>
 
-      <div className="px-2.5 pb-2">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          className="flex h-8 w-full items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-sm text-ink-3 transition-colors hover:border-line-strong hover:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Search className="size-3.5 shrink-0" />
-          <span className="flex-1 text-left">Search plans</span>
-          <kbd className="rounded border border-line bg-raised px-1 font-sans text-2xs text-ink-3">
-            ⌘K
-          </kbd>
-        </button>
-      </div>
+                {hasStatuses && (
+                  <>
+                    <CollapsibleTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Show the statuses"
+                        className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-md text-ink-3 transition-transform hover:bg-sidebar-accent hover:text-ink group-data-[collapsible=icon]:hidden group-data-[state=open]/collapsible:rotate-90"
+                      >
+                        <ChevronRight className="size-3.5" />
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub>
+                        {STATUS_ORDER.filter((status) => (counts[status] ?? 0) > 0).map((status) => {
+                          const href = planListHref([status], project)
+                          return (
+                            <SidebarMenuSubItem key={status}>
+                              <SidebarMenuSubButton asChild isActive={here === href}>
+                                <button type="button" onClick={() => go(href)}>
+                                  <span
+                                    aria-hidden
+                                    className={`size-1.5 shrink-0 rounded-full ${STATUS_META[status].dot}`}
+                                  />
+                                  <span className="flex-1 truncate">{STATUS_META[status].label}</span>
+                                  <span className="text-2xs text-ink-3">{counts[status]}</span>
+                                </button>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          )
+                        })}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </>
+                )}
+              </SidebarMenuItem>
+            </Collapsible>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4" aria-label="Main">
-        <div className="space-y-0.5">
-          <NavItem
-            to={planListHref(NEEDS_REVIEW, project)}
-            icon={Inbox}
-            label="Review queue"
-            count={inbox}
-            countClassName={inbox > 0 ? 'bg-brand-soft text-brand-hi' : undefined}
-            active={activeHref === planListHref(NEEDS_REVIEW, project)}
-            onNavigate={onNavigate}
-          />
-          <NavItem
-            to={planListHref([], project)}
-            icon={Layers}
-            label="All plans"
-            count={plans?.length}
-            active={activeHref === planListHref([], project)}
-            onNavigate={onNavigate}
-          />
-          {archived && archived.length > 0 && (
-            <NavItem
-              to={archivedHref(project)}
-              icon={Archive}
-              label="Archived"
-              count={archived.length}
-              active={activeHref === archivedHref(project)}
-              onNavigate={onNavigate}
-            />
-          )}
-        </div>
+            {archived && archived.length > 0 && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Archived"
+                  isActive={here === archivedHref(project)}
+                  onClick={() => go(archivedHref(project))}
+                >
+                  <Archive />
+                  <span>Archived</span>
+                </SidebarMenuButton>
+                <SidebarMenuBadge>{archived.length}</SidebarMenuBadge>
+              </SidebarMenuItem>
+            )}
+          </SidebarMenu>
+        </SidebarGroup>
 
-        <SectionLabel>Status</SectionLabel>
-        <div className="space-y-0.5">
-          {isPending
-            ? Array.from({ length: 4 }, (_, index) => (
-                <Skeleton key={index} className="h-8 w-full rounded-md" />
-              ))
-            : STATUS_ORDER.filter((status) => (counts[status] ?? 0) > 0).map((status) => {
-                const href = planListHref([status], project)
-                return (
-                  <NavItem
-                    key={status}
-                    to={href}
-                    icon={STATUS_META[status].icon}
-                    label={STATUS_META[status].label}
-                    count={counts[status]}
-                    active={activeHref === href}
-                    onNavigate={onNavigate}
-                  />
-                )
-              })}
-        </div>
+        <SidebarSeparator />
 
-      </nav>
+        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+          <SidebarGroupLabel>Projects</SidebarGroupLabel>
+          <SidebarMenu>
+            {projects?.slice(0, 5).map((candidate) => (
+              <SidebarMenuItem key={candidate.id}>
+                <SidebarMenuButton
+                  isActive={candidate.id === project}
+                  title={candidate.repo || candidate.name}
+                  onClick={() => go(planListHref([], candidate.id))}
+                >
+                  <Mark name={candidate.name} lit={candidate.id === project} />
+                  <span>{candidate.name}</span>
+                </SidebarMenuButton>
+                {perProject[candidate.id] ? (
+                  <SidebarMenuBadge>{perProject[candidate.id]}</SidebarMenuBadge>
+                ) : null}
+              </SidebarMenuItem>
+            ))}
 
-      <div className="shrink-0 border-t border-line px-2.5 py-2">
+            <SidebarMenuItem>
+              <SidebarMenuButton className="text-ink-3" onClick={() => setCreating(true)}>
+                <Plus />
+                <span>New project</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className="text-ink-3"
+                isActive={pathname === '/projects'}
+                onClick={() => go('/projects')}
+              >
+                <FolderGit2 />
+                <span>Manage projects</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter>
         <UserMenu />
-      </div>
+      </SidebarFooter>
 
+      <SidebarRail />
       <ProjectDialog open={creating} onOpenChange={setCreating} />
-    </div>
+    </Sidebar>
   )
 }
 

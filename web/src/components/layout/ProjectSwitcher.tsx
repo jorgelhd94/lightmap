@@ -2,7 +2,6 @@ import { Check, ChevronsUpDown, Layers, Plus, Settings2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import { useProjects } from '@/api/queries'
-import type { Project } from '@/api/types'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { planListHref } from '@/hooks/usePlanFilters'
 import { cn } from '@/lib/utils'
 
@@ -18,108 +18,116 @@ interface ProjectSwitcherProps {
   /** Empty means every project at once, which the queue is still useful across. */
   current: string
   counts: Record<string, number>
-  onNavigate?: () => void
   onCreate: () => void
 }
 
 /**
- * The scope everything below it is read in. A project is not a filter among the others any more —
- * it is the frame — so it sits above the navigation rather than at the bottom of it.
+ * The scope everything below it is read in. A project is not a filter among the others — it is the
+ * frame — so it sits above the navigation rather than at the bottom of it, and carries its
+ * repository as the second line, which is the thing that tells two checkouts apart.
  */
-export function ProjectSwitcher({ current, counts, onNavigate, onCreate }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ current, counts, onCreate }: ProjectSwitcherProps) {
   const navigate = useNavigate()
   const { data: projects } = useProjects()
+  const { isMobile, setOpenMobile } = useSidebar()
 
   const selected = projects?.find((p) => p.id === current)
-  const label = selected?.name ?? 'All projects'
+  const name = selected?.name ?? 'All projects'
+  const subtitle = selected?.repo || `${projects?.length ?? 0} projects`
 
   const go = (projectId: string) => {
     navigate(planListHref([], projectId))
-    onNavigate?.()
+    if (isMobile) setOpenMobile(false)
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span
-          aria-hidden
-          className="grid size-5 shrink-0 place-items-center rounded bg-brand text-2xs font-semibold text-white"
-        >
-          {label.slice(0, 1).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{label}</span>
-        <ChevronsUpDown className="size-3.5 shrink-0 text-ink-3" />
-      </DropdownMenuTrigger>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              size="lg"
+              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            >
+              <Mark name={name} className="size-8 rounded-lg text-sm" />
+              <div className="grid flex-1 text-left leading-tight">
+                <span className="truncate text-sm font-semibold text-ink">{name}</span>
+                <span className="truncate font-mono text-2xs text-ink-3">{subtitle}</span>
+              </div>
+              <ChevronsUpDown className="ml-auto size-4 text-ink-3" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuItem onSelect={() => go('')}>
-          <Layers className="size-4" />
-          <span className="flex-1">All projects</span>
-          {current === '' && <Check className="size-3.5 text-brand-hi" />}
-        </DropdownMenuItem>
+          <DropdownMenuContent
+            align="start"
+            side={isMobile ? 'bottom' : 'right'}
+            sideOffset={4}
+            className="w-64"
+          >
+            <DropdownMenuItem onSelect={() => go('')}>
+              <Layers className="size-4" />
+              <span className="flex-1">All projects</span>
+              {current === '' && <Check className="size-3.5 text-brand-hi" />}
+            </DropdownMenuItem>
 
-        {projects && projects.length > 0 && (
-          <>
+            {projects && projects.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-2xs uppercase tracking-wider text-ink-3">
+                  Projects
+                </DropdownMenuLabel>
+                {projects.map((candidate) => (
+                  <DropdownMenuItem key={candidate.id} onSelect={() => go(candidate.id)} className="gap-2">
+                    <Mark name={candidate.name} lit={candidate.id === current} />
+                    <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
+                    <span className="shrink-0 text-2xs text-ink-3">{counts[candidate.id] || ''}</span>
+                    {candidate.id === current && <Check className="size-3.5 shrink-0 text-brand-hi" />}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-2xs uppercase tracking-wider text-ink-3">
-              Projects
-            </DropdownMenuLabel>
-            {projects.map((candidate) => (
-              <Row
-                key={candidate.id}
-                project={candidate}
-                count={counts[candidate.id] ?? 0}
-                selected={candidate.id === current}
-                onSelect={() => go(candidate.id)}
-              />
-            ))}
-          </>
-        )}
-
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onCreate}>
-          <Plus className="size-4" />
-          New project…
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            navigate('/projects')
-            onNavigate?.()
-          }}
-        >
-          <Settings2 className="size-4" />
-          Manage projects
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <DropdownMenuItem onSelect={onCreate}>
+              <Plus className="size-4" />
+              New project…
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                navigate('/projects')
+                if (isMobile) setOpenMobile(false)
+              }}
+            >
+              <Settings2 className="size-4" />
+              Manage projects
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
   )
 }
 
-function Row({
-  project,
-  count,
-  selected,
-  onSelect,
+/** The project's initial, which is what identifies it once the sidebar collapses to icons. */
+export function Mark({
+  name,
+  lit = true,
+  className,
 }: {
-  project: Project
-  count: number
-  selected: boolean
-  onSelect: () => void
+  name: string
+  lit?: boolean
+  className?: string
 }) {
   return (
-    <DropdownMenuItem onSelect={onSelect} className="gap-2">
-      <span
-        aria-hidden
-        className={cn(
-          'grid size-5 shrink-0 place-items-center rounded text-2xs font-semibold',
-          selected ? 'bg-brand text-white' : 'bg-raised text-ink-2',
-        )}
-      >
-        {project.name.slice(0, 1).toUpperCase()}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{project.name}</span>
-      <span className="shrink-0 text-2xs text-ink-3">{count || ''}</span>
-      {selected && <Check className="size-3.5 shrink-0 text-brand-hi" />}
-    </DropdownMenuItem>
+    <span
+      aria-hidden
+      className={cn(
+        'grid size-5 shrink-0 place-items-center rounded text-2xs font-semibold',
+        lit ? 'bg-brand text-white' : 'bg-raised text-ink-2',
+        className,
+      )}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
   )
 }

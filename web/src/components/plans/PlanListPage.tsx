@@ -9,6 +9,7 @@ import { PlanFilters } from '@/components/plans/PlanFilters'
 import { PlanListSkeleton } from '@/components/plans/PlanListSkeleton'
 import { PlanRow } from '@/components/plans/PlanRow'
 import { QueueStats } from '@/components/plans/QueueStats'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { usePlanFilters } from '@/hooks/usePlanFilters'
 import { STATUS_META, STATUS_ORDER } from '@/lib/status'
 
@@ -39,7 +40,10 @@ export function PlanListPage() {
   const filtered = statuses.length > 0 || query.trim().length > 0
 
   return (
-    <div className="relative h-full overflow-y-auto">
+    <div className="relative flex h-full flex-col">
+      <PageHeader crumbs={[{ label: archived ? "Archived" : "Plans" }]} />
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="app-glow border-b border-line">
         <div className="mx-auto w-full max-w-5xl px-6 pb-8 pt-12">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
@@ -128,6 +132,7 @@ export function PlanListPage() {
             </div>
           </section>
         ))}
+      </div>
       </div>
     </div>
   )

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useDeleteProject, usePlans, useProjects } from '@/api/queries'
 import type { Project } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { ProjectDialog } from '@/components/projects/ProjectDialog'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,20 +29,25 @@ export function ProjectsPage() {
   const counts = countByProject(plans)
 
   return (
-    <div className="h-full overflow-y-auto bg-canvas">
-      <div className="mx-auto max-w-3xl px-6 py-10">
-        <header className="mb-8 flex items-start gap-4">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold text-ink">Projects</h1>
-            <p className="mt-1 text-sm text-ink-2">
-              Plans are filed under a project. Give one the repository it lives in and the agent
-              recognises it on its own.
-            </p>
-          </div>
-          <Button onClick={() => setCreating(true)}>
+    <div className="flex h-full flex-col bg-canvas">
+      <PageHeader
+        crumbs={[{ label: "Plans", to: "/plans" }, { label: "Projects" }]}
+        actions={
+          <Button size="sm" onClick={() => setCreating(true)}>
             <Plus className="size-4" />
             New project
           </Button>
+        }
+      />
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-3xl px-6 py-10">
+        <header className="mb-8">
+          <h1 className="text-2xl font-semibold text-ink">Projects</h1>
+          <p className="mt-1 text-sm text-ink-2">
+            Plans are filed under a project. Give one the repository it lives in and the agent
+            recognises it on its own.
+          </p>
         </header>
 
         {isPending && <Spinner label="Loading projects" />}
@@ -128,6 +134,7 @@ export function ProjectsPage() {
             </article>
           ))}
         </div>
+      </div>
       </div>
 
       <ProjectDialog open={creating} onOpenChange={setCreating} />

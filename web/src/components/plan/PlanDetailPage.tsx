@@ -6,7 +6,7 @@ import { isNotFound } from '@/api/client'
 import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
-import { BackToPlans } from '@/components/plan/BackToPlans'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
 import { PlanBrief } from '@/components/plan/PlanBrief'
 import { BlockThread } from '@/components/plan/comments/BlockThread'
@@ -26,6 +26,7 @@ interface PlanFrameProps {
   aside?: ReactNode
   toolbar?: ReactNode
   panel?: ReactNode
+  title?: string
   lang?: string
 }
 
@@ -34,19 +35,18 @@ interface PlanFrameProps {
  * column keeps its measure whatever the viewport does; the aside takes the space beside it and
  * takes none at all when it has nothing to show.
  */
-function PlanFrame({ children, aside, toolbar, panel, lang }: PlanFrameProps) {
+function PlanFrame({ children, aside, toolbar, panel, title, lang }: PlanFrameProps) {
   return (
     // The panel is its own column with its own scroll, so reading the thread never moves the plan.
     <div className="flex h-full bg-canvas">
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        {/* Sticky, so a decision is one click away from anywhere in a long plan. Blurred rather
-            than filled: the row still reads as the page's, not as a chrome bar bolted on top. */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 bg-canvas/80 px-6 backdrop-blur">
-          <BackToPlans />
-          {toolbar}
-        </header>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Sticky, so a decision is one click away from anywhere in a long plan. */}
+        <PageHeader
+          crumbs={[{ label: 'Plans', to: '/plans' }, { label: title ?? 'Plan' }]}
+          actions={toolbar}
+        />
 
-        <div className="flex w-full justify-center gap-10 px-6">
+        <div className="flex min-h-0 w-full flex-1 justify-center gap-10 overflow-y-auto px-6">
           <article className="w-full min-w-0 max-w-doc pb-32 pt-4" lang={lang}>
             {children}
           </article>
@@ -132,6 +132,7 @@ function PlanView({ plan }: { plan: Plan }) {
   return (
     <PlanFrame
       lang={plan.language}
+      title={plan.title}
       toolbar={
         <PlanToolbar
           plan={plan}
