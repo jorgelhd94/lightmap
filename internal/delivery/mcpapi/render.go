@@ -43,6 +43,7 @@ func renderPlan(p *plan.Plan, src *project.Project, comments []plan.Comment, nam
 	if len(unresolved) > 0 {
 		b.WriteString("read it with get_plan_feedback\n")
 	}
+	b.WriteString(renderWarnings(p.Lint()))
 	b.WriteString(nextStepHint(p.Status))
 	return b.String()
 }
@@ -360,6 +361,21 @@ func humanizeSince(t, now time.Time) string {
 	default:
 		return fmt.Sprintf("%d d ago", int(d.Hours()/24))
 	}
+}
+
+// The plan was accepted; this is what would make it hard to review. Named "readability" rather
+// than "errors" so an agent does not treat a valid plan as a failed call and retry it.
+func renderWarnings(warnings []plan.Warning) string {
+	if len(warnings) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\nreadability (%d, the plan was saved):\n", len(warnings))
+	for _, w := range warnings {
+		fmt.Fprintf(&b, "  %s\n", w)
+	}
+	b.WriteString("fix these with update_plan_blocks before handing the URL over.\n")
+	return b.String()
 }
 
 func renderProjectList(items []project.Project) string {

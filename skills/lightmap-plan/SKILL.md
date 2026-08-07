@@ -96,10 +96,28 @@ asymmetry is the whole design: saying more is allowed, saying it as paragraphs i
 | `title` | One line naming the change | 200 characters |
 | `summary` | 2–3 sentences: the problem, then the outcome | 500 characters |
 | `heading` text | A label, not a sentence | 80 characters |
-| `note`, `quote`, `list_item`, `callout`, `open_question` text | A short paragraph at most | 900 characters |
+| `note`, `quote`, `list_item` text | A short paragraph at most | 900 characters |
+| `callout` text | **One line.** Not a highlighted paragraph | 280 characters |
+| `open_question` `q` | The decision itself; its context is in the blocks above | 200 characters |
 
 Do not write to the limit. The limit is where `create_plan` starts refusing you, not a target —
 a plan that hits every ceiling is exactly the wall of text nobody reads.
+
+**The server also answers with what it did not refuse.** `create_plan` and `update_plan_blocks`
+return a `readability` list beside the saved plan: a sentence over 30 words, more than two
+`danger` callouts, more than three prose blocks in a row. The plan is saved either way — these
+are not errors and must not be retried as if they were — but fix them with `update_plan_blocks`
+before you hand the URL over. They are the difference between a plan that gets read and one that
+gets skimmed.
+
+Two more the server cannot check for you:
+
+- **`danger` is for what loses money, auth or data.** Scope you cut is `warning`; the direction
+  you committed to is `decision`. Past two dangers the reader stops seeing any of them.
+- **A precise number needs evidence beside it.** "the 16 call sites are unaffected" cannot be
+  checked from the plan and invites the question it meant to close — either list them in a block
+  or drop the count. A number you measured, like "1019 errors before and 1019 after", is the
+  opposite and deserves its own line.
 
 Three rules that do most of the compressing:
 

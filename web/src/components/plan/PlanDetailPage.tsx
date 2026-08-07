@@ -8,6 +8,7 @@ import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { BackToPlans } from '@/components/plan/BackToPlans'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
+import { PlanBrief } from '@/components/plan/PlanBrief'
 import { BlockThread } from '@/components/plan/comments/BlockThread'
 import { CommentsPanel, openCountsByBlock } from '@/components/plan/comments/CommentsPanel'
 import { useCommentActions } from '@/components/plan/comments/useCommentActions'
@@ -173,6 +174,14 @@ function PlanView({ plan }: { plan: Plan }) {
         maxLength={500}
         className="mt-3 text-[1.0625rem] leading-[1.7] text-ink-2"
         onSave={(summary) => save({ summary })}
+      />
+
+      <PlanBrief
+        blocks={plan.blocks}
+        onJumpToQuestions={() => {
+          const first = plan.blocks.find((block) => block.type === 'open_question')
+          if (first) jumpTo(first.id)
+        }}
       />
 
       <hr className="my-8 border-line" />

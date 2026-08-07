@@ -57,6 +57,43 @@ func TestProseBlocksAreBudgetedAndPointAtStructure(t *testing.T) {
 	}
 }
 
+// A callout is the one line they must not miss. At the note's budget it becomes a highlighted
+// paragraph, which is the thing it exists to avoid, so its own budget is much tighter.
+func TestACalloutIsALineNotAHighlightedParagraph(t *testing.T) {
+	paragraph, _ := json.Marshal(map[string]string{"tone": "danger", "text": strings.Repeat("a", MaxCalloutLen+1)})
+	if _, err := ValidateBlockPayload(BlockCallout, paragraph); err == nil {
+		t.Fatal("a callout over its budget must be rejected")
+	}
+
+	line, _ := json.Marshal(map[string]string{"tone": "danger", "text": strings.Repeat("a", MaxCalloutLen)})
+	if _, err := ValidateBlockPayload(BlockCallout, line); err != nil {
+		t.Fatalf("a callout inside its budget must pass: %v", err)
+	}
+
+	// A note of the same length is fine: the note is where the paragraph belongs.
+	note, _ := json.Marshal(map[string]string{"text": strings.Repeat("a", MaxCalloutLen+1)})
+	if _, err := ValidateBlockPayload(BlockNote, note); err != nil {
+		t.Fatalf("the same text as a note must pass: %v", err)
+	}
+}
+
+// The context for a question lives in the blocks above it; the question is the decision itself.
+func TestAQuestionIsTheDecisionNotItsContext(t *testing.T) {
+	long, _ := json.Marshal(map[string]any{
+		"questions": []map[string]any{{"q": strings.Repeat("a", MaxQuestionLen+1)}},
+	})
+	if _, err := ValidateBlockPayload(BlockOpenQuestion, long); err == nil {
+		t.Fatal("a question over its budget must be rejected")
+	}
+
+	ok, _ := json.Marshal(map[string]any{
+		"questions": []map[string]any{{"q": strings.Repeat("a", MaxQuestionLen)}},
+	})
+	if _, err := ValidateBlockPayload(BlockOpenQuestion, ok); err != nil {
+		t.Fatalf("a question inside its budget must pass: %v", err)
+	}
+}
+
 // The budget has to push prose towards structure, so structure itself cannot be budgeted.
 func TestStructuredBlocksAreNotBudgeted(t *testing.T) {
 	long := strings.Repeat("x := 1\n", 200)

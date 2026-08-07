@@ -128,6 +128,10 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
   // Enter splits a block, and both halves briefly claim the same id until the save answers.
   const claimed = new Set<string>()
 
+  // Go drops these on the way out, so sending them back makes an untouched document look edited.
+  const omitEmpty = (payload: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== '' && value !== false && value !== 0))
+
   const push = (id: string, type: BlockType, payload: unknown) => {
     const fresh = !id || claimed.has(id)
     if (!fresh) claimed.add(id)
@@ -141,12 +145,12 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
       for (const row of listRows(node)) {
         const text = toMarkdown(row.content).trim()
         if (!text) continue
-        push(row.blockId, 'list_item', {
+        push(row.blockId, 'list_item', omitEmpty({
           marker: row.marker,
           text,
           checked: row.checked,
           indent: Math.min(row.indent, MAX_INDENT),
-        })
+        }))
       }
       continue
     }
@@ -165,11 +169,11 @@ export function toWire(plan: Plan, doc: JSONContent, revision: number): PlanDocu
         push(id, 'quote', { text: proseOf(node) })
         break
       case 'callout':
-        push(id, 'callout', {
+        push(id, 'callout', omitEmpty({
           tone: String(node.attrs?.tone ?? 'info'),
           title: String(node.attrs?.title ?? '').trim(),
           text: proseOf(node),
-        })
+        }))
         break
       case 'heading':
         push(id, 'heading', { level: inRange(node.attrs?.level), text: toMarkdown(node.content).trim() })

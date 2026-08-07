@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { ApiError } from '@/api/client'
+import { ApiError, type PlanDocumentBody } from '@/api/client'
 import { useSavePlanDocument } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { toWire } from '@/editor/document'
@@ -34,8 +34,17 @@ export function useDocumentSave(plan: Plan, editor: () => Editor | null) {
     pending.current = null
     if (!doc) return
 
+    // ProseMirror normalises the document as it parses it, so simply opening a plan produces an
+    // update. Sending it would bump the revision and re-validate blocks nobody touched, which
+    // turns reading a plan into a write that can fail.
+    const body = toWire(latest.current, doc, documentRevision.current)
+    if (!changesAnything(body, latest.current)) {
+      setState('idle')
+      return
+    }
+
     setState('saving')
-    save.mutate(toWire(latest.current, doc, documentRevision.current), {
+    save.mutate(body, {
       onSuccess: (saved) => {
         documentRevision.current = saved.revision
         const instance = editor()
@@ -72,4 +81,17 @@ export function useDocumentSave(plan: Plan, editor: () => Editor | null) {
   )
 
   return { state, onChange }
+}
+
+/** Compares what would go on the wire against what came off it: same ids, types and payloads. */
+function changesAnything(body: PlanDocumentBody, plan: Plan): boolean {
+  if (body.blocks.length !== plan.blocks.length) return true
+  return body.blocks.some((block, i) => {
+    const was = plan.blocks[i]
+    return (
+      block.id !== was?.id ||
+      block.type !== was.type ||
+      JSON.stringify(block.payload) !== JSON.stringify(was.payload)
+    )
+  })
 }

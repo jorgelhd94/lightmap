@@ -47,10 +47,16 @@ function Field({ field }: { field: DataModelField }) {
   )
 }
 
+/**
+ * A compact table is read at a glance; a wide one is reference the reviewer scrolls past. Past
+ * this it opens on request, and the header still says the name and how many fields there are.
+ */
+const ALWAYS_OPEN_UP_TO = 6
+
 /** One entity: its fields, its keys, and what it points at. */
 export function DataModelBlock({ payload }: { payload: DataModelPayload }) {
-  const [open, setOpen] = useState(true)
   const fields = payload.fields ?? []
+  const [open, setOpen] = useState(fields.length <= ALWAYS_OPEN_UP_TO)
   const relations = payload.relations ?? []
   const lit = useFocusedEntity() === payload.name.trim().toLowerCase()
 

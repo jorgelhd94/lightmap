@@ -51,7 +51,13 @@ const (
 	MaxTextLen = 4000
 
 	// A reviewer scans rather than reads, so prose carries a budget and structure does not.
-	MaxProseLen    = 900
+	MaxProseLen = 900
+	// A callout is the one line they must not miss. Given the note's budget it becomes a
+	// highlighted paragraph, which is the thing it exists to avoid.
+	MaxCalloutLen = 280
+	// The context for a question is in the blocks above it; this is the decision itself.
+	MaxQuestionLen = 200
+
 	MaxSourceLen   = 20000
 	MaxFields      = 100
 	MaxTreeEntries = 200
@@ -214,7 +220,7 @@ type fileTreePayload struct {
 // names it in the error, so a malformed set says which of its questions is wrong.
 func normalizeQuestion(q *question, at string) error {
 	q.Question = strings.TrimSpace(q.Question)
-	if err := requireProse(at+".q", q.Question); err != nil {
+	if err := requireProse(at+".q", q.Question, MaxQuestionLen); err != nil {
 		return err
 	}
 
@@ -355,7 +361,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		}
 		p.Title = strings.TrimSpace(p.Title)
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireProse("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text, MaxCalloutLen); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -366,7 +372,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, err
 		}
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireProse("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text, MaxProseLen); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -377,7 +383,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, err
 		}
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireProse("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text, MaxProseLen); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -402,7 +408,7 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 			return nil, newFieldError("indent", fmt.Sprintf("must be between 0 and %d", MaxListIndent), nil)
 		}
 		p.Text = strings.TrimSpace(p.Text)
-		if err := requireProse("text", p.Text); err != nil {
+		if err := requireProse("text", p.Text, MaxProseLen); err != nil {
 			return nil, err
 		}
 		return encodePayload(p)
@@ -600,15 +606,16 @@ func encodePayload[T any](p T) (json.RawMessage, error) {
 }
 
 // requireProse budgets the fields a reviewer reads as sentences. Code, diffs and schemas are
-// exempt on purpose: saying more has to mean saying it in a form that can be scanned.
-func requireProse(field, value string) error {
+// exempt on purpose: saying more has to mean saying it in a form that can be scanned. The budget
+// is a parameter because a callout and a question are read differently from a paragraph.
+func requireProse(field, value string, budget int) error {
 	if err := requireText(field, value); err != nil {
 		return err
 	}
-	if len(value) > MaxProseLen {
+	if len(value) > budget {
 		return newFieldError(field, fmt.Sprintf(
 			"must be at most %d characters and this is %d; move the detail into a diagram, data_model, api_contract, code or diff block, which are not capped",
-			MaxProseLen, len(value)), nil)
+			budget, len(value)), nil)
 	}
 	return nil
 }

@@ -101,19 +101,38 @@ function Row({ branch, depth }: { branch: Branch; depth: number }) {
   )
 }
 
+/**
+ * A short tree is the shape of the change at a glance; a long one is a page of reference the
+ * reviewer scrolls past to reach the argument. Past this it opens on request.
+ */
+const ALWAYS_OPEN_UP_TO = 8
+
 /** Where the change lands, as a shape rather than a list. */
 export function FileTreeBlock({ payload }: { payload: FileTreePayload }) {
   const entries = payload.entries ?? []
   const files = entries.filter((entry) => entry.kind !== 'dir')
   const tally = (change: FileChange) => files.filter((entry) => entry.change === change).length
 
+  const [open, setOpen] = useState(files.length <= ALWAYS_OPEN_UP_TO)
+
   return (
     <section className="my-3.5 overflow-hidden rounded-lg border border-line bg-sunken">
-      <header className="flex items-center justify-between border-b border-line px-3 py-2">
-        <span className="text-2xs text-ink-3">
+      <header className="flex items-center justify-between border-b border-line px-1 py-1">
+        <button
+          type="button"
+          aria-label={open ? 'Collapse the file tree' : 'Expand the file tree'}
+          onClick={() => setOpen((was) => !was)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-2xs text-ink-3 transition-colors hover:text-ink-2"
+        >
+          {open ? (
+            <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+          ) : (
+            <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+          )}
           {files.length} {files.length === 1 ? 'file' : 'files'}
-        </span>
-        <span className="flex items-center gap-2 font-mono text-2xs">
+          {!open && payload.root && <span className="truncate font-mono">· {payload.root}</span>}
+        </button>
+        <span className="flex shrink-0 items-center gap-2 px-2 font-mono text-2xs">
           {(['add', 'modify', 'delete'] as FileChange[]).map((change) =>
             tally(change) > 0 ? (
               <span key={change} className={CHANGE[change].name}>
@@ -125,11 +144,13 @@ export function FileTreeBlock({ payload }: { payload: FileTreePayload }) {
         </span>
       </header>
 
-      <div className="py-1.5">
-        {toTree(entries, payload.root ?? '').map((branch) => (
-          <Row key={branch.path} branch={branch} depth={0} />
-        ))}
-      </div>
+      {open && (
+        <div className="py-1.5">
+          {toTree(entries, payload.root ?? '').map((branch) => (
+            <Row key={branch.path} branch={branch} depth={0} />
+          ))}
+        </div>
+      )}
     </section>
   )
 }
