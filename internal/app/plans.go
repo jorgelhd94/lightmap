@@ -427,7 +427,7 @@ func (s *PlanService) resolveProject(ctx context.Context, id string) (*project.P
 	src, err := s.sources.Get(ctx, id)
 	if err != nil {
 		if errors.Is(err, project.ErrNotFound) {
-			return nil, notFound("source", id)
+			return nil, notFound("project", id)
 		}
 		return nil, err
 	}

@@ -1,11 +1,10 @@
-import { Archive, ChevronRight, FolderGit2, Inbox, Layers, Plus, Search } from 'lucide-react'
+import { Archive, ChevronRight, Inbox, Layers, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { usePlans, useProjects } from '@/api/queries'
+import { usePlans } from '@/api/queries'
 import type { PlanStatus } from '@/api/types'
-import { BrandMark } from '@/components/layout/BrandMark'
-import { Mark, ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
+import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { ProjectDialog } from '@/components/projects/ProjectDialog'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -24,7 +23,6 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar'
 import { archivedHref, planListHref, usePlanFilters } from '@/hooks/usePlanFilters'
@@ -36,7 +34,6 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { data: plans } = usePlans(scope)
   const { data: archived } = usePlans({ ...scope, archived: true })
   const { data: allPlans } = usePlans({})
-  const { data: projects } = useProjects()
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { isMobile, setOpenMobile } = useSidebar()
@@ -59,10 +56,7 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="gap-2">
-        <div className="flex h-8 items-center px-2 group-data-[collapsible=icon]:hidden">
-          <BrandMark className="min-w-0 flex-1" />
-        </div>
+      <SidebarHeader>
         <ProjectSwitcher current={project} counts={perProject} onCreate={() => setCreating(true)} />
       </SidebarHeader>
 
@@ -154,45 +148,6 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
           </SidebarMenu>
         </SidebarGroup>
 
-        <SidebarSeparator />
-
-        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel>Projects</SidebarGroupLabel>
-          <SidebarMenu>
-            {projects?.slice(0, 5).map((candidate) => (
-              <SidebarMenuItem key={candidate.id}>
-                <SidebarMenuButton
-                  isActive={candidate.id === project}
-                  title={candidate.repo || candidate.name}
-                  onClick={() => go(planListHref([], candidate.id))}
-                >
-                  <Mark name={candidate.name} lit={candidate.id === project} />
-                  <span>{candidate.name}</span>
-                </SidebarMenuButton>
-                {perProject[candidate.id] ? (
-                  <SidebarMenuBadge>{perProject[candidate.id]}</SidebarMenuBadge>
-                ) : null}
-              </SidebarMenuItem>
-            ))}
-
-            <SidebarMenuItem>
-              <SidebarMenuButton className="text-ink-3" onClick={() => setCreating(true)}>
-                <Plus />
-                <span>New project</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                className="text-ink-3"
-                isActive={pathname === '/projects'}
-                onClick={() => go('/projects')}
-              >
-                <FolderGit2 />
-                <span>Manage projects</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>

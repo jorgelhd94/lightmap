@@ -93,7 +93,7 @@ func (h *Handler) deleteProject(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listPlans(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	filter := app.PlanFilter{
-		ProjectID: query.Get("source"),
+		ProjectID: query.Get("project"),
 		Query:     query.Get("q"),
 		Archived:  query.Get("archived") == "true",
 		Limit:     atoiOr(query.Get("limit"), 50),
