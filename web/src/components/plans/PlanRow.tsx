@@ -1,4 +1,4 @@
-import { CircleHelp, GitBranch, LayoutList, MessageSquare } from 'lucide-react'
+import { CircleHelp, LayoutList, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
@@ -41,11 +41,8 @@ export function PlanRow({ plan }: { plan: PlanSummary }) {
           <StatusBadge status={plan.status} compact />
         </div>
 
+        {/* No project here: the whole list is one project, so every row would repeat the same word. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-          <span className="inline-flex items-center gap-1.5 text-ink-2">
-            <GitBranch className="size-3.5 text-ink-3" aria-hidden />
-            {plan.projectName}
-          </span>
           <span className="inline-flex items-center gap-1.5">
             <LayoutList className="size-3.5" aria-hidden />
             {plan.blockCount} block{plan.blockCount === 1 ? '' : 's'}

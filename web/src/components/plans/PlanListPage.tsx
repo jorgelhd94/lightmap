@@ -1,4 +1,4 @@
-import { Archive, Inbox, Plug, SquareTerminal, X } from 'lucide-react'
+import { Archive, Inbox, SquareTerminal } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { usePlans, useProjects } from '@/api/queries'
@@ -10,12 +10,13 @@ import { PlanListSkeleton } from '@/components/plans/PlanListSkeleton'
 import { PlanRow } from '@/components/plans/PlanRow'
 import { QueueStats } from '@/components/plans/QueueStats'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { usePlanFilters } from '@/hooks/usePlanFilters'
 import { STATUS_META, STATUS_ORDER } from '@/lib/status'
 
 export function PlanListPage() {
-  const { statuses, query, archived, project, setStatuses, setQuery, setProject, toggleStatus } =
-    usePlanFilters()
+  const { statuses, query, archived, setStatuses, setQuery, toggleStatus } = usePlanFilters()
+  const project = useCurrentProject()
   const { data: projects } = useProjects()
   const scope = projects?.find((candidate) => candidate.id === project)
 
@@ -44,32 +45,6 @@ export function PlanListPage() {
       <PageHeader crumbs={[{ label: archived ? "Archived" : "Plans" }]} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="app-glow border-b border-line">
-        <div className="mx-auto w-full max-w-5xl px-6 pb-8 pt-12">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {archived ? 'Archived' : 'Plans'}
-          </h1>
-          <p className="mt-1.5 text-sm text-ink-2">
-            {archived
-              ? 'Out of circulation and hidden from the agent. Restore one to bring it back, or delete it for good.'
-              : 'Review what the agent intends to do before it writes any code.'}
-          </p>
-
-          {scope && (
-            <button
-              type="button"
-              onClick={() => setProject('')}
-              className="group mt-3 inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Plug className="size-3.5 text-ink-3" aria-hidden />
-              {scope.name}
-              <X className="size-3.5 text-ink-3 group-hover:text-ink" aria-hidden />
-              <span className="sr-only">Show every project</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       <div className="mx-auto w-full max-w-5xl space-y-6 px-6 pb-16 pt-6">
         {!archived && allPlans && allPlans.length > 0 && <QueueStats plans={allPlans} />}
 
@@ -95,7 +70,7 @@ export function PlanListPage() {
 
         {plans && plans.length === 0 && !filtered && (
           <EmptyState
-            icon={archived ? Archive : scope ? Plug : SquareTerminal}
+            icon={archived ? Archive : SquareTerminal}
             title={
               archived
                 ? scope
@@ -108,9 +83,7 @@ export function PlanListPage() {
             hint={
               archived
                 ? 'Archiving a plan puts it here, out of the list and out of the agent’s reach.'
-                : scope
-                  ? `You are looking at ${scope.name} only. Clear the project chip above to see every plan.`
-                  : 'Plans appear here the moment an agent calls create_plan over MCP.'
+                : 'Plans appear here the moment an agent calls create_plan over MCP.'
             }
           />
         )}

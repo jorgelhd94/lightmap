@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Layers, Plus, Settings2 } from 'lucide-react'
+import { Check, ChevronsUpDown, Plus, Settings2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import { useProjects } from '@/api/queries'
@@ -15,7 +15,7 @@ import { planListHref } from '@/hooks/usePlanFilters'
 import { cn } from '@/lib/utils'
 
 interface ProjectSwitcherProps {
-  /** Empty means every project at once, which the queue is still useful across. */
+  /** Empty only until the first project exists — a plan always belongs to one. */
   current: string
   counts: Record<string, number>
   onCreate: () => void
@@ -32,8 +32,8 @@ export function ProjectSwitcher({ current, counts, onCreate }: ProjectSwitcherPr
   const { isMobile, setOpenMobile } = useSidebar()
 
   const selected = projects?.find((p) => p.id === current)
-  const name = selected?.name ?? 'All projects'
-  const subtitle = selected?.repo || `${projects?.length ?? 0} projects`
+  const name = selected?.name ?? (projects?.length === 0 ? 'No project yet' : '…')
+  const subtitle = selected?.repo || 'no repository'
 
   const go = (projectId: string) => {
     navigate(planListHref([], projectId))
@@ -64,15 +64,8 @@ export function ProjectSwitcher({ current, counts, onCreate }: ProjectSwitcherPr
             sideOffset={4}
             className="w-64"
           >
-            <DropdownMenuItem onSelect={() => go('')}>
-              <Layers className="size-4" />
-              <span className="flex-1">All projects</span>
-              {current === '' && <Check className="size-3.5 text-brand-hi" />}
-            </DropdownMenuItem>
-
             {projects && projects.length > 0 && (
               <>
-                <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-2xs uppercase tracking-wider text-ink-3">
                   Projects
                 </DropdownMenuLabel>

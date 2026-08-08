@@ -11,6 +11,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -22,7 +23,8 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate()
-  const { data: plans } = usePlans({})
+  const project = useCurrentProject()
+  const { data: plans } = usePlans(project ? { project } : {})
 
   const go = (to: string) => {
     onOpenChange(false)
@@ -42,11 +44,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         <CommandEmpty>Nothing matches that.</CommandEmpty>
 
         <CommandGroup heading="Go to">
-          <CommandItem value="review queue inbox" onSelect={() => go(planListHref(NEEDS_REVIEW))}>
+          <CommandItem value="review queue inbox" onSelect={() => go(planListHref(NEEDS_REVIEW, project))}>
             <Inbox className="text-ink-3" />
             Review queue
           </CommandItem>
-          <CommandItem value="all plans" onSelect={() => go('/plans')}>
+          <CommandItem value="all plans" onSelect={() => go(planListHref([], project))}>
             <Layers className="text-ink-3" />
             All plans
           </CommandItem>
@@ -82,7 +84,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <CommandItem
                 key={status}
                 value={`status ${meta.label}`}
-                onSelect={() => go(planListHref([status]))}
+                onSelect={() => go(planListHref([status], project))}
               >
                 <meta.icon className="text-ink-3" />
                 {meta.label}

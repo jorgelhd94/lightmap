@@ -2,6 +2,7 @@ import { CircleHelp, Inbox, MessageSquare, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { PlanSummary } from '@/api/types'
+import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,7 @@ function Tile({ icon: Icon, value, label, accent, to }: TileProps) {
 }
 
 export function QueueStats({ plans }: { plans: PlanSummary[] }) {
+  const project = useCurrentProject()
   const awaiting = plans.filter((plan) => NEEDS_REVIEW.includes(plan.status)).length
   const questions = plans.reduce((total, plan) => total + plan.openQuestions, 0)
   const comments = plans.reduce((total, plan) => total + plan.unresolvedComments, 0)
@@ -55,7 +57,7 @@ export function QueueStats({ plans }: { plans: PlanSummary[] }) {
         value={awaiting}
         label="Awaiting your review"
         accent="border-brand/30 bg-brand-soft text-brand-hi"
-        to={planListHref(NEEDS_REVIEW)}
+        to={planListHref(NEEDS_REVIEW, project)}
       />
       <Tile
         icon={CircleHelp}

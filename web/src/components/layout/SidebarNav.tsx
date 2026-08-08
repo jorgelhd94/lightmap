@@ -25,11 +25,12 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { archivedHref, planListHref, usePlanFilters } from '@/hooks/usePlanFilters'
+import { useCurrentProject } from '@/hooks/useCurrentProject'
+import { archivedHref, planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
 
 export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
-  const { project } = usePlanFilters()
+  const project = useCurrentProject()
   const scope = project ? { project } : {}
   const { data: plans } = usePlans(scope)
   const { data: archived } = usePlans({ ...scope, archived: true })
