@@ -114,6 +114,29 @@ func TestStructuredBlocksAreNotBudgeted(t *testing.T) {
 	}
 }
 
+// A budget counted in bytes is a different budget in every language, and plan prose is written in
+// the reviewer's. "retención" costs 10 in Spanish and 9 in the error message that reports it.
+func TestBudgetsCountCharactersNotBytes(t *testing.T) {
+	accented := strings.Repeat("ó", MaxCalloutLen)
+	callout, _ := json.Marshal(map[string]string{"tone": "info", "text": accented})
+	if _, err := ValidateBlockPayload(BlockCallout, callout); err != nil {
+		t.Fatalf("a callout of exactly the budget in accented prose must pass: %v", err)
+	}
+
+	heading, _ := json.Marshal(map[string]any{"level": 2, "text": strings.Repeat("ñ", MaxHeadingLen)})
+	if _, err := ValidateBlockPayload(BlockHeading, heading); err != nil {
+		t.Fatalf("a heading of exactly the budget in accented prose must pass: %v", err)
+	}
+
+	d := draftWith(func(d *Draft) {
+		d.Title = strings.Repeat("á", MaxTitleLen)
+		d.Summary = strings.Repeat("é", MaxSummaryLn)
+	})
+	if err := d.Validate(); err != nil {
+		t.Fatalf("a title and summary of exactly the budget in accented prose must pass: %v", err)
+	}
+}
+
 func TestAPlanInsideTheBudgetPasses(t *testing.T) {
 	d := draftWith(func(d *Draft) {
 		d.Summary = "SEON scores in the wrong currency. Send the converted amount instead."

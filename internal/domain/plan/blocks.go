@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 type BlockType string
@@ -340,10 +341,10 @@ func ValidateBlockPayload(kind BlockType, raw json.RawMessage) (json.RawMessage,
 		switch {
 		case p.Text == "":
 			return nil, newFieldError("text", "must not be empty", nil)
-		case len(p.Text) > MaxHeadingLen:
+		case utf8.RuneCountInString(p.Text) > MaxHeadingLen:
 			return nil, newFieldError("text", fmt.Sprintf(
 				"must be at most %d characters and this is %d; a heading is a label, not a sentence",
-				MaxHeadingLen, len(p.Text)), nil)
+				MaxHeadingLen, utf8.RuneCountInString(p.Text)), nil)
 		}
 		return encodePayload(p)
 
@@ -612,10 +613,11 @@ func requireProse(field, value string, budget int) error {
 	if err := requireText(field, value); err != nil {
 		return err
 	}
-	if len(value) > budget {
+	// Runes, not bytes: plan prose is in the reviewer's language, and an accent must not cost double.
+	if n := utf8.RuneCountInString(value); n > budget {
 		return newFieldError(field, fmt.Sprintf(
 			"must be at most %d characters and this is %d; move the detail into a diagram, data_model, api_contract, code or diff block, which are not capped",
-			budget, len(value)), nil)
+			budget, n), nil)
 	}
 	return nil
 }

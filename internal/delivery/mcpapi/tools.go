@@ -177,15 +177,24 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 			"callout to make one decision or warning impossible to miss. " +
 			"Put every unresolved decision in an open_question block, with options and the one you recommend; the UI collects them " +
 			"all into a single Open questions section, so never scatter asks into the chat instead.\n\n" +
-			"Four rules the server checks and reports back on, because they are what decides whether a plan gets read:\n" +
+			"Rules the server checks and reports back on, because they are what decides whether a plan gets read:\n" +
 			"- A callout is one line, budgeted far tighter than a note. Keep `danger` for what loses money, auth or data and " +
 			"use `warning` for scope you cut — past two dangers the reader stops seeing any of them.\n" +
 			"- Keep sentences under 30 words. Past that a reviewer takes in less than half of one.\n" +
+			"- Keep a block under six sentences. Past that it is a section, and a section wants a heading of its own.\n" +
+			"- One list_item is one sentence. A second sentence belongs to its own item or to the note beside the list.\n" +
+			"- Bold is a pointer at the one phrase they must not miss. Two in a block cancel each other, and a document " +
+			"where most blocks carry one is pointing at itself — keep it under half of them.\n" +
 			"- Never stack more than three prose blocks in a row. Put a diagram, data_model, code, diff or file_tree between " +
 			"them; a wall of text is skimmed, and the structured blocks are what the eye lands on.\n" +
 			"- A precise number needs evidence beside it. \"the 16 call sites are unaffected\" is unverifiable from the plan " +
 			"and invites the question it was meant to close: either list them in a block or write it without the count. " +
 			"A number you measured — \"1019 errors before and 1019 after\" — is the opposite, and worth its own line.\n\n" +
+			"Write it the way you would say it to a colleague standing next to you. What gives an agent-written plan away is " +
+			"not its length, it is the register: verbless fragments used as punchlines (\"Hence the gate.\", \"No flags.\"), " +
+			"three-part lists where two would do (\"no X, no Y and no Z\"), and the grand equation that restates the paragraph " +
+			"it closes (\"the permission is the feature flag\"). Say the thing plainly once and move on; the reviewer is reading " +
+			"to decide, not to be persuaded.\n\n" +
 			"Inline markdown — bold, italic, strike, `code` and links — renders in the text of note, heading, quote, " +
 			"list_item and callout blocks, and nowhere else. The plan summary and every field of a structured block " +
 			"(an api_contract summary, a data_model note, an open_question, a file_tree note, a diagram caption) are " +

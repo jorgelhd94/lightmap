@@ -16,6 +16,12 @@ const (
 	MaxDangerCallouts = 2
 	// Prose with no structure between it is what makes a reviewer skim instead of read.
 	MaxProseRun = 3
+	// Past this a paragraph is a section, and a section wants a heading and a block of its own.
+	MaxParagraphSentences = 6
+	// Emphasis is a pointer. When most blocks carry one, it points at the whole document.
+	MaxEmphasisShare = 0.5
+	// Below this there is no habit to report, only a short plan that happens to use bold.
+	MinEmphasisSample = 4
 )
 
 // Warning is advice the agent can act on, not an error. It names the block so a fix is one call.
@@ -37,7 +43,10 @@ func (w Warning) String() string {
 func (p *Plan) Lint() []Warning {
 	var out []Warning
 	out = append(out, longSentences(p)...)
+	out = append(out, denseParagraphs(p)...)
+	out = append(out, compoundItems(p)...)
 	out = append(out, dangerInflation(p)...)
+	out = append(out, emphasisInflation(p)...)
 	out = append(out, proseRuns(p)...)
 	return out
 }
@@ -92,6 +101,58 @@ func longSentences(p *Plan) []Warning {
 	return out
 }
 
+// Sentences the way a reader counts them, with identifiers folded away first so a path or a
+// version number is not mistaken for a full stop.
+func sentencesIn(text string) []string {
+	var out []string
+	for _, s := range sentenceEnd.Split(inlineCode.ReplaceAllString(text, "X"), -1) {
+		if strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func denseParagraphs(p *Plan) []Warning {
+	var out []Warning
+	for _, block := range p.Blocks {
+		if block.Type != BlockNote && block.Type != BlockQuote {
+			continue
+		}
+		for _, text := range proseOf(block) {
+			if n := len(sentencesIn(text)); n > MaxParagraphSentences {
+				out = append(out, Warning{
+					BlockID: block.ID,
+					Rule:    "dense_paragraph",
+					Message: fmt.Sprintf(
+						"%d sentences in one block; past %d it is a section, so split it or give the second half a heading of its own",
+						n, MaxParagraphSentences),
+				})
+			}
+		}
+	}
+	return out
+}
+
+func compoundItems(p *Plan) []Warning {
+	var out []Warning
+	for _, block := range p.Blocks {
+		if block.Type != BlockListItem {
+			continue
+		}
+		for _, text := range proseOf(block) {
+			if len(sentencesIn(text)) > 1 {
+				out = append(out, Warning{
+					BlockID: block.ID,
+					Rule:    "compound_item",
+					Message: "an item carrying more than one sentence; a bullet is one thing, so split it or move the second half into the note beside the list",
+				})
+			}
+		}
+	}
+	return out
+}
+
 func dangerInflation(p *Plan) []Warning {
 	var dangers []string
 	for _, block := range p.Blocks {
@@ -108,6 +169,50 @@ func dangerInflation(p *Plan) []Warning {
 			"%d danger callouts (%s); if everything is red nothing is, so keep danger for what loses money, auth or data and drop the rest to warning",
 			len(dangers), strings.Join(dangers, ", ")),
 	}}
+}
+
+var emphasised = regexp.MustCompile(`\*\*[^*\n]+\*\*`)
+
+// The same argument as dangerInflation one level down. Emphasis is a pointer, and a document where
+// most blocks carry one is pointing at itself — the reader stops seeing bold as meaning anything.
+func emphasisInflation(p *Plan) []Warning {
+	var out []Warning
+	prose, marked := 0, 0
+
+	for _, block := range p.Blocks {
+		texts := proseOf(block)
+		if len(texts) == 0 || block.Type == BlockOpenQuestion {
+			continue
+		}
+		prose++
+
+		runs := 0
+		for _, text := range texts {
+			runs += len(emphasised.FindAllString(inlineCode.ReplaceAllString(text, "X"), -1))
+		}
+		if runs > 0 {
+			marked++
+		}
+		if runs > 1 {
+			out = append(out, Warning{
+				BlockID: block.ID,
+				Rule:    "emphasis_inflation",
+				Message: fmt.Sprintf(
+					"%d emphasised runs in one block; bold marks the one phrase they must not miss, and a second one cancels the first",
+					runs),
+			})
+		}
+	}
+
+	if prose >= MinEmphasisSample && float64(marked) > float64(prose)*MaxEmphasisShare {
+		out = append(out, Warning{
+			Rule: "emphasis_inflation",
+			Message: fmt.Sprintf(
+				"%d of %d prose blocks use bold; when most of them do it stops pointing at anything, so keep it for the phrases a reviewer must not miss",
+				marked, prose),
+		})
+	}
+	return out
 }
 
 // A heading, a divider or any structured block breaks the run: they are what the eye lands on.

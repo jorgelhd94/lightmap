@@ -104,11 +104,19 @@ Do not write to the limit. The limit is where `create_plan` starts refusing you,
 a plan that hits every ceiling is exactly the wall of text nobody reads.
 
 **The server also answers with what it did not refuse.** `create_plan` and `update_plan_blocks`
-return a `readability` list beside the saved plan: a sentence over 30 words, more than two
-`danger` callouts, more than three prose blocks in a row. The plan is saved either way — these
-are not errors and must not be retried as if they were — but fix them with `update_plan_blocks`
-before you hand the URL over. They are the difference between a plan that gets read and one that
-gets skimmed.
+return a `readability` list beside the saved plan. The plan is saved either way — these are not
+errors and must not be retried as if they were — but fix them with `update_plan_blocks` before
+you hand the URL over. They are the difference between a plan that gets read and one that gets
+skimmed.
+
+| Rule | Fires on |
+|---|---|
+| `long_sentence` | a sentence over 30 words |
+| `dense_paragraph` | a `note` or `quote` over six sentences — that is a section, not a paragraph |
+| `compound_item` | a `list_item` with more than one sentence |
+| `danger_inflation` | more than two `danger` callouts |
+| `emphasis_inflation` | two bold runs in one block, or bold in more than half the prose blocks |
+| `prose_run` | more than three prose blocks in a row |
 
 Two more the server cannot check for you:
 
@@ -127,6 +135,42 @@ Three rules that do most of the compressing:
    Saying both doubles the length and halves the trust.
 3. **Cut every sentence that would survive being deleted.** No "note that", no hedging, no
    recap of what the reader just read.
+
+#### How it sounds
+
+**Write it the way you would say it to a colleague standing next to you.** If you would not say
+the sentence out loud, do not write it. This one rule corrects more than every count above,
+because what gives an agent-written plan away is not its length — it is the register.
+
+The tics, each with the repair:
+
+| | |
+|---|---|
+| ✗ | *Freezing moves the money. No new predicate. No flags.* |
+| ✓ | *Freezing moves the money, so nothing else needs a new predicate or a flag.* |
+
+A verbless fragment reads as a punchline, and a plan that lands a punchline every third sentence
+sounds like it is performing rather than reporting.
+
+| | |
+|---|---|
+| ✗ | *No `AvailableBalance()`, no new predicate and no flags.* |
+| ✓ | *No `AvailableBalance()` and no new predicate.* |
+
+Three is the length a list falls into when it is padded to sound complete. If the third item
+carries nothing, it is there for rhythm.
+
+| | |
+|---|---|
+| ✗ | *Both permissions go only to `compliance_system`, so the permission is the feature flag.* |
+| ✓ | *Both permissions go only to `compliance_system`, so until someone holds that role the endpoints are unreachable.* |
+
+The grand equation — *X **is** the Y* — restates the sentence it closes in a more quotable shape.
+It reads as a conclusion while adding nothing, and the reviewer has to re-read to find out.
+
+Two more, without examples because they are obvious once named: metadiscourse (*it is worth
+noting that*, *in other words*, *importantly*) is always deletable, and the contrast frame
+(*not X, but Y*) is worth using once in a document and never twice.
 
 **A plan is one document, and the order you send the blocks in is the order it is read in.**
 There is no step list and no graph — the sequence *is* the structure, so put the work in the
@@ -247,6 +291,8 @@ An approved plan is **frozen**: `update_plan_blocks` will refuse it. That is del
 - **`create_plan` validates at the edge.** A malformed or over-budget block comes back as a
   field error and never reaches the UI. Read the error, fix that field — and when it tells you
   to move detail into a block, move it rather than trimming adjectives until it fits.
+- **Budgets count characters, not bytes.** An accent costs the same as a letter, so a budget is
+  the same budget in every language the plan may be written in.
 - **Diagrams are Mermaid only.** Raw HTML or SVG is rejected, and embedded HTML is dropped.
 - **Inline markdown works in five blocks only:** `note`, `heading`, `quote`, `list_item` and
   `callout`. The plan summary and every field of a structured block — an `api_contract` summary,

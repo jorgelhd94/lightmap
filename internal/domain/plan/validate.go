@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -53,13 +54,13 @@ func (d *Draft) Validate() error {
 	d.Title = strings.TrimSpace(d.Title)
 	if d.Title == "" {
 		c.add("title", "must not be empty")
-	} else if len(d.Title) > MaxTitleLen {
+	} else if utf8.RuneCountInString(d.Title) > MaxTitleLen {
 		c.add("title", fmt.Sprintf("must be at most %d characters", MaxTitleLen))
 	}
 
 	d.Summary = strings.TrimSpace(d.Summary)
-	if len(d.Summary) > MaxSummaryLn {
-		c.add("summary", fmt.Sprintf("must be at most %d characters and this is %d; state the problem and the outcome, the blocks carry the rest", MaxSummaryLn, len(d.Summary)))
+	if n := utf8.RuneCountInString(d.Summary); n > MaxSummaryLn {
+		c.add("summary", fmt.Sprintf("must be at most %d characters and this is %d; state the problem and the outcome, the blocks carry the rest", MaxSummaryLn, n))
 	}
 
 	if language, err := NormalizeLanguage(d.Language); err != nil {

@@ -2,6 +2,7 @@ package plan
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,6 +19,8 @@ func rules(warnings []Warning) []string {
 	}
 	return out
 }
+
+func contains(values []string, want string) bool { return slices.Contains(values, want) }
 
 func TestLintIsQuietOnAPlanThatReadsWell(t *testing.T) {
 	p := planOf(t,
@@ -73,6 +76,79 @@ func TestLintFlagsDangerInflation(t *testing.T) {
 	// Two is the working maximum, not an accident.
 	if got := planOf(t, danger("b1"), danger("b2")).Lint(); len(got) != 0 {
 		t.Fatalf("two dangers must pass, got %v", got)
+	}
+}
+
+func TestLintFlagsAParagraphWithTooManySentences(t *testing.T) {
+	dense, _ := json.Marshal(map[string]string{
+		"text": strings.Repeat("Una frase corta. ", MaxParagraphSentences+1),
+	})
+	got := planOf(t, Block{ID: "b1", Type: BlockNote, Payload: dense}).Lint()
+	if len(got) != 1 || got[0].Rule != "dense_paragraph" {
+		t.Fatalf("expected dense_paragraph, got %v", got)
+	}
+
+	ok, _ := json.Marshal(map[string]string{
+		"text": strings.Repeat("Una frase corta. ", MaxParagraphSentences),
+	})
+	if got := planOf(t, Block{ID: "b1", Type: BlockNote, Payload: ok}).Lint(); len(got) != 0 {
+		t.Fatalf("a paragraph at the limit must pass, got %v", got)
+	}
+}
+
+// A bullet is one thing. Two sentences in one means the second belongs to its own item, or to a
+// note beside the list — which is also what keeps a comment anchored to what it answers.
+func TestLintFlagsAListItemCarryingTwoSentences(t *testing.T) {
+	two, _ := json.Marshal(map[string]string{"text": "Sube el timeout a 30s. El proveedor tarda 12s."})
+	got := planOf(t, Block{ID: "b1", Type: BlockListItem, Payload: two}).Lint()
+	if len(got) != 1 || got[0].Rule != "compound_item" {
+		t.Fatalf("expected compound_item, got %v", got)
+	}
+
+	one, _ := json.Marshal(map[string]string{"text": "Sube el timeout a 30s porque el proveedor tarda 12s."})
+	if got := planOf(t, Block{ID: "b1", Type: BlockListItem, Payload: one}).Lint(); len(got) != 0 {
+		t.Fatalf("one sentence must pass, got %v", got)
+	}
+}
+
+// Same argument as danger_inflation one level down: emphasis in every block emphasises nothing.
+func TestLintFlagsEmphasisInEveryBlock(t *testing.T) {
+	bold := func(id string) Block {
+		return blockOf(t, id, BlockNote, `{"text":"El saldo **no cambia** al congelar."}`)
+	}
+	plain := func(id string) Block {
+		return blockOf(t, id, BlockNote, `{"text":"El saldo no cambia al congelar."}`)
+	}
+
+	got := planOf(t, bold("b1"), bold("b2"), bold("b3"), plain("b4")).Lint()
+	if !contains(rules(got), "emphasis_inflation") {
+		t.Fatalf("expected emphasis_inflation, got %v", got)
+	}
+
+	half := planOf(t, bold("b1"), bold("b2"), plain("b3"), plain("b4"))
+	if contains(rules(half.Lint()), "emphasis_inflation") {
+		t.Fatalf("half the blocks bolded must pass, got %v", half.Lint())
+	}
+
+	// Too few blocks to have a habit yet; a two-block plan bolding both says nothing.
+	if got := planOf(t, bold("b1"), bold("b2")).Lint(); contains(rules(got), "emphasis_inflation") {
+		t.Fatalf("a plan below the sample must pass, got %v", got)
+	}
+}
+
+func TestLintFlagsTwoEmphasisedRunsInOneBlock(t *testing.T) {
+	twice, _ := json.Marshal(map[string]string{"text": "El saldo **no cambia** y la cuenta **sigue viva**."})
+	got := planOf(t, Block{ID: "b1", Type: BlockNote, Payload: twice}).Lint()
+	if len(got) != 1 || got[0].Rule != "emphasis_inflation" || got[0].BlockID != "b1" {
+		t.Fatalf("expected emphasis_inflation naming b1, got %v", got)
+	}
+}
+
+// Bold inside a fence is the author quoting code, not shouting.
+func TestLintIgnoresAsterisksInsideInlineCode(t *testing.T) {
+	code, _ := json.Marshal(map[string]string{"text": "Usa `a **b** c` y `d **e** f` sin enfasis."})
+	if got := planOf(t, Block{ID: "b1", Type: BlockNote, Payload: code}).Lint(); len(got) != 0 {
+		t.Fatalf("inline code must not count as emphasis, got %v", got)
 	}
 }
 
