@@ -41,7 +41,7 @@ export function PlanOutline({ editor }: { editor: Editor }) {
     // Starts below the title and never rides higher than the top row, which the review controls own.
     <aside
       aria-label="On this plan"
-      className="sticky top-0 mt-10 hidden h-fit max-h-[calc(100svh-3.5rem)] w-56 shrink-0 flex-col gap-1 overflow-y-auto pb-10 xl:flex"
+      className="sticky top-6 mt-10 hidden h-fit max-h-[calc(100svh-5rem)] w-56 shrink-0 flex-col gap-1 overflow-y-auto pb-10 xl:flex"
     >
       <p className="px-2 pb-1 text-2xs uppercase tracking-wider text-ink-3">On this plan</p>
 
