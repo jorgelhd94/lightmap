@@ -46,7 +46,9 @@ function PlanFrame({ children, aside, toolbar, panel, title, lang }: PlanFramePr
           actions={toolbar}
         />
 
-        <div className="flex min-h-0 w-full flex-1 justify-center gap-10 overflow-y-auto px-6">
+        {/* items-start, or the article is stretched to the viewport and its own bottom padding
+            lands inside that box instead of below the content that overflows it. */}
+        <div className="flex min-h-0 w-full flex-1 items-start justify-center gap-10 overflow-y-auto px-6">
           <article className="w-full min-w-0 max-w-doc pb-32 pt-4" lang={lang}>
             {children}
           </article>

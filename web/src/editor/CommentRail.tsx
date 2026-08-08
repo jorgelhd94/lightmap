@@ -4,7 +4,10 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { isListContainer } from '@/editor/lists'
 import { cn } from '@/lib/utils'
+
+const ITEMS = new Set(['listItem', 'taskItem'])
 
 interface Anchor {
   blockId: string
@@ -41,15 +44,7 @@ export function CommentRail({
   // Blocks come and go as the reviewer edits, and each arrival moves every tab below it.
   const ids = useEditorState({
     editor,
-    selector: ({ editor: current }) => {
-      const out: string[] = []
-      current.state.doc.forEach((node) => {
-        const id = String(node.attrs?.blockId ?? '')
-        // A block minted this session has no id until the save returns, and a comment needs one.
-        if (id) out.push(id)
-      })
-      return out.join(' ')
-    },
+    selector: ({ editor: current }) => anchoredBlocks(current).map(([id]) => id).join(' '),
   })
 
   const anchors = useAnchors(editor, ids)
@@ -110,6 +105,34 @@ export function CommentRail({
 }
 
 /**
+ * Every block that can take a comment, with the position its DOM node is at. A list carries no id
+ * of its own and each id inside it belongs to one item, so the walk has to reach in — that is the
+ * whole reason one item is one block, and a tab on the list instead would anchor every bullet's
+ * feedback to the same place.
+ */
+function anchoredBlocks(editor: Editor): [string, number][] {
+  const out: [string, number][] = []
+
+  editor.state.doc.descendants((node, pos, parent) => {
+    const name = node.type.name
+    if (isListContainer(name)) return true
+    if (ITEMS.has(name)) {
+      const id = String(node.attrs?.blockId ?? '')
+      if (id) out.push([id, pos])
+      return true
+    }
+    if (parent !== editor.state.doc) return false
+
+    // A block minted this session has no id until the save returns, and a comment needs one.
+    const id = String(node.attrs?.blockId ?? '')
+    if (id) out.push([id, pos])
+    return false
+  })
+
+  return out
+}
+
+/**
  * Where each block sits inside the editor's box. Re-measured when the document changes shape or
  * the column resizes; scrolling moves the box and the tabs with it, so it is not a trigger.
  */
@@ -123,14 +146,13 @@ function useAnchors(editor: Editor, ids: string): Anchor[] {
     const measure = () => {
       const base = host.getBoundingClientRect()
       const next: Anchor[] = []
-      editor.state.doc.forEach((node, pos) => {
-        const id = String(node.attrs?.blockId ?? '')
-        const dom = id ? editor.view.nodeDOM(pos) : null
+      for (const [id, pos] of anchoredBlocks(editor)) {
+        const dom = editor.view.nodeDOM(pos)
         if (dom instanceof HTMLElement) {
           const rect = dom.getBoundingClientRect()
           next.push({ blockId: id, top: rect.top - base.top, height: rect.height })
         }
-      })
+      }
       setAnchors(next)
     }
 
