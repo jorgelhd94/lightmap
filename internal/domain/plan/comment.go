@@ -82,6 +82,35 @@ func (c *Comment) Resolve(reply string, now time.Time) error {
 // words it was written against, so resolving freezes both.
 func (c *Comment) CanEdit() bool { return !c.Resolved }
 
+// Outdated reports that the block this comment points at has changed since it was written — the
+// reviewer's *did the agent touch what I asked about?*. Derived from the change list on every read
+// and never stored, so it cannot disagree with what actually happened. A reorder does not count:
+// the words the remark was written against are still the same words.
+func (c *Comment) Outdated(changes []Change) bool {
+	if c.Resolved || c.BlockID == "" {
+		return false
+	}
+	written := c.writtenAt()
+	for _, change := range changes {
+		if change.BlockID != c.BlockID || !change.CreatedAt.After(written) {
+			continue
+		}
+		switch change.Kind {
+		case ChangeBlockEdited, ChangeBlockRetyped, ChangeBlockRemoved:
+			return true
+		}
+	}
+	return false
+}
+
+// Rewording a remark re-anchors it: the reviewer wrote it against the text on screen at that moment.
+func (c *Comment) writtenAt() time.Time {
+	if c.EditedAt != nil && c.EditedAt.After(c.CreatedAt) {
+		return *c.EditedAt
+	}
+	return c.CreatedAt
+}
+
 func (c *Comment) Edit(body string, now time.Time) error {
 	if !c.CanEdit() {
 		return ErrCommentResolved

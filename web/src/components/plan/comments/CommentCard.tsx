@@ -1,4 +1,4 @@
-import { Check, CircleCheck, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Check, CircleCheck, History, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import type { PlanComment } from '@/api/types'
@@ -58,13 +58,16 @@ export function CommentCard({
       onClick={onFocus}
       className={cn(
         'rounded-lg border bg-surface p-3 transition-colors',
-        active ? 'border-question/50' : 'border-line',
+        active ? 'border-question/50' : comment.outdated ? 'border-flow/40' : 'border-line',
         comment.resolved && 'bg-sunken',
       )}
     >
       <header className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-ink">{comment.authorName}</p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <p className="truncate text-xs font-medium text-ink">{comment.authorName}</p>
+            {comment.outdated && <OutdatedBadge />}
+          </div>
           <p className="text-2xs text-ink-3" title={absoluteTime(comment.createdAt)}>
             {relativeTime(comment.createdAt)}
             {comment.editedAt && ' · edited'}
@@ -160,5 +163,18 @@ export function CommentCard({
         </button>
       )}
     </article>
+  )
+}
+
+/** Says the block moved under the remark. It does not say the agent got it right — that is the read. */
+function OutdatedBadge() {
+  return (
+    <span
+      title="The block this points at changed after the comment was written"
+      className="inline-flex shrink-0 items-center gap-1 rounded border border-flow/30 bg-flow-soft px-1 py-px text-2xs font-medium text-flow"
+    >
+      <History className="size-3" aria-hidden />
+      Outdated
+    </span>
   )
 }

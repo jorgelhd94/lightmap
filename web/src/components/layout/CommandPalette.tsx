@@ -24,7 +24,7 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate()
   const project = useCurrentProject()
-  const { data: plans } = usePlans(project ? { project } : {})
+  const { plans } = usePlans(project ? { project } : {})
 
   const go = (to: string) => {
     onOpenChange(false)

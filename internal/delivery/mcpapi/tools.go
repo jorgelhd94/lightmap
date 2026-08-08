@@ -271,7 +271,9 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_plan_feedback",
 		Description: "Read the unresolved review comments, anchored to the block they are about. " +
-			"Call this when a plan comes back as changes_requested.",
+			"Call this when a plan comes back as changes_requested. A comment marked as having had its " +
+			"block change since it was written is one you may have already addressed — re-read that block " +
+			"before answering it, and say what you changed when you close it.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in feedbackInput) (*mcp.CallToolResult, any, error) {
 		var since *time.Time
 		if in.Since != "" {
@@ -290,7 +292,11 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		return textResult(renderFeedback(p, comments, s.userNames(ctx), s.plans.PlanURL(p.ID)))
+		outdated, err := s.plans.OutdatedComments(ctx, in.PlanID, comments)
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(renderFeedback(p, comments, s.userNames(ctx), s.plans.PlanURL(p.ID), outdated))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -380,8 +386,8 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		if err != nil {
 			return nil, nil, err
 		}
-		items := make([]planListItem, 0, len(summaries))
-		for _, summary := range summaries {
+		items := make([]planListItem, 0, len(summaries.Items))
+		for _, summary := range summaries.Items {
 			items = append(items, planListItem{
 				ID:            summary.ID,
 				Status:        string(summary.Status),

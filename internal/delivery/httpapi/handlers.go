@@ -119,7 +119,31 @@ func (h *Handler) listPlans(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toPlanSummaries(summaries))
+	writeJSON(w, http.StatusOK, planListResponse{
+		Items: toPlanSummaries(summaries.Items),
+		Total: summaries.Total,
+	})
+}
+
+// The navigation asks for the shape of the queue, not for the queue.
+func (h *Handler) planCounts(w http.ResponseWriter, r *http.Request) {
+	counts, err := h.plans.PlanCounts(r.Context(), r.URL.Query().Get("project"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	byStatus := make(map[string]int, len(counts.ByStatus))
+	for status, n := range counts.ByStatus {
+		byStatus[string(status)] = n
+	}
+	writeJSON(w, http.StatusOK, planCountsResponse{
+		ByStatus:           byStatus,
+		ByProject:          counts.ByProject,
+		Archived:           counts.Archived,
+		OpenQuestions:      counts.OpenQuestions,
+		UnresolvedComments: counts.UnresolvedComments,
+	})
 }
 
 type createPlanRequest struct {
@@ -309,7 +333,12 @@ func (h *Handler) listComments(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toComments(comments, names))
+	outdated, err := h.plans.OutdatedComments(r.Context(), chi.URLParam(r, "planID"), comments)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toComments(comments, names, outdated))
 }
 
 type addCommentRequest struct {
@@ -339,7 +368,7 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toComments([]plan.Comment{*created}, names)[0])
+	writeJSON(w, http.StatusCreated, toComment(*created, names))
 }
 
 type updateBlockRequest struct {
@@ -378,7 +407,7 @@ func (h *Handler) resolveComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toComments([]plan.Comment{*resolved}, names)[0])
+	writeJSON(w, http.StatusOK, toComment(*resolved, names))
 }
 
 type editCommentRequest struct {
@@ -400,7 +429,7 @@ func (h *Handler) editComment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toComments([]plan.Comment{*edited}, names)[0])
+	writeJSON(w, http.StatusOK, toComment(*edited, names))
 }
 
 func (h *Handler) deleteComment(w http.ResponseWriter, r *http.Request) {
@@ -436,7 +465,13 @@ func (h *Handler) respondWithPlan(w http.ResponseWriter, r *http.Request, p *pla
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toPlanResponse(p, projectName, comments, changes, names))
+	outdated, err := h.plans.OutdatedComments(ctx, p.ID, comments)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, toPlanResponse(p, projectName, comments, changes, names, outdated))
 }
 
 // projectName falls back to the id when the project is gone, so a plan still renders.

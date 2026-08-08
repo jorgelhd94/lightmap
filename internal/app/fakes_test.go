@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -107,7 +108,53 @@ func (r *memPlans) List(_ context.Context, f PlanFilter) ([]PlanSummary, error) 
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
+
+	if f.Offset >= len(out) {
+		return nil, nil
+	}
+	out = out[f.Offset:]
+	if f.Limit > 0 && f.Limit < len(out) {
+		out = out[:f.Limit]
+	}
 	return out, nil
+}
+
+// The total counts what the filter matches, which is exactly what the page was cut from.
+func (r *memPlans) Count(ctx context.Context, f PlanFilter) (int, error) {
+	f.Limit, f.Offset = 0, 0
+	all, err := r.List(ctx, f)
+	return len(all), err
+}
+
+func (r *memPlans) Counts(_ context.Context, projectID string) (PlanCounts, error) {
+	counts := PlanCounts{ByStatus: map[plan.Status]int{}, ByProject: map[string]int{}}
+	for _, p := range r.items {
+		if p.IsArchived() {
+			if projectID == "" || p.ProjectID == projectID {
+				counts.Archived++
+			}
+			continue
+		}
+		counts.ByProject[p.ProjectID]++
+		if projectID == "" || p.ProjectID == projectID {
+			counts.ByStatus[p.Status]++
+			for _, b := range p.Blocks {
+				if b.Type == plan.BlockOpenQuestion {
+					counts.OpenQuestions += questionCount(b)
+				}
+			}
+		}
+	}
+	return counts, nil
+}
+
+// The queue counts questions, not the blocks holding them: one block carries a whole set.
+func questionCount(b plan.Block) int {
+	var payload struct {
+		Questions []json.RawMessage `json:"questions"`
+	}
+	_ = json.Unmarshal(b.Payload, &payload)
+	return len(payload.Questions)
 }
 
 func containsStatus(list []plan.Status, s plan.Status) bool {

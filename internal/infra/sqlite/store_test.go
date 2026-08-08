@@ -308,3 +308,79 @@ func TestForeignKeysAreEnforced(t *testing.T) {
 		t.Fatal("expected the foreign key on project_id to reject the insert")
 	}
 }
+
+// The page and its total have to be cut from the same query, and the counts have to see plans the
+// page never loaded — that is the whole reason they are their own statement.
+func TestCountMatchesTheFilterAndCountsBeyondThePage(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seeded, repo := seedPlan(t, db)
+
+	for i := range 4 {
+		extra := *seeded
+		extra.ID = fmt.Sprintf("p-extra-%d", i)
+		extra.Title = fmt.Sprintf("Another plan %d", i)
+		extra.Blocks = nil
+		if err := repo.Create(ctx, &extra); err != nil {
+			t.Fatalf("seeding extra plan: %v", err)
+		}
+	}
+
+	page, err := repo.List(ctx, app.PlanFilter{Limit: 2})
+	if err != nil {
+		t.Fatalf("listing: %v", err)
+	}
+	total, err := repo.Count(ctx, app.PlanFilter{Limit: 2})
+	if err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if len(page) != 2 || total != 5 {
+		t.Fatalf("page = %d of %d, want 2 of 5", len(page), total)
+	}
+
+	narrowed, err := repo.Count(ctx, app.PlanFilter{Query: "Another"})
+	if err != nil {
+		t.Fatalf("counting a filtered queue: %v", err)
+	}
+	if narrowed != 4 {
+		t.Errorf("filtered count = %d, want 4", narrowed)
+	}
+}
+
+func TestCountsReportTheShapeOfTheQueue(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seeded, repo := seedPlan(t, db)
+
+	archived := *seeded
+	archived.ID = "p-archived"
+	archived.Blocks = nil
+	when := seeded.CreatedAt
+	archived.ArchivedAt = &when
+	if err := repo.Create(ctx, &archived); err != nil {
+		t.Fatalf("seeding archived plan: %v", err)
+	}
+
+	counts, err := repo.Counts(ctx, "")
+	if err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if got := counts.ByStatus[seeded.Status]; got != 1 {
+		t.Errorf("%s = %d, want 1 (the archived one is out of circulation)", seeded.Status, got)
+	}
+	if counts.Archived != 1 {
+		t.Errorf("archived = %d, want 1", counts.Archived)
+	}
+	if got := counts.ByProject["src-1"]; got != 1 {
+		t.Errorf("project count = %d, want 1", got)
+	}
+
+	// A scope the queue is empty in must answer zero, not everything.
+	elsewhere, err := repo.Counts(ctx, "src-nope")
+	if err != nil {
+		t.Fatalf("counting another project: %v", err)
+	}
+	if len(elsewhere.ByStatus) != 0 || elsewhere.Archived != 0 {
+		t.Errorf("a project with no plans reported %v / %d archived", elsewhere.ByStatus, elsewhere.Archived)
+	}
+}

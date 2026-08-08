@@ -24,6 +24,81 @@ func comment(t *testing.T, body string) *plan.Comment {
 	return c
 }
 
+func at(hour int) time.Time { return time.Date(2026, 8, 3, hour, 0, 0, 0, time.UTC) }
+
+func change(kind plan.ChangeKind, blockID string, when time.Time) plan.Change {
+	return plan.Change{Kind: kind, BlockID: blockID, CreatedAt: when}
+}
+
+// The question the reviewer is asking is "did the agent touch what I pointed at?", and the change
+// list already answers it. Deriving means the badge cannot disagree with what happened.
+func TestACommentGoesOutdatedWhenItsBlockIsEditedAfterwards(t *testing.T) {
+	c := comment(t, "Esto no cubre el caso de reembolso")
+	c.BlockID = "b1"
+
+	if c.Outdated([]plan.Change{change(plan.ChangeBlockEdited, "b1", at(9))}) {
+		t.Error("an edit made before the comment was written is what the comment is about")
+	}
+	if c.Outdated([]plan.Change{change(plan.ChangeBlockEdited, "b2", at(11))}) {
+		t.Error("another block moving says nothing about this comment")
+	}
+	if !c.Outdated([]plan.Change{change(plan.ChangeBlockEdited, "b1", at(11))}) {
+		t.Error("the anchored block was edited after the comment; that is the whole signal")
+	}
+}
+
+// A move keeps the words the reviewer answered, so it is not a reason to doubt the thread.
+func TestReorderingABlockDoesNotOutdateItsComments(t *testing.T) {
+	c := comment(t, "De acuerdo con esto")
+	c.BlockID = "b1"
+
+	if c.Outdated([]plan.Change{change(plan.ChangeBlockReordered, "b1", at(11))}) {
+		t.Error("a block that only moved still says the same thing")
+	}
+	for _, kind := range []plan.ChangeKind{plan.ChangeBlockRemoved, plan.ChangeBlockRetyped} {
+		if !c.Outdated([]plan.Change{change(kind, "b1", at(11))}) {
+			t.Errorf("%s leaves the comment pointing at something else", kind)
+		}
+	}
+}
+
+// Resolving is the agent saying what it changed, so the edit that follows is the answer, not drift.
+func TestAResolvedCommentIsNeverOutdated(t *testing.T) {
+	c := comment(t, "Falta el guard")
+	c.BlockID = "b1"
+	if err := c.Resolve("Guard anadido", at(12)); err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if c.Outdated([]plan.Change{change(plan.ChangeBlockEdited, "b1", at(13))}) {
+		t.Error("a closed thread has nothing left to go stale")
+	}
+}
+
+// Rewording a remark re-anchors it to the text on screen at that moment.
+func TestEditingACommentReanchorsIt(t *testing.T) {
+	c := comment(t, "Falta el guard")
+	c.BlockID = "b1"
+	edits := []plan.Change{change(plan.ChangeBlockEdited, "b1", at(11))}
+
+	if !c.Outdated(edits) {
+		t.Fatal("the block was edited after the comment")
+	}
+	if err := c.Edit("Sigue faltando el guard", at(12)); err != nil {
+		t.Fatalf("Edit: %v", err)
+	}
+	if c.Outdated(edits) {
+		t.Error("the reviewer rewrote the remark against the new text, so it is current again")
+	}
+}
+
+// A comment on the plan as a whole has no block to go stale under it.
+func TestAPlanWideCommentIsNeverOutdated(t *testing.T) {
+	c := comment(t, "Falta contexto")
+	if c.Outdated([]plan.Change{change(plan.ChangeBlockEdited, "b1", at(11))}) {
+		t.Error("a plan-wide comment is not anchored to any block")
+	}
+}
+
 func TestEditRewritesTheBodyAndStamps(t *testing.T) {
 	c := comment(t, "Cambiar esto")
 	edited := time.Date(2026, 8, 3, 11, 0, 0, 0, time.UTC)

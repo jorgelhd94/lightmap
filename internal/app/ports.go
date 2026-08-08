@@ -26,6 +26,22 @@ type PlanFilter struct {
 	Offset    int
 }
 
+// PlanPage is a slice of the queue and how long the queue is, so a list can say what it is hiding.
+type PlanPage struct {
+	Items []PlanSummary
+	Total int
+}
+
+// PlanCounts is the shape of the queue without loading it. Deriving these from a page of plans is
+// what made the navigation lie the moment a project had more plans than one page holds.
+type PlanCounts struct {
+	ByStatus           map[plan.Status]int
+	ByProject          map[string]int
+	Archived           int
+	OpenQuestions      int
+	UnresolvedComments int
+}
+
 // PlanSummary is what the list view needs; loading whole plans to render a list is wasteful.
 type PlanSummary struct {
 	ID                 string
@@ -58,6 +74,8 @@ type PlanRepository interface {
 	Get(ctx context.Context, id string) (*plan.Plan, error)
 	Save(ctx context.Context, p *plan.Plan) error
 	List(ctx context.Context, f PlanFilter) ([]PlanSummary, error)
+	Count(ctx context.Context, f PlanFilter) (int, error)
+	Counts(ctx context.Context, projectID string) (PlanCounts, error)
 	Delete(ctx context.Context, id string) error
 }
 

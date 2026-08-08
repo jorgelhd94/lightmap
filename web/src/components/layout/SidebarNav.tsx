@@ -2,8 +2,7 @@ import { Archive, ChevronRight, Inbox, Layers, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { usePlans } from '@/api/queries'
-import type { PlanStatus } from '@/api/types'
+import { usePlanCounts } from '@/api/queries'
 import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { ProjectDialog } from '@/components/projects/ProjectDialog'
@@ -31,18 +30,17 @@ import { NEEDS_REVIEW, STATUS_META, STATUS_ORDER } from '@/lib/status'
 
 export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
   const project = useCurrentProject()
-  const scope = project ? { project } : {}
-  const { data: plans } = usePlans(scope)
-  const { data: archived } = usePlans({ ...scope, archived: true })
-  const { data: allPlans } = usePlans({})
+  // One request for the shape of the queue, rather than three lists downloaded to be counted.
+  const { data: queue } = usePlanCounts(project)
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { isMobile, setOpenMobile } = useSidebar()
 
   const [creating, setCreating] = useState(false)
 
-  const counts = countByStatus(plans)
-  const perProject = countByProject(allPlans)
+  const counts = queue?.byStatus ?? {}
+  const perProject = queue?.byProject ?? {}
+  const archived = queue?.archived ?? 0
   const inbox = NEEDS_REVIEW.reduce((total, status) => total + (counts[status] ?? 0), 0)
   const here = `${pathname}${search}`
 
@@ -133,7 +131,7 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
               </SidebarMenuItem>
             </Collapsible>
 
-            {archived && archived.length > 0 && (
+            {archived > 0 && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   tooltip="Archived"
@@ -143,7 +141,7 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
                   <Archive />
                   <span>Archived</span>
                 </SidebarMenuButton>
-                <SidebarMenuBadge>{archived.length}</SidebarMenuBadge>
+                <SidebarMenuBadge>{archived}</SidebarMenuBadge>
               </SidebarMenuItem>
             )}
           </SidebarMenu>
@@ -161,18 +159,3 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
   )
 }
 
-function countByProject(plans?: { projectId: string }[]): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const plan of plans ?? []) {
-    counts[plan.projectId] = (counts[plan.projectId] ?? 0) + 1
-  }
-  return counts
-}
-
-function countByStatus(plans?: { status: PlanStatus }[]): Partial<Record<PlanStatus, number>> {
-  const counts: Partial<Record<PlanStatus, number>> = {}
-  for (const plan of plans ?? []) {
-    counts[plan.status] = (counts[plan.status] ?? 0) + 1
-  }
-  return counts
-}

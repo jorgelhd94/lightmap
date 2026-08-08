@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   addComment,
@@ -11,6 +11,7 @@ import {
   editComment,
   fetchCurrentUser,
   fetchPlan,
+  fetchPlanCounts,
   fetchPlans,
   fetchProjects,
   publishPlan,
@@ -31,15 +32,39 @@ import type { Decision } from './types'
 
 export const queryKeys = {
   plans: (params: PlanListParams) => ['plans', params] as const,
+  planCounts: (project: string) => ['plans', 'counts', project] as const,
   plan: (planId: string) => ['plan', planId] as const,
   projects: ['projects'] as const,
   me: ['me'] as const,
 }
 
+/**
+ * The queue a page at a time. The pages are kept flattened so grouping by status still sees one
+ * list, and `total` is the server's, not the length of what happens to be loaded.
+ */
 export function usePlans(params: PlanListParams) {
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: queryKeys.plans(params),
-    queryFn: () => fetchPlans(params),
+    queryFn: ({ pageParam }) => fetchPlans(params, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, page) => n + page.items.length, 0)
+      return loaded < last.total ? loaded : undefined
+    },
+  })
+
+  return {
+    ...query,
+    plans: query.data?.pages.flatMap((page) => page.items),
+    total: query.data?.pages[0]?.total ?? 0,
+  }
+}
+
+/** Counts that survive a queue longer than one page, because the server counts the whole table. */
+export function usePlanCounts(project: string) {
+  return useQuery({
+    queryKey: queryKeys.planCounts(project),
+    queryFn: () => fetchPlanCounts(project),
   })
 }
 

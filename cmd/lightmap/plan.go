@@ -95,7 +95,7 @@ func plansToMove(ctx context.Context, svc *services, from, planID string) ([]str
 		if err != nil {
 			return nil, err
 		}
-		for _, summary := range found {
+		for _, summary := range found.Items {
 			ids = append(ids, summary.ID)
 		}
 	}

@@ -160,7 +160,8 @@ func (r *PlanRepo) loadBlocks(ctx context.Context, planID string) ([]plan.Block,
 	return blocks, rows.Err()
 }
 
-func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummary, error) {
+// The page and its total have to agree on what they are counting, so both read one builder.
+func planWhere(f app.PlanFilter) (string, []any) {
 	var (
 		conditions []string
 		args       []any
@@ -187,10 +188,93 @@ func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummar
 		conditions = append(conditions, "p.archived_at IS NULL")
 	}
 
-	where := ""
-	if len(conditions) > 0 {
-		where = "WHERE " + strings.Join(conditions, " AND ")
+	if len(conditions) == 0 {
+		return "", args
 	}
+	return "WHERE " + strings.Join(conditions, " AND "), args
+}
+
+func (r *PlanRepo) Count(ctx context.Context, f app.PlanFilter) (int, error) {
+	where, args := planWhere(f)
+	var total int
+	err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM plans p JOIN projects s ON s.id = p.project_id `+where, args...).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("counting plans: %w", err)
+	}
+	return total, nil
+}
+
+// Counts is what the navigation needs: the shape of the queue without any of it being loaded.
+func (r *PlanRepo) Counts(ctx context.Context, projectID string) (app.PlanCounts, error) {
+	counts := app.PlanCounts{
+		ByStatus:  map[plan.Status]int{},
+		ByProject: map[string]int{},
+	}
+
+	scope, args := "", []any{}
+	if projectID != "" {
+		scope = " AND p.project_id = ?"
+		args = append(args, projectID)
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT p.status, COUNT(*) FROM plans p
+		WHERE p.archived_at IS NULL`+scope+` GROUP BY p.status`, args...)
+	if err != nil {
+		return counts, fmt.Errorf("counting by status: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var status string
+		var n int
+		if err := rows.Scan(&status, &n); err != nil {
+			return counts, err
+		}
+		counts.ByStatus[plan.Status(status)] = n
+	}
+	if err := rows.Err(); err != nil {
+		return counts, err
+	}
+
+	err = r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM plans p WHERE p.archived_at IS NOT NULL`+scope, args...).Scan(&counts.Archived)
+	if err != nil {
+		return counts, fmt.Errorf("counting archived: %w", err)
+	}
+
+	// The tiles are sums over the whole queue, so they cannot be added up from a page of it.
+	err = r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE(SUM((SELECT COALESCE(SUM(json_array_length(b.payload, '$.questions')), 0)
+			              FROM plan_blocks b WHERE b.plan_id = p.id AND b.type = 'open_question')), 0),
+			COALESCE(SUM((SELECT COUNT(*) FROM comments c WHERE c.plan_id = p.id AND c.resolved = 0)), 0)
+		FROM plans p WHERE p.archived_at IS NULL`+scope, args...).
+		Scan(&counts.OpenQuestions, &counts.UnresolvedComments)
+	if err != nil {
+		return counts, fmt.Errorf("counting open work: %w", err)
+	}
+
+	// Every project, whatever the scope: this is what the switcher shows beside each name.
+	byProject, err := r.db.QueryContext(ctx, `
+		SELECT p.project_id, COUNT(*) FROM plans p WHERE p.archived_at IS NULL GROUP BY p.project_id`)
+	if err != nil {
+		return counts, fmt.Errorf("counting by project: %w", err)
+	}
+	defer byProject.Close()
+	for byProject.Next() {
+		var id string
+		var n int
+		if err := byProject.Scan(&id, &n); err != nil {
+			return counts, err
+		}
+		counts.ByProject[id] = n
+	}
+	return counts, byProject.Err()
+}
+
+func (r *PlanRepo) List(ctx context.Context, f app.PlanFilter) ([]app.PlanSummary, error) {
+	where, args := planWhere(f)
 	args = append(args, f.Limit, f.Offset)
 
 	rows, err := r.db.QueryContext(ctx, `

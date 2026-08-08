@@ -223,7 +223,7 @@ func displayName(names map[string]string, id string) string {
 	return id
 }
 
-func renderFeedback(p *plan.Plan, comments []plan.Comment, names map[string]string, url string) string {
+func renderFeedback(p *plan.Plan, comments []plan.Comment, names map[string]string, url string, outdated map[string]bool) string {
 	if len(comments) == 0 {
 		return fmt.Sprintf("plan %s [%s]: no unresolved feedback.\n%s", p.ID, p.Status, nextStepHint(p.Status))
 	}
@@ -245,7 +245,11 @@ func renderFeedback(p *plan.Plan, comments []plan.Comment, names map[string]stri
 	for _, anchor := range anchors {
 		fmt.Fprintf(&b, "%s%s\n", anchor, locate(p, byAnchor[anchor][0].BlockID))
 		for _, c := range byAnchor[anchor] {
-			fmt.Fprintf(&b, "  %s by %s: %s\n", c.ID, displayName(names, c.AuthorID), c.Body)
+			stale := ""
+			if outdated[c.ID] {
+				stale = " [its block changed after this was written]"
+			}
+			fmt.Fprintf(&b, "  %s by %s%s: %s\n", c.ID, displayName(names, c.AuthorID), stale, c.Body)
 		}
 	}
 	b.WriteString("\nfix the plan with update_plan_blocks, then close each comment with resolve_comment(comment_id, reply).\n")

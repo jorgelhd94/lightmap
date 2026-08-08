@@ -58,18 +58,18 @@ func TestArchivedPlansLeaveTheDefaultList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listing: %v", err)
 	}
-	if len(live) != 0 {
-		t.Errorf("default list returned %d plans, want 0", len(live))
+	if len(live.Items) != 0 {
+		t.Errorf("default list returned %d plans, want 0", len(live.Items))
 	}
 
 	putAway, err := h.svc.ListPlans(ctx, PlanFilter{Archived: true})
 	if err != nil {
 		t.Fatalf("listing archived: %v", err)
 	}
-	if len(putAway) != 1 {
-		t.Fatalf("archived list returned %d plans, want 1", len(putAway))
+	if len(putAway.Items) != 1 {
+		t.Fatalf("archived list returned %d plans, want 1", len(putAway.Items))
 	}
-	if putAway[0].ArchivedAt == nil {
+	if putAway.Items[0].ArchivedAt == nil {
 		t.Error("archived summary carries no ArchivedAt")
 	}
 }
@@ -97,7 +97,7 @@ func TestUnarchiveBringsThePlanBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listing: %v", err)
 	}
-	if len(live) != 1 {
-		t.Errorf("default list returned %d plans, want 1", len(live))
+	if len(live.Items) != 1 {
+		t.Errorf("default list returned %d plans, want 1", len(live.Items))
 	}
 }

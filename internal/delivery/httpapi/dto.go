@@ -34,6 +34,20 @@ type blockResponse struct {
 	Position int             `json:"position"`
 }
 
+// The total is what lets a list say it is showing a slice rather than everything there is.
+type planListResponse struct {
+	Items []planSummaryResponse `json:"items"`
+	Total int                   `json:"total"`
+}
+
+type planCountsResponse struct {
+	ByStatus           map[string]int `json:"byStatus"`
+	ByProject          map[string]int `json:"byProject"`
+	Archived           int            `json:"archived"`
+	OpenQuestions      int            `json:"openQuestions"`
+	UnresolvedComments int            `json:"unresolvedComments"`
+}
+
 type commentResponse struct {
 	ID         string     `json:"id"`
 	BlockID    string     `json:"blockId"`
@@ -44,6 +58,7 @@ type commentResponse struct {
 	Reply      string     `json:"reply"`
 	Resolved   bool       `json:"resolved"`
 	CanEdit    bool       `json:"canEdit"`
+	Outdated   bool       `json:"outdated"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 	EditedAt   *time.Time `json:"editedAt,omitempty"`
@@ -143,7 +158,7 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 	return out
 }
 
-func toPlanResponse(p *plan.Plan, projectName string, comments []plan.Comment, changes []plan.Change, names nameLookup) planResponse {
+func toPlanResponse(p *plan.Plan, projectName string, comments []plan.Comment, changes []plan.Change, names nameLookup, outdated map[string]bool) planResponse {
 	blocks := make([]blockResponse, 0, len(p.Blocks))
 	for _, b := range p.Blocks {
 		blocks = append(blocks, blockResponse{
@@ -187,13 +202,19 @@ func toPlanResponse(p *plan.Plan, projectName string, comments []plan.Comment, c
 		UpdatedAt:     p.UpdatedAt,
 		ArchivedAt:    p.ArchivedAt,
 		Blocks:        blocks,
-		Comments:      toComments(comments, names),
+		Comments:      toComments(comments, names, outdated),
 		Changes:       edits,
 		Actions:       actionsFor(p),
 	}
 }
 
-func toComments(comments []plan.Comment, names nameLookup) []commentResponse {
+// A comment just written, just resolved or just reworded is current by construction, so the write
+// responses carry no outdated set to consult.
+func toComment(c plan.Comment, names nameLookup) commentResponse {
+	return toComments([]plan.Comment{c}, names, nil)[0]
+}
+
+func toComments(comments []plan.Comment, names nameLookup, outdated map[string]bool) []commentResponse {
 	out := make([]commentResponse, 0, len(comments))
 	for _, c := range comments {
 		out = append(out, commentResponse{
@@ -206,6 +227,7 @@ func toComments(comments []plan.Comment, names nameLookup) []commentResponse {
 			Reply:      c.Reply,
 			Resolved:   c.Resolved,
 			CanEdit:    c.CanEdit(),
+			Outdated:   outdated[c.ID],
 			CreatedAt:  c.CreatedAt,
 			ResolvedAt: c.ResolvedAt,
 			EditedAt:   c.EditedAt,

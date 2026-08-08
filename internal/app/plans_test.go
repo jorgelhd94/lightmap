@@ -342,3 +342,66 @@ func TestEditingABlockFromTheUIIsAlsoRecorded(t *testing.T) {
 		t.Errorf("changes = %+v, want one block_edited", changes)
 	}
 }
+
+// A page that stops at the limit and a total that counts the whole queue: without the second, a
+// list of fifty out of two hundred looks exactly like a list of everything there is.
+func TestListPlansPagesAndReportsTheWholeQueue(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	for range 7 {
+		h.createPublished(t)
+	}
+
+	first, err := h.svc.ListPlans(ctx, PlanFilter{Limit: 3})
+	if err != nil {
+		t.Fatalf("listing: %v", err)
+	}
+	if len(first.Items) != 3 || first.Total != 7 {
+		t.Fatalf("first page = %d items of %d, want 3 of 7", len(first.Items), first.Total)
+	}
+
+	last, err := h.svc.ListPlans(ctx, PlanFilter{Limit: 3, Offset: 6})
+	if err != nil {
+		t.Fatalf("listing the tail: %v", err)
+	}
+	if len(last.Items) != 1 || last.Total != 7 {
+		t.Fatalf("last page = %d items of %d, want 1 of 7", len(last.Items), last.Total)
+	}
+
+	// The total answers the filter, not the table.
+	none, err := h.svc.ListPlans(ctx, PlanFilter{Limit: 3, Query: "nothing matches this"})
+	if err != nil {
+		t.Fatalf("listing a filtered queue: %v", err)
+	}
+	if none.Total != 0 {
+		t.Errorf("filtered total = %d, want 0", none.Total)
+	}
+}
+
+// The navigation counts without downloading the queue, which is the only way its numbers stay
+// right once the queue is longer than a page.
+func TestPlanCountsDoNotComeFromAPage(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	for range 4 {
+		h.createPublished(t)
+	}
+	archived := h.createPublished(t)
+	if _, err := h.svc.ArchivePlan(ctx, archived.ID); err != nil {
+		t.Fatalf("archiving: %v", err)
+	}
+
+	counts, err := h.svc.PlanCounts(ctx, "")
+	if err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if got := counts.ByStatus[plan.StatusInReview]; got != 4 {
+		t.Errorf("in_review = %d, want 4", got)
+	}
+	if counts.Archived != 1 {
+		t.Errorf("archived = %d, want 1", counts.Archived)
+	}
+	if got := counts.ByProject[h.sourceID]; got != 4 {
+		t.Errorf("project count = %d, want 4 (an archived plan is out of circulation)", got)
+	}
+}

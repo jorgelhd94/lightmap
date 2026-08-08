@@ -254,6 +254,12 @@ questions again in chat — they are in the plan, which is the whole point.
    fixing, not before.
 4. `publish_plan` to send it back.
 
+**A comment marked *its block changed after this was written* is one you may already have
+answered** — a previous revision touched that block. Re-read the block as it stands now before
+replying: the remark was written against text that is no longer there, so the answer is either
+"already done, here is what changed" or a fix the earlier edit missed. Never resolve one without
+re-reading; that is how a plan comes back looking reviewed with the original complaint intact.
+
 **A rename is never only in one block.** If the reviewer makes you change a field name, a
 route or a table, the `data_model`, the `api_contract`, the `diagram` and the `file_tree` are
 all still on the old name. `get_plan` prints every block id in square brackets; pass them to

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from 'node:path'
 
 import { defineConfig } from 'vite'
@@ -25,5 +26,10 @@ export default defineConfig({
       '/api': { target: backend, changeOrigin: true },
       '/mcp': { target: backend, changeOrigin: true },
     },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

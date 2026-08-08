@@ -193,6 +193,8 @@ export interface PlanComment {
   reply: string
   resolved: boolean
   canEdit: boolean
+  /** The anchored block changed after this was written — derived, never stored. */
+  outdated: boolean
   createdAt: string
   resolvedAt?: string
   editedAt?: string

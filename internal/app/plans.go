@@ -98,11 +98,26 @@ func (s *PlanService) GetPlan(ctx context.Context, id string) (*plan.Plan, error
 	return p, nil
 }
 
-func (s *PlanService) ListPlans(ctx context.Context, f PlanFilter) ([]PlanSummary, error) {
+// ListPlans answers with a page and how many plans it was cut from, so the caller can say so
+// rather than stopping at fifty and looking complete.
+func (s *PlanService) ListPlans(ctx context.Context, f PlanFilter) (PlanPage, error) {
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 50
 	}
-	return s.plans.List(ctx, f)
+	items, err := s.plans.List(ctx, f)
+	if err != nil {
+		return PlanPage{}, err
+	}
+	total, err := s.plans.Count(ctx, f)
+	if err != nil {
+		return PlanPage{}, err
+	}
+	return PlanPage{Items: items, Total: total}, nil
+}
+
+// PlanCounts is what the navigation reads instead of counting a list it also had to download.
+func (s *PlanService) PlanCounts(ctx context.Context, projectID string) (PlanCounts, error) {
+	return s.plans.Counts(ctx, projectID)
 }
 
 func (s *PlanService) PublishPlan(ctx context.Context, id string) (*plan.Plan, error) {
@@ -403,6 +418,23 @@ func (s *PlanService) ListComments(ctx context.Context, planID string) ([]plan.C
 		return nil, err
 	}
 	return s.comments.List(ctx, CommentFilter{PlanID: planID})
+}
+
+// OutdatedComments names the open threads whose block has changed since they were written. It
+// reads the plan's whole history, not the changes since the last decision: a comment can outlive
+// the decision that was taken while it was open.
+func (s *PlanService) OutdatedComments(ctx context.Context, planID string, comments []plan.Comment) (map[string]bool, error) {
+	changes, err := s.changes.Since(ctx, planID, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(comments))
+	for _, c := range comments {
+		if c.Outdated(changes) {
+			out[c.ID] = true
+		}
+	}
+	return out, nil
 }
 
 // Feedback is the agent-facing read: only what still needs acting on.

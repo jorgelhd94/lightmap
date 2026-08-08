@@ -1,7 +1,7 @@
 import { CircleHelp, Inbox, MessageSquare, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import type { PlanSummary } from '@/api/types'
+import type { PlanCounts } from '@/api/client'
 import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { planListHref } from '@/hooks/usePlanFilters'
 import { NEEDS_REVIEW } from '@/lib/status'
@@ -44,11 +44,12 @@ function Tile({ icon: Icon, value, label, accent, to }: TileProps) {
   )
 }
 
-export function QueueStats({ plans }: { plans: PlanSummary[] }) {
+/** The tiles are sums over the whole queue, so they read the server's counts, not a page of it. */
+export function QueueStats({ counts }: { counts: PlanCounts }) {
   const project = useCurrentProject()
-  const awaiting = plans.filter((plan) => NEEDS_REVIEW.includes(plan.status)).length
-  const questions = plans.reduce((total, plan) => total + plan.openQuestions, 0)
-  const comments = plans.reduce((total, plan) => total + plan.unresolvedComments, 0)
+  const awaiting = NEEDS_REVIEW.reduce((total, status) => total + (counts.byStatus[status] ?? 0), 0)
+  const questions = counts.openQuestions
+  const comments = counts.unresolvedComments
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

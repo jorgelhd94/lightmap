@@ -141,3 +141,12 @@ export function openCountsByBlock(comments: PlanComment[]): Record<string, numbe
   }
   return counts
 }
+
+/** Blocks whose open feedback went stale, so the margin says it without the thread being opened. */
+export function outdatedBlocks(comments: PlanComment[]): Set<string> {
+  const out = new Set<string>()
+  for (const comment of comments) {
+    if (comment.outdated && comment.blockId) out.add(comment.blockId)
+  }
+  return out
+}

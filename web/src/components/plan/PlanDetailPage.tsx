@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
 import { PlanBrief } from '@/components/plan/PlanBrief'
 import { BlockThread } from '@/components/plan/comments/BlockThread'
-import { CommentsPanel, openCountsByBlock } from '@/components/plan/comments/CommentsPanel'
+import { CommentsPanel, openCountsByBlock, outdatedBlocks } from '@/components/plan/comments/CommentsPanel'
 import { useCommentActions } from '@/components/plan/comments/useCommentActions'
 import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
@@ -97,6 +97,7 @@ function PlanView({ plan }: { plan: Plan }) {
 
   const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
   const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
+  const stale = useMemo(() => outdatedBlocks(plan.comments), [plan.comments])
   const touched = useMemo(() => changedBlockIds(plan.changes), [plan.changes])
   // No block is not a missing block: the domain anchors a comment to one or to the plan itself.
   const describe = (blockId: string) =>
@@ -198,6 +199,7 @@ function PlanView({ plan }: { plan: Plan }) {
         <CommentRail
           editor={editor}
           counts={counts}
+          outdated={stale}
           active={target}
           // One surface at a time: with the panel open the same thread would be drawn twice.
           floating={!commentsOpen}

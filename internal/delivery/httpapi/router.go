@@ -37,6 +37,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 
 			r.Route("/plans", func(r chi.Router) {
 				r.Get("/", cfg.Handler.listPlans)
+				r.Get("/counts", cfg.Handler.planCounts)
 				r.Post("/", cfg.Handler.createPlan)
 				r.Get("/{planID}", cfg.Handler.getPlan)
 				r.Patch("/{planID}", cfg.Handler.updatePlan)

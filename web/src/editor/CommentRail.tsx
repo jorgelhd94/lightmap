@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from '@tiptap/react'
-import { MessageSquare, MessageSquarePlus } from 'lucide-react'
+import { History, MessageSquare, MessageSquarePlus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -18,6 +18,8 @@ interface CommentRailProps {
   editor: Editor
   /** Open comments per block, so a block that carries feedback stays marked. */
   counts: Record<string, number>
+  /** Blocks whose open feedback went stale under an edit — the loudest signal in the loop. */
+  outdated: Set<string>
   /** The block whose thread is showing, kept lit while it is. */
   active: string | null
   /** False while the panel holds the thread, so it is never drawn in both places at once. */
@@ -35,6 +37,7 @@ interface CommentRailProps {
 export function CommentRail({
   editor,
   counts,
+  outdated,
   active,
   floating,
   onPick,
@@ -59,22 +62,31 @@ export function CommentRail({
       {anchors.map(({ blockId, top }) => {
         const count = counts[blockId] ?? 0
         const open = active === blockId
-        const Icon = count > 0 ? MessageSquare : MessageSquarePlus
+        const stale = outdated.has(blockId)
+        const Icon = stale ? History : count > 0 ? MessageSquare : MessageSquarePlus
 
         const tab = (
           <button
             type="button"
             onClick={() => onPick(blockId)}
-            aria-label={count > 0 ? `${count} open comments on this block` : 'Comment on this block'}
+            aria-label={
+              stale
+                ? `${count} open comments, and this block changed after they were written`
+                : count > 0
+                  ? `${count} open comments on this block`
+                  : 'Comment on this block'
+            }
             style={{ top }}
             className={cn(
               'pointer-events-auto absolute left-full ml-2 flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs transition-opacity',
               count > 0 || open || hovered === blockId ? 'opacity-100' : 'opacity-0',
               open
                 ? 'bg-question-soft text-question'
-                : count > 0
-                  ? 'bg-raised text-ink-2 hover:text-ink'
-                  : 'text-ink-3 hover:bg-raised hover:text-ink-2',
+                : stale
+                  ? 'bg-flow-soft text-flow'
+                  : count > 0
+                    ? 'bg-raised text-ink-2 hover:text-ink'
+                    : 'text-ink-3 hover:bg-raised hover:text-ink-2',
             )}
           >
             <Icon className="size-3.5" aria-hidden />

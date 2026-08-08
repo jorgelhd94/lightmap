@@ -1,8 +1,8 @@
 import { Archive, Inbox, SquareTerminal } from 'lucide-react'
 import { useMemo } from 'react'
 
-import { usePlans, useProjects } from '@/api/queries'
-import type { PlanListParams } from '@/api/client'
+import { usePlanCounts, usePlans, useProjects } from '@/api/queries'
+import { PLANS_PER_PAGE, type PlanListParams } from '@/api/client'
 import type { PlanStatus, PlanSummary } from '@/api/types'
 import { EmptyState, ErrorState } from '@/components/common/States'
 import { PlanFilters } from '@/components/plans/PlanFilters'
@@ -10,6 +10,7 @@ import { PlanListSkeleton } from '@/components/plans/PlanListSkeleton'
 import { PlanRow } from '@/components/plans/PlanRow'
 import { QueueStats } from '@/components/plans/QueueStats'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
 import { useCurrentProject } from '@/hooks/useCurrentProject'
 import { usePlanFilters } from '@/hooks/usePlanFilters'
 import { STATUS_META, STATUS_ORDER } from '@/lib/status'
@@ -30,13 +31,11 @@ export function PlanListPage() {
     [statuses, query, archived, project],
   )
 
-  const { data: plans, isPending, error } = usePlans(params)
-  const { data: allPlans } = usePlans({
-    ...(archived ? { archived: true } : {}),
-    ...(project ? { project } : {}),
-  })
+  const { plans, total, isPending, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
+    usePlans(params)
+  const { data: queue } = usePlanCounts(project)
 
-  const counts = useMemo(() => countByStatus(allPlans), [allPlans])
+  const counts = queue?.byStatus ?? {}
   const grouped = useMemo(() => groupByStatus(plans), [plans])
   const filtered = statuses.length > 0 || query.trim().length > 0
 
@@ -46,7 +45,7 @@ export function PlanListPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-5xl space-y-6 px-6 pb-16 pt-6">
-        {!archived && allPlans && allPlans.length > 0 && <QueueStats plans={allPlans} />}
+        {!archived && queue && <QueueStats counts={queue} />}
 
         <PlanFilters
           selected={statuses}
@@ -88,6 +87,14 @@ export function PlanListPage() {
           />
         )}
 
+        {plans && plans.length > 0 && (
+          <p className="px-0.5 text-2xs text-ink-3">
+            {plans.length === total
+              ? `${total} plan${total === 1 ? '' : 's'}`
+              : `Showing ${plans.length} of ${total}`}
+          </p>
+        )}
+
         {grouped.map(([status, group]) => (
           <section key={status} className="space-y-2">
             <div className="flex items-center gap-2 px-0.5">
@@ -105,19 +112,19 @@ export function PlanListPage() {
             </div>
           </section>
         ))}
+        {hasNextPage && (
+          <div className="flex justify-center pt-2">
+            <Button variant="outline" onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+              {isFetchingNextPage ? 'Loading…' : `Load ${Math.min(PLANS_PER_PAGE, total - (plans?.length ?? 0))} more`}
+            </Button>
+          </div>
+        )}
       </div>
       </div>
     </div>
   )
 }
 
-function countByStatus(plans?: PlanSummary[]): Partial<Record<PlanStatus, number>> {
-  const counts: Partial<Record<PlanStatus, number>> = {}
-  for (const plan of plans ?? []) {
-    counts[plan.status] = (counts[plan.status] ?? 0) + 1
-  }
-  return counts
-}
 
 /** Grouped in review order so what needs a decision sits at the top of the page. */
 function groupByStatus(plans?: PlanSummary[]): [PlanStatus, PlanSummary[]][] {

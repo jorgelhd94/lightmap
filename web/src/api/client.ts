@@ -57,15 +57,37 @@ export interface PlanListParams {
   archived?: boolean
 }
 
-export function fetchPlans(params: PlanListParams = {}): Promise<PlanSummary[]> {
+/** One page of the queue and how long the queue is, so the list can say what it is not showing. */
+export interface PlanPage {
+  items: PlanSummary[]
+  total: number
+}
+
+/** The shape of the queue, counted by the server rather than by whatever page happened to load. */
+export interface PlanCounts {
+  byStatus: Partial<Record<PlanStatus, number>>
+  byProject: Record<string, number>
+  archived: number
+  openQuestions: number
+  unresolvedComments: number
+}
+
+export const PLANS_PER_PAGE = 50
+
+export function fetchPlans(params: PlanListParams = {}, offset = 0): Promise<PlanPage> {
   const search = new URLSearchParams()
   if (params.status?.length) search.set('status', params.status.join(','))
   if (params.project) search.set("project", params.project)
   if (params.q) search.set('q', params.q)
   if (params.archived) search.set('archived', 'true')
+  search.set('limit', String(PLANS_PER_PAGE))
+  if (offset) search.set('offset', String(offset))
 
-  const query = search.toString()
-  return request<PlanSummary[]>(`/plans${query ? `?${query}` : ''}`)
+  return request<PlanPage>(`/plans?${search.toString()}`)
+}
+
+export function fetchPlanCounts(project: string): Promise<PlanCounts> {
+  return request<PlanCounts>(`/plans/counts${project ? `?project=${project}` : ''}`)
 }
 
 export function fetchPlan(planId: string): Promise<Plan> {

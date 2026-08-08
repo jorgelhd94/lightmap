@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useDeleteProject, usePlans, useProjects } from '@/api/queries'
+import { useDeleteProject, usePlanCounts, useProjects } from '@/api/queries'
 import type { Project } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -20,13 +20,13 @@ import { relativeTime } from '@/lib/time'
 
 export function ProjectsPage() {
   const { data: projects, isPending, error } = useProjects()
-  const { data: plans } = usePlans({})
+  const { data: queue } = usePlanCounts('')
   const remove = useDeleteProject()
 
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Project | undefined>()
 
-  const counts = countByProject(plans)
+  const counts = queue?.byProject ?? {}
 
   return (
     <div className="flex h-full flex-col bg-canvas">
@@ -147,10 +147,3 @@ export function ProjectsPage() {
   )
 }
 
-function countByProject(plans?: { projectId: string }[]): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const plan of plans ?? []) {
-    counts[plan.projectId] = (counts[plan.projectId] ?? 0) + 1
-  }
-  return counts
-}
