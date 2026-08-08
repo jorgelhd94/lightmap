@@ -1,7 +1,6 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import { MessageSquare, MessageSquarePlus } from 'lucide-react'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { isListContainer } from '@/editor/lists'
@@ -47,13 +46,16 @@ export function CommentRail({
     selector: ({ editor: current }) => anchoredBlocks(current).map(([id]) => id).join(' '),
   })
 
-  const anchors = useAnchors(editor, ids)
-  const hovered = useHoveredBlock(editor, anchors)
-  const host = editor.view.dom.parentElement
-  if (!host) return null
+  // Its own box rather than a portal into the editor: portalling into DOM ProseMirror manages
+  // makes React tear down nodes their owner has already removed, which kills the whole tree on
+  // the way out of the page. This overlays the same rect without sharing a parent with it.
+  const box = useRef<HTMLDivElement>(null)
+  const anchors = useAnchors(editor, box, ids)
+  const hovered = useHoveredBlock(box, anchors)
 
-  return createPortal(
+  return (
     <Popover open={floating && active !== null} onOpenChange={(next) => !next && onPick('')}>
+      <div ref={box} aria-hidden={false} className="pointer-events-none absolute inset-0">
       {anchors.map(({ blockId, top }) => {
         const count = counts[blockId] ?? 0
         const open = active === blockId
@@ -66,7 +68,7 @@ export function CommentRail({
             aria-label={count > 0 ? `${count} open comments on this block` : 'Comment on this block'}
             style={{ top }}
             className={cn(
-              'absolute left-full ml-2 flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs transition-opacity',
+              'pointer-events-auto absolute left-full ml-2 flex h-6 items-center gap-1 rounded-md px-1.5 text-2xs transition-opacity',
               count > 0 || open || hovered === blockId ? 'opacity-100' : 'opacity-0',
               open
                 ? 'bg-question-soft text-question'
@@ -89,6 +91,7 @@ export function CommentRail({
           <Fragment key={blockId}>{tab}</Fragment>
         )
       })}
+      </div>
 
       <PopoverContent
         side="right"
@@ -99,8 +102,7 @@ export function CommentRail({
       >
         {children}
       </PopoverContent>
-    </Popover>,
-    host,
+    </Popover>
   )
 }
 
@@ -136,11 +138,11 @@ function anchoredBlocks(editor: Editor): [string, number][] {
  * Where each block sits inside the editor's box. Re-measured when the document changes shape or
  * the column resizes; scrolling moves the box and the tabs with it, so it is not a trigger.
  */
-function useAnchors(editor: Editor, ids: string): Anchor[] {
+function useAnchors(editor: Editor, box: RefObject<HTMLDivElement | null>, ids: string): Anchor[] {
   const [anchors, setAnchors] = useState<Anchor[]>([])
 
   useEffect(() => {
-    const host = editor.view.dom.parentElement
+    const host = box.current
     if (!host) return
 
     const measure = () => {
@@ -161,7 +163,7 @@ function useAnchors(editor: Editor, ids: string): Anchor[] {
     const observer = new ResizeObserver(measure)
     observer.observe(host)
     return () => observer.disconnect()
-  }, [editor, ids])
+  }, [editor, box, ids])
 
   return anchors
 }
@@ -171,16 +173,18 @@ function useAnchors(editor: Editor, ids: string): Anchor[] {
  * ProseMirror. `posAtCoords` answers with a position, and an atom — every block with a node view,
  * which is most of them — has no position inside it to resolve, so it left them all unreachable.
  */
-function useHoveredBlock(editor: Editor, anchors: Anchor[]): string | null {
+function useHoveredBlock(box: RefObject<HTMLDivElement | null>, anchors: Anchor[]): string | null {
   const [hovered, setHovered] = useState<string | null>(null)
 
   useEffect(() => {
-    const host = editor.view.dom.parentElement
+    // The overlay takes no pointer events, so hover is watched on the box the document sits in.
+    const host = box.current?.parentElement
     if (!host) return
 
     const onMove = (event: MouseEvent) => {
       // Read at every event: the box moves as the document scrolls under it.
-      const base = host.getBoundingClientRect()
+      const base = box.current?.getBoundingClientRect()
+      if (!base) return
       const y = event.clientY - base.top
       const at = anchors.find((row) => y >= row.top && y < row.top + row.height)
       setHovered(at?.blockId ?? null)
@@ -193,7 +197,7 @@ function useHoveredBlock(editor: Editor, anchors: Anchor[]): string | null {
       host.removeEventListener('mousemove', onMove)
       host.removeEventListener('mouseleave', onLeave)
     }
-  }, [editor, anchors])
+  }, [box, anchors])
 
   return hovered
 }

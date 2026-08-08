@@ -62,7 +62,7 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Review</SidebarGroupLabel>
+          <SidebarGroupLabel>Plans</SidebarGroupLabel>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton tooltip="Search plans · ⌘K" onClick={onOpenSearch}>

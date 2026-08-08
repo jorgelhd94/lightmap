@@ -189,6 +189,9 @@ function PlanView({ plan }: { plan: Plan }) {
 
       <hr className="my-8 border-line" />
 
+      {/* One positioned box for both, so the rail overlays the document without living inside
+          the DOM ProseMirror owns. */}
+      <div className="relative">
       <PlanEditor editor={editor} menu={menu} editable={editable} />
 
       {editor && (
@@ -211,6 +214,7 @@ function PlanView({ plan }: { plan: Plan }) {
           )}
         </CommentRail>
       )}
+      </div>
     </PlanFrame>
   )
 }
