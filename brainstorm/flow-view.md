@@ -1,7 +1,8 @@
 # The flow view: documenting one process visually
 
 **Date:** 2026-08-09
-**Status:** exploration, being enriched. No decision taken, nothing written into `idea.md`, no code.
+**Status:** exploration, being enriched. A direction has been taken — the model traces, no indexer
+— but nothing is written into `idea.md` and no code exists.
 
 ## What the owner actually asked for
 
@@ -46,8 +47,7 @@ Those boundaries are concrete and detectable without ambiguity. For `revo`:
 | Exit | the response to the user |
 
 Nine kinds, one icon each — the same vocabulary size as n8n. A flow through two hundred functions
-draws as roughly a dozen nodes. It is derived by analysis, so no prose is generated and nothing
-needs to be trusted.
+draws as roughly a dozen nodes.
 
 ## The five questions, classified
 
@@ -76,6 +76,174 @@ does not know what asynq is. It is also the clearest reason a bought tool will n
 Visually the async segment should **hang** off the flow rather than continue the main line — the
 same treatment n8n gives the sub-nodes dangling under its agent node.
 
+---
+
+## Who does the tracing: the model, not an indexer
+
+**Decided in conversation, 2026-08-09.** The trace is written by a model following a skill, not
+computed by an SSA/VTA indexer. What the skill stores is not the answer but the **method**: start
+at the chi route, follow the middleware chain, find the store calls, find the `asynq` enqueues,
+cross to the handler registered for that task type.
+
+This skips the indexer entirely — no SSA, no VTA, no per-package incremental re-indexing, no
+toolchain in the runtime image. It also generalises to any codebase without one analyser per
+language, which is the same argument §6 makes for consuming SCIP rather than writing analysers.
+
+The cost is that a model can invent a node, or quietly skip one. Two rules close that gap, and
+both are requirements rather than style:
+
+> **No node without `file:line`.** A node that cannot be cited is not drawn.
+
+That does not make the trace deterministic. It makes it **checkable**, which is the difference
+between *the model says a task is enqueued here* and *a task is enqueued at `worker.go:571`, go
+and look*. It is also what keeps this out of the CodeBoarding/DeepWiki category, where the output
+is a plausible narrative with nothing to verify it against.
+
+> **The document states what it did not follow.** Branches not chased, error paths skipped, a
+> `switch` with eight cases where three were read.
+
+A trace that admits its gaps is useful. One that looks complete and is not is worse than nothing,
+and it is exactly the failure the owner rejected on sight in the existing tools.
+
+### What the model cannot do
+
+Count. Question 5 is exhaustiveness over 234 endpoints, and a model reading four route files will
+miss some without anyone noticing. That one stays code: walk the chi router tree and each route's
+middleware chain. It is also the cheapest thing in this document — days, no graph, no layout.
+
+**The split: questions 1–4 to the skill, question 5 to code.**
+
+---
+
+## A flow is an entity, not a plan block
+
+A traced flow is not a document the agent writes once into a plan. It is a thing that lives, gets
+re-read, and goes out of date. That makes it a sibling of `plan`, not a part of one — the same
+shape the Excalidraw note argued for designs.
+
+What a flow carries:
+
+- a **name** a human gave it (*bank payout*), because "the flow from `POST /v1/payouts/bank`" is
+  not what anyone calls it;
+- the **entry point** it starts from;
+- the **commit** it was traced at;
+- its **nodes**, each with a kind, a label, a citation and the symbol it sits in;
+- its **edges**, including the async hops;
+- what the trace **did not follow**.
+
+It belongs to a project. Anchoring a *plan* onto a flow — *this change touches these three flows* —
+is the `block_refs` thesis arriving from the other direction, and is not P1 work.
+
+---
+
+## Refresh: a flow knows when its code moved
+
+**Requested by the owner, 2026-08-09.** A flow document is a claim about the code at an instant.
+§15 names stale indexes as the historical killer of tools in this category, and a generated
+document with no link back to the code is the worst version of that problem — it is confidently
+wrong and nothing says so.
+
+The product already solved this shape once. `Comment.Outdated()` marks a comment when the block
+underneath it changed, derived on every read and never stored, and it deliberately claims only
+that something moved rather than that the answer is now wrong. A flow node should behave the same
+way against code instead of against blocks.
+
+### The signal
+
+The flow stores the commit it was traced at. On a refresh check:
+
+```
+git diff --name-only <traced_at>..HEAD
+```
+
+Any node whose cited file appears in that list is **suspect**. No indexer, no watcher, no hashing
+scheme — git already records exactly what changed, and it is already on the machine where the code
+lives.
+
+### Anchoring, so the citation survives an edit
+
+A raw `file:line` drifts the moment anything above it grows. The lesson is already written down in
+TODO item 3 for comments: anchor on something stable and compute the display value at render time.
+
+Here that means a node stores **`file` + the enclosing symbol** as its anchor, and `line` only as
+what it shows the human. A hunk-level `git diff` then answers whether the change actually touched
+that symbol's range, which is materially more precise than file granularity and still needs no
+analysis of our own.
+
+File granularity over-reports: a change anywhere in `accountstore.go` marks every node citing it.
+Over-reporting is the safe direction. It says *look here* and never says *this is fine* when it is
+not.
+
+### The re-trace
+
+Only suspect segments are re-traced. Everything untouched is **copied forward verbatim, never
+regenerated.**
+
+That rule is not an optimisation, it is what makes the whole idea work. A model re-tracing a whole
+flow will phrase things differently on every run for reasons that have nothing to do with the
+code, and a change list full of that noise is a change list nobody reads. Freezing the untouched
+segments means every row in the diff corresponds to something that actually moved.
+
+---
+
+## Flow drift, which is the part nobody has
+
+Once a flow can be re-traced against a later commit, diffing the two traces produces something
+better than documentation: **a diff of behaviour.**
+
+Rows that list well:
+
+| Change | Why it matters |
+|---|---|
+| A guard was added or removed | `IdempotencyKey` disappearing from a payout route is an incident waiting |
+| A sync DB write became an async enqueue | the failure semantics of the whole flow changed |
+| A new branch appeared | one more path nobody documented |
+| A branch disappeared | dead handling, or a silently dropped case |
+| An external call was added | a new dependency in the critical path |
+| A node's citation moved only | cosmetic, and should be foldable out of the list |
+
+*"The bank payout flow lost its idempotency guard three commits ago"* is not documentation. §14
+already reserves the words **drift reports** for P4, and this gives them a concrete meaning that
+does not depend on the indexer existing.
+
+It also closes a loop with the plan half. A plan says what should change; a flow diff says what
+did. Comparing the two is the review loop reaching the code, and it is the first thing in this
+document that no tool on the market does at all.
+
+---
+
+## What this is deliberately not
+
+- **Not a general architecture map.** See the next section.
+- **Not LLM-written prose.** CodeBoarding and DeepWiki generate a plausible narrative; the
+  citation rule makes this generate a checkable claim instead.
+- **Not a replacement for the plan.** A flow describes what the code does today. A plan describes
+  what it should do next.
+
+## The whole-codebase map: argued against
+
+Asked directly and answered no, for four reasons.
+
+1. **It is the thing that was already rejected.** *Too generic, too much text* describes a map of
+   everything. Restyling it does not change what it draws.
+2. **The graveyard.** Sourcetrail was open sourced and archived; CodeSee was funded and shut down.
+   Both were exactly this. The pattern to suspect: the map gets opened during onboarding and never
+   again.
+3. **It is not legible at the size of `revo`.** 234 endpoints. There is no zoom level at which the
+   drawing is both complete and useful.
+4. **None of the five questions is global.** Every one starts somewhere specific.
+
+Where a global view does earn its place, and neither is a canvas:
+
+- **As a table** — the endpoint inventory, dead code, which flows exist. Read, sorted, filtered.
+- **As a picker** — not a map you read, but how you choose where to start a trace. A search box
+  and a list.
+
+Later, with anchoring, a plan painted over the flows it touches. That is a highlighted subset, not
+the map.
+
+---
+
 ## UI references, and what each contributes
 
 Supplied by the owner. The applications are unrelated to LightMap; only the visual grammar is
@@ -86,66 +254,60 @@ being borrowed.
 - **The small node card** (Anthropic tool → Postgres query) — the anatomy of a single node:
   provider on top, **kind** in colour, name underneath. Three lines, never a paragraph.
 - **Railway** — grouping segments into titled boxes on a canvas, with state legible without
-  opening anything. Useful for separating what happens synchronously from what happens after.
-
-## What this is deliberately not
-
-- **Not a general architecture map.** The unit is one flow, chosen by the reader.
-- **Not LLM-written prose.** CodeBoarding and DeepWiki generate a plausible narrative; this
-  generates a claim that can be checked. Prose is what the owner rejected, and non-determinism is
-  what `idea.md` §1 rejected.
-- **Not a replacement for the plan.** A flow describes what the code does today. A plan describes
-  what it should do next.
+  opening anything. Useful for separating what happens synchronously from what happens after, and
+  for showing which segments are stale.
 
 ## Where it sits against idea.md
 
 §6 already says *flows are paths from entry points* and §10 already reserves a map view, so this
-does not contradict the design. What it changes is the emphasis: the map was framed as a
-navigable graph of the whole codebase, and this reframes the headline artefact as **one traced
-flow**, with the whole-codebase view demoted to a way of picking a starting point.
+does not contradict the design. Two things change:
 
-The endpoint inventory has no home in `idea.md` at all today.
+- The headline artefact becomes **one traced flow**, with any whole-codebase view demoted to a way
+  of picking a starting point.
+- **Flows arrive without the indexer.** §14 sequences the map behind P1; a model-traced flow with
+  citations does not need it, which moves most of this value far earlier than the roadmap assumes.
 
-## What is cheapest, and it is not the graph
+The endpoint inventory and flow drift have no home in `idea.md` today.
 
-Measured on `revo` while this was being discussed: **234 endpoints** across four route files, with
-a guard vocabulary of at least `AuthMdw.Authenticate`, `IAMAuthMdw.Authenticate`,
-`AuthorizerMdw.RequirePermission`, `KycAuthorizer.RequireVerifiedKycOrKyb` and
-`IdempotencyMdw.IdempotencyKey`, plus a family of `*Ctx` parameter middlewares.
+## Suggested order, given the design is settled and the build is not
 
-Question 5 is answered by walking the chi router tree and each route's middleware chain. No call
-graph, no SSA, no VTA, no layout engine. Days rather than weeks, and the resulting table is likely
-to be uncomfortable in a useful way.
+Going all in on the design does not mean shipping it in one piece. Four steps, each demoable:
 
-The flow view comes after, and carries the real work: boundaries, branches and the async hop.
+1. **The endpoint table.** Router tree plus middleware chain, in code. Days. Answers question 5
+   completely and needs nothing else in this document to exist.
+2. **The tracing skill**, with both rules, emitting a Mermaid `diagram` into a plan. Renders today
+   with zero new code, and its real output is knowing where the model is wrong.
+3. **The flow as an entity** — stored, named, with its citations and its commit.
+4. **Refresh and drift**, which is where the product stops being documentation.
 
 ## Open questions
 
-- **Does this need the full indexer at all?** Four of the five questions may fall out of a narrow
-  analysis — router tree, asynq registry, store calls — without SSA or VTA. If so, the flow view
-  ships far earlier than P1, and VTA stays reserved for impact and dead code. This is the question
-  with the most leverage and it is unanswered.
 - **Which branches become nodes?** A real handler holds dozens of `if`s. The proposal is that only
   branches changing the *class* of outcome qualify — success versus error, synchronous versus
-  enqueued, provider A versus B — but that needs a rule precise enough to implement.
-- **Is a flow derived or named?** Deriving it on every read follows the standing rule. A *named*
-  flow ("bank payout") with a human label is stored configuration, closer to the entry-point
-  patterns already planned for `lightmap.yaml`.
+  enqueued, provider A versus B — but that needs a rule precise enough for a skill to follow
+  repeatably.
+- **How is a suspect segment bounded?** Re-tracing "only what changed" requires knowing where a
+  segment starts and ends. Node granularity is the obvious answer and may be too fine.
+- **What happens when the entry point itself moves or is deleted?**
 - **One canvas or several when a flow fans out** into many async paths.
-- **Where does it render?** The cheap version emits a Mermaid `diagram` block into a plan and
-  costs almost nothing. The expensive version is an interactive canvas in the UI, which is where
-  the n8n look actually lives. These are very different amounts of work for related outcomes.
-- **Which library**, if it is a canvas. React Flow is the obvious candidate for this look, with
-  dagre or elk for layout.
-- **How is staleness shown?** A drawn flow is a claim about the code at an instant, and §15 names
-  stale indexes as the historical killer of tools in this category.
-- **Does a flow belong to a project, to a plan, or to neither?** Anchoring a plan onto a flow is
-  the `block_refs` thesis arriving from the other direction.
+- **Where does it render?** The cheap version is a Mermaid `diagram` block. The n8n look needs an
+  interactive canvas, most likely React Flow with dagre or elk. These are very different amounts
+  of work for related outcomes.
+- **Does a flow need review?** It describes code rather than proposing a change, so the
+  publish/approve lifecycle probably does not apply — but comments on a node might, and that is
+  the same rail already built.
+- **Who triggers a refresh?** A human opening a stale flow, a hook on commit, or a scheduled
+  sweep. §15's freshness rule argues for the age being visible either way.
+- **Does the endpoint table also drift?** Guards appearing and disappearing is the highest-value
+  drift row in the list above, and it comes from the cheapest artefact.
 
 ## Appendix: what was measured, not assumed
 
 - Route verbs in `infrastructure/server/routes/`: 112 `Get`, 86 `Post`, 18 `Put`, 16 `Delete`,
   2 `Patch` — 234 total, in `account.go`, `admin.go`, `portal.go` and `public.go`.
+- Guard vocabulary in use includes `AuthMdw.Authenticate`, `IAMAuthMdw.Authenticate`,
+  `AuthorizerMdw.RequirePermission`, `KycAuthorizer.RequireVerifiedKycOrKyb` and
+  `IdempotencyMdw.IdempotencyKey`, alongside a family of `*Ctx` parameter middlewares.
 - Async registration takes the form `mux.HandleFunc(task.TypeX, processor.HandleX)`, with the
   handler on a processor type; the enqueue side is elsewhere and unlinked by any call edge.
 - Stores are reached through fields (`h.store`, `p.aStore`), so resolving which concrete type runs
