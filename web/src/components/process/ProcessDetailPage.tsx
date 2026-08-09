@@ -14,7 +14,8 @@ import { useParams } from 'react-router-dom'
 import '@xyflow/react/dist/base.css'
 
 import { useProcess } from '@/api/queries'
-import { ErrorState, Spinner } from '@/components/common/States'
+import { Missing } from '@/components/common/Missing'
+import { Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { StateCard } from '@/components/process/StateCard'
 import { layout } from '@/components/process/layout'
@@ -39,7 +40,7 @@ export function ProcessDetailPage() {
   )
 
   if (isPending) return <Spinner label="Loading lifecycle" />
-  if (error) return <ErrorState error={error} />
+  if (error) return <Missing kind="lifecycle" error={error} />
   if (!process) return null
 
   const leaving = process.transitions.filter((t) => t.from === selected)

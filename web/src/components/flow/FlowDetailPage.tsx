@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { useFlow } from '@/api/queries'
-import { ErrorState, Spinner } from '@/components/common/States'
+import { Missing } from '@/components/common/Missing'
+import { Spinner } from '@/components/common/States'
 import { FlowCanvas } from '@/components/flow/FlowCanvas'
 import { FlowNodePanel } from '@/components/flow/FlowNodePanel'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,7 +15,7 @@ export function FlowDetailPage() {
   const [selected, setSelected] = useState<string | null>(null)
 
   if (isPending) return <Spinner label="Loading flow" />
-  if (error) return <ErrorState error={error} />
+  if (error) return <Missing kind="flow" error={error} />
   if (!flow) return null
 
   const node = flow.nodes.find((n) => n.id === selected) ?? null

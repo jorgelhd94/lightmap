@@ -7,7 +7,9 @@ import (
 	"net/http"
 
 	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/flow"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/process"
 	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
@@ -44,6 +46,24 @@ func writeError(w http.ResponseWriter, err error) {
 		return
 	}
 
+	var flowInvalid *flow.ValidationError
+	if errors.As(err, &flowInvalid) {
+		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{
+			Error:  "the flow is not valid",
+			Fields: flowFields(flowInvalid.Fields),
+		})
+		return
+	}
+
+	var processInvalid *process.ValidationError
+	if errors.As(err, &processInvalid) {
+		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{
+			Error:  "the lifecycle is not valid",
+			Fields: processFields(processInvalid.Fields),
+		})
+		return
+	}
+
 	var field *plan.FieldError
 	if errors.As(err, &field) {
 		writeJSON(w, http.StatusUnprocessableEntity, errorResponse{
@@ -57,6 +77,8 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, app.ErrNotFound),
 		errors.Is(err, plan.ErrNotFound),
 		errors.Is(err, project.ErrNotFound),
+		errors.Is(err, app.ErrFlowNotFound),
+		errors.Is(err, app.ErrProcessNotFound),
 		errors.Is(err, user.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, errorResponse{Error: err.Error()})
 	case errors.Is(err, plan.ErrTransitionDenied),
@@ -84,4 +106,20 @@ func decodeBody(w http.ResponseWriter, r *http.Request, target any) bool {
 		return false
 	}
 	return true
+}
+
+func flowFields(in []flow.FieldError) []fieldError {
+	out := make([]fieldError, 0, len(in))
+	for _, e := range in {
+		out = append(out, fieldError{Field: e.Field, Message: e.Message})
+	}
+	return out
+}
+
+func processFields(in []process.FieldError) []fieldError {
+	out := make([]fieldError, 0, len(in))
+	for _, e := range in {
+		out = append(out, fieldError{Field: e.Field, Message: e.Message})
+	}
+	return out
 }
