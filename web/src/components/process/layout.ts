@@ -43,6 +43,7 @@ export function layout(process: Process): { nodes: Node[]; edges: Edge[] } {
       id: `t${i}`,
       source: t.from,
       target: t.to,
+      type: 'smoothstep',
       label: t.trigger,
       className: t.unwired ? 'flow-edge-unwired' : 'flow-edge-call',
       data: { transition: t },

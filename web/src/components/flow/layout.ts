@@ -49,6 +49,9 @@ export function layout(flow: Flow): { nodes: Node[]; edges: Edge[] } {
       id: `e${i}`,
       source: edge.from,
       target: edge.to,
+      // Orthogonal, not bezier: a curve in a top-down graph swings out and back across its
+      // neighbours, and two of them crossing is unreadable at exactly the moment it matters.
+      type: 'smoothstep',
       label: edge.label || undefined,
       // Nothing calls across a queue, so the hop cannot be drawn like a call without lying.
       animated: edge.kind === 'queue',

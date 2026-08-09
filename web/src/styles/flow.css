@@ -50,3 +50,10 @@
   stroke-dasharray: 2 5;
   opacity: 0.8;
 }
+
+/* Labels sit on the line and the line is orthogonal, so the text needs its own ground to be read
+   over a crossing rather than through it. */
+.react-flow__edge-textwrapper .react-flow__edge-textbg {
+  fill: var(--canvas);
+  rx: 3;
+}

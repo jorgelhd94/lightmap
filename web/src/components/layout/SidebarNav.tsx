@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { usePlanCounts } from '@/api/queries'
+import { ProcessIndex } from '@/components/layout/ProcessIndex'
 import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { ProjectDialog } from '@/components/projects/ProjectDialog'
@@ -162,6 +163,9 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
+
+        {/* The lifecycle you are inside, as its own table of contents. */}
+        <ProcessIndex />
       </SidebarContent>
 
       <SidebarFooter>
