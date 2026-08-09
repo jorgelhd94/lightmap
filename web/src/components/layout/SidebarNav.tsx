@@ -1,9 +1,9 @@
-import { Archive, ChevronRight, Inbox, Layers, Search, Waypoints } from 'lucide-react'
+import { Archive, ChevronRight, Inbox, Layers, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { usePlanCounts } from '@/api/queries'
-import { ProcessIndex } from '@/components/layout/ProcessIndex'
+import { FlowTree } from '@/components/layout/FlowTree'
 import { ProjectSwitcher } from '@/components/layout/ProjectSwitcher'
 import { UserMenu } from '@/components/layout/UserMenu'
 import { ProjectDialog } from '@/components/projects/ProjectDialog'
@@ -148,24 +148,11 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
           </SidebarMenu>
         </SidebarGroup>
 
+        {/* Everything traced, always on screen: a lifecycle is a folder and its paths are inside it. */}
         <SidebarGroup>
           <SidebarGroupLabel>Code</SidebarGroupLabel>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip="Flows"
-                isActive={pathname.startsWith('/flows')}
-                onClick={() => go('/flows')}
-              >
-                <Waypoints />
-                <span>Flows</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+          <FlowTree />
         </SidebarGroup>
-
-        {/* The lifecycle you are inside, as its own table of contents. */}
-        <ProcessIndex />
       </SidebarContent>
 
       <SidebarFooter>
