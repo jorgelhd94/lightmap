@@ -277,10 +277,33 @@ Going all in on the design does not mean shipping it in one piece. Four steps, e
    branch. `go/parser` alone — no call graph, no SSA, no VTA, no layout engine, and no toolchain
    in the runtime image. Measured against `revo`: **630 endpoints**, 600 authenticated, **30
    open**, 403 with a permission check, 7 behind a condition.
-2. **The tracing skill**, with both rules, emitting a Mermaid `diagram` into a plan. Renders today
-   with zero new code, and its real output is knowing where the model is wrong.
+2. ~~**The tracing skill.**~~ **Built, 2026-08-09**, as `skills/lightmap-flow`, along with a second
+   scanner it leans on: `lightmap tasks` joins the two halves of a queue, which is the hop no call
+   graph crosses. Running the skill against `revo` found its own first gap — see below.
 3. **The flow as an entity** — stored, named, with its citations and its commit.
 4. **Refresh and drift**, which is where the product stops being documentation.
+
+## What running the skill against revo taught it
+
+The trace of the bank payout was started by following the skill exactly, which is the only way to
+find out where it is wrong.
+
+**Step 1 held.** One command gave the entry, the five guards — `Authenticate`, `UserAccCtx`,
+`RequireVerifiedKycOrKyb`, `RequireActiveAccount`, idempotency — and the handler expression, all
+cited, with nothing read. The route is registered as `r.With(idempotent).Post(…)`, which a grep
+would not have found at all.
+
+**Step 2 had a hole.** The citation a route carries is where it is *registered*, not where the
+handler is written, and the name it gives is an expression: `deps.PayoutHandler.CreateBankPayout`.
+Grepping that method name in `revo` returns five functions — on the handler, the service, the
+provider client, the portal handler and a DTO — and picking the wrong one sends the whole trace
+down a parallel path that reads perfectly well. The skill now says so and gives the two-step
+resolution: the deps struct names the type, the method lives on that type.
+
+**Worth fixing in the tool rather than the skill.** That resolution is syntactic: the
+`*RoutesDeps` struct in the same file maps the field to its type, and the method is declared on
+it. `lightmap routes` could cite the handler body instead of the registration, and then step 2
+stops being a search.
 
 ## Open questions
 
