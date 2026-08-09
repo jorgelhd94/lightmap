@@ -10,6 +10,8 @@ import {
   deleteProject,
   editComment,
   fetchCurrentUser,
+  fetchFlow,
+  fetchFlows,
   fetchPlan,
   fetchPlanCounts,
   fetchPlans,
@@ -226,5 +228,17 @@ export function useDeleteComment(planId: string) {
   return useMutation({
     mutationFn: (commentId: string) => deleteComment(commentId),
     onSuccess: invalidate,
+  })
+}
+
+export function useFlows(project: string) {
+  return useQuery({ queryKey: ['flows', project], queryFn: () => fetchFlows(project) })
+}
+
+export function useFlow(flowId: string) {
+  return useQuery({
+    queryKey: ['flow', flowId],
+    queryFn: () => fetchFlow(flowId),
+    enabled: flowId.length > 0,
   })
 }

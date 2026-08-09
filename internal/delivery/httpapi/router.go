@@ -35,6 +35,12 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			r.Patch("/projects/{projectID}", cfg.Handler.updateProject)
 			r.Delete("/projects/{projectID}", cfg.Handler.deleteProject)
 
+			r.Route("/flows", func(r chi.Router) {
+				r.Get("/", cfg.Handler.listFlows)
+				r.Get("/{flowID}", cfg.Handler.getFlow)
+				r.Delete("/{flowID}", cfg.Handler.deleteFlow)
+			})
+
 			r.Route("/plans", func(r chi.Router) {
 				r.Get("/", cfg.Handler.listPlans)
 				r.Get("/counts", cfg.Handler.planCounts)

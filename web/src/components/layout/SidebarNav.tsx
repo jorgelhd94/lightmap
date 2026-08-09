@@ -1,4 +1,4 @@
-import { Archive, ChevronRight, Inbox, Layers, Search } from 'lucide-react'
+import { Archive, ChevronRight, Inbox, Layers, Search, Waypoints } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -147,6 +147,21 @@ export function SidebarNav({ onOpenSearch }: { onOpenSearch: () => void }) {
           </SidebarMenu>
         </SidebarGroup>
 
+        <SidebarGroup>
+          <SidebarGroupLabel>Code</SidebarGroupLabel>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Flows"
+                isActive={pathname.startsWith('/flows')}
+                onClick={() => go('/flows')}
+              >
+                <Waypoints />
+                <span>Flows</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter>

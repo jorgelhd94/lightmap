@@ -304,3 +304,60 @@ export const STATUS_LABELS: Record<PlanStatus, string> = {
   rejected: 'Rejected',
 }
 
+
+export type FlowNodeKind =
+  | 'entry'
+  | 'guard'
+  | 'step'
+  | 'decision'
+  | 'write'
+  | 'enqueue'
+  | 'external'
+  | 'callback'
+  | 'exit'
+
+export interface FlowNode {
+  id: string
+  kind: FlowNodeKind
+  label: string
+  detail?: string
+  /** The citation. A node without one never leaves the domain. */
+  file: string
+  symbol?: string
+  line: number
+  service?: string
+}
+
+export interface FlowEdge {
+  from: string
+  to: string
+  label?: string
+  /** A queue hop is not a call, and is drawn detached because nothing calls across it. */
+  kind: 'call' | 'queue'
+}
+
+export interface Flow {
+  id: string
+  projectId: string
+  projectName: string
+  name: string
+  entry: string
+  summary?: string
+  /** What the trace did not follow. The domain refuses an empty one. */
+  gaps: string
+  commit?: string
+  crosses: string[]
+  nodes: FlowNode[]
+  edges: FlowEdge[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface FlowSummary {
+  id: string
+  projectId: string
+  name: string
+  entry: string
+  nodeCount: number
+  updatedAt: string
+}

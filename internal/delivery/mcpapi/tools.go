@@ -400,6 +400,8 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 		return textResult(renderPlanList(items))
 	})
 
+	s.addFlowTools(server)
+
 	return server
 }
 

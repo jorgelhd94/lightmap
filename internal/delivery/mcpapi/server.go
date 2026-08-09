@@ -13,6 +13,7 @@ import (
 
 type Server struct {
 	plans    *app.PlanService
+	flows    *app.FlowService
 	users    *app.UserService
 	projects *app.ProjectService
 	repo     app.UserRepository
@@ -20,9 +21,9 @@ type Server struct {
 	version  string
 }
 
-func New(plans *app.PlanService, users *app.UserService, projects *app.ProjectService, repo app.UserRepository, clock app.Clock, version string) *Server {
+func New(plans *app.PlanService, flows *app.FlowService, users *app.UserService, projects *app.ProjectService, repo app.UserRepository, clock app.Clock, version string) *Server {
 	return &Server{
-		plans: plans, users: users, projects: projects, repo: repo,
+		plans: plans, flows: flows, users: users, projects: projects, repo: repo,
 		clock: clock, version: version,
 	}
 }

@@ -1,0 +1,37 @@
+/* React Flow ships a light palette in its own variables; the theme is dark-only, so they are
+   pointed at our tokens rather than overridden rule by rule. */
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-edge-stroke: var(--line-strong);
+  --xy-edge-stroke-selected: var(--brand);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--raised);
+  --xy-controls-button-color: var(--ink-2);
+  --xy-controls-button-color-hover: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+}
+
+.react-flow__edge-path {
+  stroke-width: 1.5;
+}
+
+/* Nothing calls across a queue. Drawing the hop like a call would say the wrong thing about the
+   mechanism, so it is dashed and tinted with the accent the enqueue node already wears. */
+.flow-edge-queue .react-flow__edge-path {
+  stroke: var(--flow);
+  stroke-dasharray: 5 5;
+  opacity: 0.9;
+}
+
+.react-flow__edge-text {
+  fill: var(--ink-2);
+  font-size: 11px;
+}
+
+.react-flow__edge-textbg {
+  fill: var(--canvas);
+}
+
+.flow-controls button {
+  border-radius: 0.375rem;
+}

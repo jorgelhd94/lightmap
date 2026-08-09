@@ -3,6 +3,7 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
 @import './styles/document.css';
+@import './styles/flow.css';
 
 /* Dark only, on purpose: this is a review surface people keep open next to an
    editor. The ramp is OKLCH so the steps are perceptually even instead of

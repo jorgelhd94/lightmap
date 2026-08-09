@@ -25,3 +25,6 @@ func (e *NotFoundError) Unwrap() error { return ErrNotFound }
 func notFound(resource, id string) error {
 	return &NotFoundError{Resource: resource, ID: id}
 }
+
+// ErrFlowNotFound is the expected answer for a flow that is gone, not a failure.
+var ErrFlowNotFound = errors.New("flow not found")

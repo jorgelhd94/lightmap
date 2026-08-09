@@ -1,5 +1,7 @@
 import type {
   BlockType,
+  Flow,
+  FlowSummary,
   CurrentUser,
   Decision,
   Plan,
@@ -224,4 +226,12 @@ export async function fetchPlanMarkdown(planId: string): Promise<string> {
     throw new ApiError(response.status, `could not render the plan as markdown`)
   }
   return response.text()
+}
+
+export function fetchFlows(project: string): Promise<FlowSummary[]> {
+  return request<FlowSummary[]>(`/flows${project ? `?project=${project}` : ''}`)
+}
+
+export function fetchFlow(flowId: string): Promise<Flow> {
+  return request<Flow>(`/flows/${flowId}`)
 }

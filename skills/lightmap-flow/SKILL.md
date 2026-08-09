@@ -86,58 +86,37 @@ doubt, leave the branch out and say so in the gaps section.
 
 ## What to write into LightMap
 
-`resolve_project` first, exactly as `lightmap-plan` does, then `create_plan` with
-`publish: false` — a flow is not waiting for a decision, and publishing it would put it in the
-review queue as though it were.
+`resolve_project` first, then **`create_flow`**. A flow is its own thing, not a plan: it proposes
+nothing, so it has no draft, no review and no approval. Do not write a trace with `create_plan`.
 
-Title it **`Flow: <the name a person uses>`** — *Flow: bank payout*, not *Flow: POST
-/api/v1/payouts/bank*. Nobody calls it by its route.
+Name it the way a person says it — *Bank payout*, not *POST /api/v1/…/bank-payouts*. The route
+goes in `entry`, where the canvas already shows it.
 
-The blocks, in order:
+### The nodes
 
-1. A `note` saying in two or three sentences what the flow does and when it runs.
-2. The `diagram`, which is the document.
-3. A `heading` per segment, with a `note` under it citing `file:line` for each step and saying
-   what happens there. Prose, not a restatement of the diagram.
-4. A `callout` for anything that surprised you — an unguarded route on the path, work that is
-   enqueued and never run, a write with no transaction around it.
-5. A final `heading` **What this trace did not follow**, with a `note` listing the gaps.
+One per boundary, each with `key`, `kind`, `label`, `file` and `line`. The server refuses a node
+with no citation, so there is nothing to remember: a node you cannot cite will not save.
 
-Do not put the citations only in the diagram. Labels are short, and the reader needs the file
-next to the prose that explains the step.
+- `key` is your own handle, referenced by the edges. Short and unique within the flow.
+- `label` is at most 60 characters and goes on the card. A name, never a sentence.
+- `detail` is the one line under it, and is where the qualification goes.
+- `symbol` is the function the node sits in. Send it: a line number moves the moment anything
+  above it grows, and the symbol is what a refresh will anchor to.
+- `service` matters as soon as the flow crosses a queue into another repository.
 
-### The diagram
+The nine kinds: `entry`, `guard`, `step`, `decision`, `write`, `enqueue`, `external`,
+`callback`, `exit`. Each draws with its own icon and colour, so the canvas reads without a legend
+and you do not describe the kind in the label.
 
-Mermaid `flowchart TD`. Shape carries the kind, so the drawing reads without a legend:
+### The edges
 
-| Shape | Kind |
-|---|---|
-| `["…"]` | handler, step, exit |
-| `[/"…"/]` | guard |
-| `{"…"}` | decision |
-| `[("…")]` | DB write |
-| `[["…"]]` | async enqueue |
-| `{{"…"}}` | external call |
-| `-.->` | the queue hop, drawn detached because nothing calls across it |
+`from` and `to` are node keys. `label` is what the branch was, and belongs on every edge leaving
+a decision. `kind: "queue"` marks a hop into queued work — it draws dashed and detached, because
+nothing calls across a queue and drawing it as a call would misstate the mechanism.
 
-```mermaid
-flowchart TD
-  R["POST /payouts/bank"] --> G1[/"Authenticate"/]
-  G1 --> G2[/"RequirePermission"/]
-  G2 --> H["PayoutHandler.Create"]
-  H --> D{"balance sufficient?"}
-  D -->|"no"| E["422 insufficient funds"]
-  D -->|"yes"| W[("accounts: balance -= amount")]
-  W --> Q[["enqueue epgw:transfer:fiat:perform"]]
-  W --> OK["201 Created"]
-  Q -.-> P["ep-gw: PerformFiatTransfer"]
-  P --> X{{"provider API"}}
-```
+### Size
 
-**Quote every label.** A bare `(` or `:` in an unquoted label is a parse error, and half the
-labels in a real trace carry both.
-
-Keep it under about fifteen nodes. Past that it is two flows and should be two documents.
+Under about fifteen nodes. Past that it is two flows and should be two.
 
 ## Things that will bite you
 
@@ -157,5 +136,7 @@ Keep it under about fifteen nodes. Past that it is two flows and should be two d
 
 - To plan a change — that is `lightmap-plan`.
 - To answer one small question about one function. Read the code and answer it.
+- To propose a change to a flow you just traced. Trace it, hand over the URL, and if a change is
+  wanted, that is a separate `create_plan`.
 - On a codebase where you cannot run the commands. Say so rather than tracing blind; a flow
   document without citations is the thing this skill exists to avoid producing.

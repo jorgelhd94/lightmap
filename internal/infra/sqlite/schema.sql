@@ -75,3 +75,51 @@ CREATE TABLE IF NOT EXISTS plan_changes (
 );
 
 CREATE INDEX IF NOT EXISTS idx_changes_plan ON plan_changes(plan_id, created_at);
+
+-- A flow is one traced process. It is not a plan: nothing here proposes a change, and there is no
+-- review lifecycle, only what the code does and when the trace was taken.
+CREATE TABLE IF NOT EXISTS flows (
+    id         TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    name       TEXT NOT NULL,
+    entry      TEXT NOT NULL,
+    summary    TEXT NOT NULL DEFAULT '',
+    -- What the trace did not follow. The domain refuses an empty one.
+    gaps       TEXT NOT NULL,
+    -- The commit it was taken at, which is what a refresh diffs against.
+    commit_sha TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_flows_project ON flows(project_id, updated_at);
+
+-- Nodes are rows rather than a JSON blob so a comment can anchor to one later, the same way a
+-- comment anchors to a block.
+CREATE TABLE IF NOT EXISTS flow_nodes (
+    id       TEXT PRIMARY KEY,
+    flow_id  TEXT NOT NULL REFERENCES flows(id) ON DELETE CASCADE,
+    key      TEXT NOT NULL,
+    kind     TEXT NOT NULL,
+    label    TEXT NOT NULL,
+    detail   TEXT NOT NULL DEFAULT '',
+    file     TEXT NOT NULL,
+    symbol   TEXT NOT NULL DEFAULT '',
+    line     INTEGER NOT NULL,
+    service  TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_flow_nodes ON flow_nodes(flow_id, position);
+
+CREATE TABLE IF NOT EXISTS flow_edges (
+    id        TEXT PRIMARY KEY,
+    flow_id   TEXT NOT NULL REFERENCES flows(id) ON DELETE CASCADE,
+    from_node TEXT NOT NULL,
+    to_node   TEXT NOT NULL,
+    label     TEXT NOT NULL DEFAULT '',
+    kind      TEXT NOT NULL DEFAULT 'call',
+    position  INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_flow_edges ON flow_edges(flow_id, position);
