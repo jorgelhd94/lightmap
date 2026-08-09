@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/flow"
+	"github.com/jorgelhd94/lightmap/internal/domain/trace"
 )
 
 type flowNodeInput struct {
@@ -61,33 +62,30 @@ func (s *Server) addFlowTools(server *mcp.Server) {
 			"Use `kind: queue` on the edge into work handed to a queue. Nothing calls across that line, so it is " +
 			"drawn detached — and you cannot find the far side by reading, which is what `lightmap tasks` is for.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createFlowInput) (*mcp.CallToolResult, any, error) {
-		draft := flow.Draft{
-			ProjectID: in.ProjectID,
-			ProcessID: in.ProcessID,
-			Key:       in.Key,
-			Name:      in.Name,
-			Entry:     in.Entry,
-			Summary:   in.Summary,
-			Gaps:      in.Gaps,
-			Commit:    in.Commit,
-		}
-		for _, n := range in.Nodes {
-			draft.Nodes = append(draft.Nodes, flow.Node{
-				Key: n.Key, Kind: flow.Kind(n.Kind), Label: n.Label, Detail: n.Detail,
-				File: n.File, Symbol: n.Symbol, Line: n.Line, Service: n.Service,
-			})
-		}
-		for _, e := range in.Edges {
-			draft.Edges = append(draft.Edges, flow.Edge{
-				From: e.From, To: e.To, Label: e.Label, Kind: flow.EdgeKind(e.Kind),
-			})
-		}
-
-		created, err := s.flows.CreateFlow(ctx, draft)
+		created, err := s.flows.CreateFlow(ctx, draftOf(in))
 		if err != nil {
 			return nil, nil, err
 		}
 		return textResult(renderFlow(created, s.flows.FlowURL(created.ID)))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "update_flow",
+		Description: "Re-record a flow you already traced, keeping its id. Use this rather than tracing it " +
+			"again as a new one: a lifecycle transition names this flow, the sidebar links to it, and somebody " +
+			"may have its URL open — a fresh id breaks all three.\n\n" +
+			"Send the whole trace, not a patch. The server diffs it against the recording it replaces and " +
+			"reports what moved: a step gone, a branch that appeared, a queue hop that is no longer there. That " +
+			"difference is the reason to re-record rather than delete and start over.\n\n" +
+			"`lightmap flow check <id> <repo>` names the nodes citing code that has changed since the trace was " +
+			"taken. Re-read those and copy the rest forward as they are: a whole re-trace rephrases what nobody " +
+			"touched, and a change list full of that is one nobody reads.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateFlowInput) (*mcp.CallToolResult, any, error) {
+		updated, changes, err := s.flows.UpdateFlow(ctx, in.FlowID, draftOf(in.createFlowInput))
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(renderFlow(updated, s.flows.FlowURL(updated.ID)) + renderChanges(changes))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -127,5 +125,54 @@ func renderFlow(f *flow.Flow, url string) string {
 		fmt.Fprintf(&b, "  [%s] %-9s %s  (%s:%d)\n", n.ID, n.Kind, n.Label, n.File, n.Line)
 	}
 	b.WriteString("\nhand the url over. A flow is read, not approved, so there is nothing to publish.\n")
+	return b.String()
+}
+
+type updateFlowInput struct {
+	FlowID string `json:"flow_id" jsonschema:"id of the flow to re-record, from its URL or list_flows"`
+	createFlowInput
+}
+
+func draftOf(in createFlowInput) flow.Draft {
+	d := flow.Draft{
+		ProjectID: in.ProjectID,
+		ProcessID: in.ProcessID,
+		Key:       in.Key,
+		Name:      in.Name,
+		Entry:     in.Entry,
+		Summary:   in.Summary,
+		Gaps:      in.Gaps,
+		Commit:    in.Commit,
+	}
+	for _, n := range in.Nodes {
+		d.Nodes = append(d.Nodes, flow.Node{
+			Key: n.Key, Kind: flow.Kind(n.Kind), Label: n.Label, Detail: n.Detail,
+			File: n.File, Symbol: n.Symbol, Line: n.Line, Service: n.Service,
+		})
+	}
+	for _, e := range in.Edges {
+		d.Edges = append(d.Edges, flow.Edge{
+			From: e.From, To: e.To, Label: e.Label, Kind: flow.EdgeKind(e.Kind),
+		})
+	}
+	return d
+}
+
+// renderChanges puts the structural rows first and counts the citations that merely shifted, so a
+// re-trace of a busy file does not bury the one step that disappeared.
+func renderChanges(changes []trace.Change) string {
+	if len(changes) == 0 {
+		return "\nnothing changed since the last recording.\n"
+	}
+
+	notable := trace.Notable(changes)
+	var b strings.Builder
+	fmt.Fprintf(&b, "\n%d change(s) against the recording this replaces:\n", len(changes))
+	for _, c := range notable {
+		fmt.Fprintf(&b, "  %s\n", c)
+	}
+	if shifted := len(changes) - len(notable); shifted > 0 {
+		fmt.Fprintf(&b, "  and %d citation(s) that only moved\n", shifted)
+	}
 	return b.String()
 }

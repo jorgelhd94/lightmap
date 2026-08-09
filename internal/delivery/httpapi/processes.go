@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jorgelhd94/lightmap/internal/domain/process"
+	"github.com/jorgelhd94/lightmap/internal/domain/trace"
 )
 
 type stateResponse struct {
@@ -44,9 +45,11 @@ type processResponse struct {
 	States      []stateResponse      `json:"states"`
 	Transitions []transitionResponse `json:"transitions"`
 	// The states nothing can leave that are not endings — derived, never stored.
-	Stuck     []string  `json:"stuck"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Stuck []string `json:"stuck"`
+	// What the most recent re-recording moved.
+	Changes   []traceChangeResponse `json:"changes"`
+	CreatedAt time.Time             `json:"createdAt"`
+	UpdatedAt time.Time             `json:"updatedAt"`
 }
 
 type processSummaryResponse struct {
@@ -100,7 +103,12 @@ func (h *Handler) getProcess(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, toProcessResponse(p, name, byKey))
+	changes, err := h.changes.Latest(r.Context(), trace.SubjectProcess, p.ID, p.UpdatedAt)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toProcessResponse(p, name, byKey, changes))
 }
 
 func (h *Handler) deleteProcess(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +119,7 @@ func (h *Handler) deleteProcess(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func toProcessResponse(p *process.Process, projectName string, flowIDs map[string]string) processResponse {
+func toProcessResponse(p *process.Process, projectName string, flowIDs map[string]string, changes []trace.Change) processResponse {
 	states := make([]stateResponse, 0, len(p.States))
 	for _, s := range p.States {
 		states = append(states, stateResponse{
@@ -136,7 +144,7 @@ func toProcessResponse(p *process.Process, projectName string, flowIDs map[strin
 	return processResponse{
 		ID: p.ID, ProjectID: p.ProjectID, ProjectName: projectName,
 		Name: p.Name, Entity: p.Entity, Summary: p.Summary, Commit: p.Commit,
-		States: states, Transitions: moves, Stuck: stuck,
+		States: states, Transitions: moves, Stuck: stuck, Changes: toTraceChanges(changes),
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}
 }

@@ -60,31 +60,26 @@ func (s *Server) addProcessTools(server *mcp.Server) {
 			"tells you. Draw it anyway: the code intends the move, and a reader has to see that it cannot happen. " +
 			"A lifecycle that quietly omits it looks complete and is not.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createProcessInput) (*mcp.CallToolResult, any, error) {
-		draft := process.Draft{
-			ProjectID: in.ProjectID,
-			Name:      in.Name,
-			Entity:    in.Entity,
-			Summary:   in.Summary,
-			Commit:    in.Commit,
-		}
-		for _, st := range in.States {
-			draft.States = append(draft.States, process.State{
-				Key: st.Key, Name: st.Name, Kind: process.StateKind(st.Kind),
-				Detail: st.Detail, File: st.File, Symbol: st.Symbol, Line: st.Line,
-			})
-		}
-		for _, t := range in.Transitions {
-			draft.Transitions = append(draft.Transitions, process.Transition{
-				From: t.From, To: t.To, Trigger: t.Trigger, Detail: t.Detail, Flow: t.Flow,
-				File: t.File, Symbol: t.Symbol, Line: t.Line, Unwired: t.Unwired,
-			})
-		}
-
-		created, err := s.processes.CreateProcess(ctx, draft)
+		created, err := s.processes.CreateProcess(ctx, processDraftOf(in))
 		if err != nil {
 			return nil, nil, err
 		}
 		return textResult(renderProcess(created, s.processes.ProcessURL(created.ID)))
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "update_process",
+		Description: "Re-record a lifecycle you already captured, keeping its id so the flows that belong to " +
+			"it and every link into it survive the correction.\n\n" +
+			"Send the whole thing, not a patch. The server diffs it against what it replaces, and the row worth " +
+			"the exercise is a transition that gained or lost its producer: nothing fails when an event simply " +
+			"stops being published, no test goes red, and orders pile up in a state nothing can leave.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in updateProcessInput) (*mcp.CallToolResult, any, error) {
+		updated, changes, err := s.processes.UpdateProcess(ctx, in.ProcessID, processDraftOf(in.createProcessInput))
+		if err != nil {
+			return nil, nil, err
+		}
+		return textResult(renderProcess(updated, s.processes.ProcessURL(updated.ID)) + renderChanges(changes))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -137,4 +132,33 @@ func renderProcess(p *process.Process, url string) string {
 			"this lifecycle refers to, or the reader can see when it happens and never what it does.\n", len(missing))
 	}
 	return b.String()
+}
+
+type updateProcessInput struct {
+	ProcessID string `json:"process_id" jsonschema:"id of the lifecycle to re-record, from its URL or list_processes"`
+	createProcessInput
+}
+
+// Both tools read the same input, so a field added to one cannot go missing from the other.
+func processDraftOf(in createProcessInput) process.Draft {
+	d := process.Draft{
+		ProjectID: in.ProjectID,
+		Name:      in.Name,
+		Entity:    in.Entity,
+		Summary:   in.Summary,
+		Commit:    in.Commit,
+	}
+	for _, st := range in.States {
+		d.States = append(d.States, process.State{
+			Key: st.Key, Name: st.Name, Kind: process.StateKind(st.Kind),
+			Detail: st.Detail, File: st.File, Symbol: st.Symbol, Line: st.Line,
+		})
+	}
+	for _, t := range in.Transitions {
+		d.Transitions = append(d.Transitions, process.Transition{
+			From: t.From, To: t.To, Trigger: t.Trigger, Detail: t.Detail, Flow: t.Flow,
+			File: t.File, Symbol: t.Symbol, Line: t.Line, Unwired: t.Unwired,
+		})
+	}
+	return d
 }

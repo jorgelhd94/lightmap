@@ -8,6 +8,7 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/flow"
+	"github.com/jorgelhd94/lightmap/internal/domain/trace"
 )
 
 type FlowRepo struct{ db *DB }
@@ -48,6 +49,35 @@ func (r *FlowRepo) writeGraph(ctx context.Context, tx *sql.Tx, f *flow.Flow) err
 		}
 	}
 	return nil
+}
+
+// Replace re-records a flow in place. The id survives, so every link to it and every transition
+// naming it keeps working — which is the whole reason this exists rather than a delete and a
+// create, and is what the reader lost the last time a trace was corrected.
+func (r *FlowRepo) Replace(ctx context.Context, f *flow.Flow, changes []trace.Change) error {
+	return r.db.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE flows SET process_id = ?, key = ?, name = ?, entry = ?, summary = ?, gaps = ?,
+			                 commit_sha = ?, updated_at = ?
+			WHERE id = ?`,
+			f.ProcessID, f.Key, f.Name, f.Entry, f.Summary, f.Gaps, f.Commit, formatTime(f.UpdatedAt), f.ID)
+		if err != nil {
+			return fmt.Errorf("updating flow: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return app.ErrFlowNotFound
+		}
+
+		for _, table := range []string{"flow_nodes", "flow_edges"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE flow_id = ?", f.ID); err != nil {
+				return fmt.Errorf("clearing %s: %w", table, err)
+			}
+		}
+		if err := r.writeGraph(ctx, tx, f); err != nil {
+			return err
+		}
+		return appendChanges(ctx, tx, changes)
+	})
 }
 
 func (r *FlowRepo) Get(ctx context.Context, id string) (*flow.Flow, error) {

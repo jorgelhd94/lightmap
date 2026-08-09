@@ -15,6 +15,7 @@ import '@xyflow/react/dist/base.css'
 
 import { useProcess } from '@/api/queries'
 import { Missing } from '@/components/common/Missing'
+import { WhatChanged } from '@/components/common/WhatChanged'
 import { Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { StateCard } from '@/components/process/StateCard'
@@ -79,6 +80,8 @@ export function ProcessDetailPage() {
           )}
         </div>
       )}
+
+      <WhatChanged changes={process.changes} />
 
       <div className="relative min-h-0 flex-1">
         <ReactFlow

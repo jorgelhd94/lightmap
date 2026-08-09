@@ -8,6 +8,7 @@ import (
 
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/process"
+	"github.com/jorgelhd94/lightmap/internal/domain/trace"
 )
 
 type ProcessRepo struct{ db *DB }
@@ -25,25 +26,56 @@ func (r *ProcessRepo) Create(ctx context.Context, p *process.Process) error {
 			return fmt.Errorf("inserting process: %w", err)
 		}
 
-		for i, s := range p.States {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO process_states (id, process_id, key, name, kind, detail, file, symbol, line, position)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				s.ID, p.ID, s.Key, s.Name, string(s.Kind), s.Detail, s.File, s.Symbol, s.Line, i); err != nil {
-				return fmt.Errorf("inserting state: %w", err)
+		return r.writeGraph(ctx, tx, p)
+	})
+}
+
+func (r *ProcessRepo) writeGraph(ctx context.Context, tx *sql.Tx, p *process.Process) error {
+	for i, s := range p.States {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO process_states (id, process_id, key, name, kind, detail, file, symbol, line, position)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			s.ID, p.ID, s.Key, s.Name, string(s.Kind), s.Detail, s.File, s.Symbol, s.Line, i); err != nil {
+			return fmt.Errorf("inserting state: %w", err)
+		}
+	}
+	for i, t := range p.Transitions {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO process_transitions
+				(id, process_id, from_state, to_state, trigger, detail, flow_key, file, symbol, line, unwired, position)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			fmt.Sprintf("%s-t%d", p.ID, i), p.ID, t.From, t.To, t.Trigger, t.Detail, t.Flow,
+			t.File, t.Symbol, t.Line, t.Unwired, i); err != nil {
+			return fmt.Errorf("inserting transition: %w", err)
+		}
+	}
+	return nil
+}
+
+// Replace re-records a lifecycle in place, keeping its id so the flows that belong to it and the
+// links into it survive the correction.
+func (r *ProcessRepo) Replace(ctx context.Context, p *process.Process, changes []trace.Change) error {
+	return r.db.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE processes SET name = ?, entity = ?, summary = ?, commit_sha = ?, updated_at = ?
+			WHERE id = ?`,
+			p.Name, p.Entity, p.Summary, p.Commit, formatTime(p.UpdatedAt), p.ID)
+		if err != nil {
+			return fmt.Errorf("updating process: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return app.ErrProcessNotFound
+		}
+
+		for _, table := range []string{"process_states", "process_transitions"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE process_id = ?", p.ID); err != nil {
+				return fmt.Errorf("clearing %s: %w", table, err)
 			}
 		}
-		for i, t := range p.Transitions {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO process_transitions
-					(id, process_id, from_state, to_state, trigger, detail, flow_key, file, symbol, line, unwired, position)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				fmt.Sprintf("%s-t%d", p.ID, i), p.ID, t.From, t.To, t.Trigger, t.Detail, t.Flow,
-				t.File, t.Symbol, t.Line, t.Unwired, i); err != nil {
-				return fmt.Errorf("inserting transition: %w", err)
-			}
+		if err := r.writeGraph(ctx, tx, p); err != nil {
+			return err
 		}
-		return nil
+		return appendChanges(ctx, tx, changes)
 	})
 }
 

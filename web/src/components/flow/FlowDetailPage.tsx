@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 
 import { useFlow } from '@/api/queries'
 import { Missing } from '@/components/common/Missing'
+import { WhatChanged } from '@/components/common/WhatChanged'
 import { Spinner } from '@/components/common/States'
 import { FlowCanvas } from '@/components/flow/FlowCanvas'
 import { FlowNodePanel } from '@/components/flow/FlowNodePanel'
@@ -41,6 +42,8 @@ export function FlowDetailPage() {
         )}
         <span className="ml-auto text-2xs text-ink-3">{flow.nodes.length} steps</span>
       </div>
+
+      <WhatChanged changes={flow.changes} />
 
       <div className="relative min-h-0 flex-1">
         <FlowCanvas flow={flow} selected={selected} onPick={(id) => setSelected(id || null)} />

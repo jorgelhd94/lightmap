@@ -174,3 +174,21 @@ CREATE TABLE IF NOT EXISTS process_transitions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_process_transitions ON process_transitions(process_id, position);
+
+-- A trace is re-recorded rather than edited, and the difference between two recordings is the
+-- thing worth reading. One table for both subjects: the change has the same shape whether it is
+-- about a flow's node or a lifecycle's transition, and two tables would be the clever-looking
+-- option rather than the clearer one.
+CREATE TABLE IF NOT EXISTS trace_changes (
+    id           TEXT PRIMARY KEY,
+    subject      TEXT NOT NULL,
+    subject_id   TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    ref          TEXT NOT NULL DEFAULT '',
+    label        TEXT NOT NULL DEFAULT '',
+    prev_value   TEXT NOT NULL DEFAULT '',
+    next_value   TEXT NOT NULL DEFAULT '',
+    created_at   TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_trace_changes ON trace_changes(subject, subject_id, created_at);

@@ -14,6 +14,7 @@ import (
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
 	"github.com/jorgelhd94/lightmap/internal/domain/process"
 	"github.com/jorgelhd94/lightmap/internal/domain/project"
+	"github.com/jorgelhd94/lightmap/internal/domain/trace"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
 
@@ -533,5 +534,70 @@ func TestProcessRoundTripKeepsStatesTransitionsAndTheirMarks(t *testing.T) {
 	}
 	if flows := loaded.Flows(); len(flows) != 1 || flows[0] != "create" {
 		t.Errorf("Flows() = %v", flows)
+	}
+}
+
+// Re-recording keeps the id, which is the whole reason it exists: a lifecycle transition names
+// the flow, the sidebar links to it, and somebody has the URL open.
+func TestReplacingAFlowKeepsItsIdentityAndSwapsItsGraph(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedPlan(t, db)
+	repo := NewFlowRepo(db)
+	changes := NewTraceChangeRepo(db)
+
+	// Explicit instants: two recordings are seconds apart in the product, and on Windows two
+	// time.Now() calls in a row can land on the same one.
+	first := time.Date(2026, 8, 9, 10, 0, 0, 0, time.UTC)
+	second := first.Add(time.Minute)
+
+	build := func(at time.Time, extra ...flow.Node) *flow.Flow {
+		t.Helper()
+		seq := 0
+		nodes := append([]flow.Node{
+			{Key: "r", Kind: flow.KindEntry, Label: "POST /bank-payouts", File: "routes.go", Line: 241},
+		}, extra...)
+		f, err := flow.New(flow.Draft{
+			ProjectID: "src-1", Name: "payout", Entry: "POST /x", Gaps: "todo", Nodes: nodes,
+		}, "f-1", func() string { seq++; return fmt.Sprintf("n-%d", seq) }, at)
+		if err != nil {
+			t.Fatalf("building: %v", err)
+		}
+		return f
+	}
+
+	before := build(first)
+	if err := repo.Create(ctx, before); err != nil {
+		t.Fatalf("creating: %v", err)
+	}
+
+	after := build(second, flow.Node{
+		Key: "q", Kind: flow.KindEnqueue, Label: "antifraud", File: "service.go", Line: 479,
+	})
+	seq := 0
+	diff := flow.Diff(before, after, after.UpdatedAt, func() string { seq++; return fmt.Sprintf("c-%d", seq) })
+	if err := repo.Replace(ctx, after, diff); err != nil {
+		t.Fatalf("replacing: %v", err)
+	}
+
+	loaded, err := repo.Get(ctx, "f-1")
+	if err != nil {
+		t.Fatalf("loading: %v", err)
+	}
+	if len(loaded.Nodes) != 2 {
+		t.Fatalf("the old graph must be gone, not merged: %v", loaded.Nodes)
+	}
+
+	// The record of what moved is keyed on the moment of the recording, so a re-trace that
+	// changed nothing does not keep showing the batch before it.
+	recorded, err := changes.Latest(ctx, trace.SubjectFlow, "f-1", after.UpdatedAt)
+	if err != nil {
+		t.Fatalf("reading changes: %v", err)
+	}
+	if len(recorded) != 1 || recorded[0].Kind != trace.Added {
+		t.Fatalf("expected one added node, got %v", recorded)
+	}
+	if other, _ := changes.Latest(ctx, trace.SubjectFlow, "f-1", before.UpdatedAt); len(other) != 0 {
+		t.Errorf("a recording that changed nothing reports nothing, got %v", other)
 	}
 }

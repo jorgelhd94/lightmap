@@ -349,6 +349,8 @@ export interface Flow {
   gaps: string
   commit?: string
   crosses: string[]
+  /** What the most recent re-recording moved. Empty on a flow recorded once. */
+  changes: TraceChange[]
   nodes: FlowNode[]
   edges: FlowEdge[]
   createdAt: string
@@ -408,6 +410,7 @@ export interface Process {
   transitions: ProcessTransition[]
   /** Keys of the states nothing can leave that are not endings — derived, never stored. */
   stuck: string[]
+  changes: TraceChange[]
   createdAt: string
   updatedAt: string
 }
@@ -420,4 +423,27 @@ export interface ProcessSummary {
   stateCount: number
   flowCount: number
   updatedAt: string
+}
+
+export type TraceChangeKind =
+  | 'added'
+  | 'removed'
+  | 'retyped'
+  | 'relabelled'
+  | 'moved'
+  | 'linked'
+  | 'unlinked'
+  | 'unwired'
+  | 'wired'
+
+/** One difference between the current recording and the one it replaced. */
+export interface TraceChange {
+  kind: TraceChangeKind
+  /** The author's key for the node, state or transition it is about. */
+  ref: string
+  label: string
+  before?: string
+  after?: string
+  /** About the shape of the thing rather than its wording. A citation that shifted is not. */
+  structural: boolean
 }
