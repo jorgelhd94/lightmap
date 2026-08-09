@@ -84,10 +84,26 @@ followed by a compensating write is.
 This rule is what keeps a handler with forty branches down to two or three diamonds. When in
 doubt, leave the branch out and say so in the gaps section.
 
+## First decide which of the two you are recording
+
+**A flow is one path from one trigger.** A lifecycle is the life of one thing across every trigger
+that touches it, and a flowchart cannot hold it — a payout created by a request, validated by a
+queue, sent by another and settled by a provider's webhook is not one path, and drawing it as one
+gives sixty nodes nobody reads.
+
+So: if the answer to the question is *what happens when X arrives*, that is one `create_flow`. If
+it is *what happens to this thing from beginning to end*, it is a `create_process` with the states,
+plus one `create_flow` per trigger, each carrying the `key` a transition names.
+
+Getting this wrong is the most common way a trace becomes unreadable: it starts as one flow and
+grows a second half that belongs to a different trigger.
+
 ## What to write into LightMap
 
 `resolve_project` first, then **`create_flow`**. A flow is its own thing, not a plan: it proposes
 nothing, so it has no draft, no review and no approval. Do not write a trace with `create_plan`.
+
+When the flow belongs to a lifecycle, pass `process_id` and the `key` its transitions refer to.
 
 Name it the way a person says it — *Bank payout*, not *POST /api/v1/…/bank-payouts*. The route
 goes in `entry`, where the canvas already shows it.
@@ -138,5 +154,7 @@ Under about fifteen nodes. Past that it is two flows and should be two.
 - To answer one small question about one function. Read the code and answer it.
 - To propose a change to a flow you just traced. Trace it, hand over the URL, and if a change is
   wanted, that is a separate `create_plan`.
+- To answer *where can this get stuck*. That is a lifecycle question — `create_process` computes
+  it — and no chain of flows answers it.
 - On a codebase where you cannot run the commands. Say so rather than tracing blind; a flow
   document without citations is the thing this skill exists to avoid producing.

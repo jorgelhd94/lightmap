@@ -2,6 +2,8 @@ import type {
   BlockType,
   Flow,
   FlowSummary,
+  Process,
+  ProcessSummary,
   CurrentUser,
   Decision,
   Plan,
@@ -234,4 +236,12 @@ export function fetchFlows(project: string): Promise<FlowSummary[]> {
 
 export function fetchFlow(flowId: string): Promise<Flow> {
   return request<Flow>(`/flows/${flowId}`)
+}
+
+export function fetchProcesses(project: string): Promise<ProcessSummary[]> {
+  return request<ProcessSummary[]>(`/processes${project ? `?project=${project}` : ''}`)
+}
+
+export function fetchProcess(processId: string): Promise<Process> {
+  return request<Process>(`/processes/${processId}`)
 }

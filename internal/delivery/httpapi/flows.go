@@ -31,6 +31,8 @@ type flowResponse struct {
 	ID          string             `json:"id"`
 	ProjectID   string             `json:"projectId"`
 	ProjectName string             `json:"projectName"`
+	ProcessID   string             `json:"processId"`
+	Key         string             `json:"key"`
 	Name        string             `json:"name"`
 	Entry       string             `json:"entry"`
 	Summary     string             `json:"summary,omitempty"`
@@ -46,6 +48,8 @@ type flowResponse struct {
 type flowSummaryResponse struct {
 	ID        string    `json:"id"`
 	ProjectID string    `json:"projectId"`
+	ProcessID string    `json:"processId"`
+	Key       string    `json:"key"`
 	Name      string    `json:"name"`
 	Entry     string    `json:"entry"`
 	NodeCount int       `json:"nodeCount"`
@@ -62,7 +66,7 @@ func (h *Handler) listFlows(w http.ResponseWriter, r *http.Request) {
 	out := make([]flowSummaryResponse, 0, len(found))
 	for _, f := range found {
 		out = append(out, flowSummaryResponse{
-			ID: f.ID, ProjectID: f.ProjectID, Name: f.Name,
+			ID: f.ID, ProjectID: f.ProjectID, ProcessID: f.ProcessID, Key: f.Key, Name: f.Name,
 			Entry: f.Entry, NodeCount: f.NodeCount, UpdatedAt: f.UpdatedAt,
 		})
 	}
@@ -110,7 +114,7 @@ func toFlowResponse(f *flow.Flow, projectName string) flowResponse {
 	}
 	return flowResponse{
 		ID: f.ID, ProjectID: f.ProjectID, ProjectName: projectName,
-		Name: f.Name, Entry: f.Entry, Summary: f.Summary, Gaps: f.Gaps, Commit: f.Commit,
+		ProcessID: f.ProcessID, Key: f.Key, Name: f.Name, Entry: f.Entry, Summary: f.Summary, Gaps: f.Gaps, Commit: f.Commit,
 		Crosses: crosses, Nodes: nodes, Edges: edges,
 		CreatedAt: f.CreatedAt, UpdatedAt: f.UpdatedAt,
 	}

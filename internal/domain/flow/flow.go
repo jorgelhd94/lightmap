@@ -83,7 +83,11 @@ type Edge struct {
 type Flow struct {
 	ID        string
 	ProjectID string
-	Name      string
+	// The lifecycle this path belongs to, empty when it stands alone.
+	ProcessID string
+	// How that lifecycle's transitions refer to it.
+	Key  string
+	Name string
 	// What the flow starts from, as a person would say it: "POST /account/.../bank-payouts".
 	Entry string
 	// One paragraph of what it does and when it runs.
@@ -101,6 +105,8 @@ type Flow struct {
 
 type Draft struct {
 	ProjectID string
+	ProcessID string
+	Key       string
 	Name      string
 	Entry     string
 	Summary   string
@@ -118,6 +124,8 @@ func New(d Draft, id string, mint func() string, now time.Time) (*Flow, error) {
 	f := &Flow{
 		ID:        id,
 		ProjectID: strings.TrimSpace(d.ProjectID),
+		ProcessID: strings.TrimSpace(d.ProcessID),
+		Key:       strings.TrimSpace(d.Key),
 		Name:      strings.TrimSpace(d.Name),
 		Entry:     strings.TrimSpace(d.Entry),
 		Summary:   strings.TrimSpace(d.Summary),

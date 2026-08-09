@@ -103,6 +103,7 @@ type services struct {
 	db         *sqlite.DB
 	plans      *app.PlanService
 	flows      *app.FlowService
+	processes  *app.ProcessService
 	users      *app.UserService
 	projects   *sqlite.ProjectRepo
 	projectSvc *app.ProjectService
@@ -132,11 +133,13 @@ func wire(cfg config) (*services, error) {
 	changeRepo := sqlite.NewChangeRepo(db)
 	userRepo := sqlite.NewUserRepo(db)
 	flowRepo := sqlite.NewFlowRepo(db)
+	processRepo := sqlite.NewProcessRepo(db)
 
 	return &services{
 		db:         db,
 		plans:      app.NewPlanService(planRepo, commentRepo, projectRepo, changeRepo, clock, ids, cfg.baseURL),
 		flows:      app.NewFlowService(flowRepo, projectRepo, clock, ids, cfg.baseURL),
+		processes:  app.NewProcessService(processRepo, projectRepo, clock, ids, cfg.baseURL),
 		users:      app.NewUserService(userRepo, clock, ids),
 		projects:   projectRepo,
 		projectSvc: app.NewProjectService(projectRepo, planRepo, clock, ids),
@@ -164,8 +167,8 @@ func runServe(args []string) error {
 		return fmt.Errorf("loading embedded UI: %w", err)
 	}
 
-	handler := httpapi.NewHandler(svc.plans, svc.flows, svc.users, svc.projectSvc, svc.userRepo)
-	mcpServer := mcpapi.New(svc.plans, svc.flows, svc.users, svc.projectSvc, svc.userRepo, svc.clock, version)
+	handler := httpapi.NewHandler(svc.plans, svc.flows, svc.processes, svc.users, svc.projectSvc, svc.userRepo)
+	mcpServer := mcpapi.New(svc.plans, svc.flows, svc.processes, svc.users, svc.projectSvc, svc.userRepo, svc.clock, version)
 	router := httpapi.NewRouter(httpapi.RouterConfig{
 		Handler:    handler,
 		MCPHandler: mcpServer.Handler(),

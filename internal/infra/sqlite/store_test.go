@@ -12,6 +12,7 @@ import (
 	"github.com/jorgelhd94/lightmap/internal/app"
 	"github.com/jorgelhd94/lightmap/internal/domain/flow"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
+	"github.com/jorgelhd94/lightmap/internal/domain/process"
 	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
 )
@@ -476,5 +477,61 @@ func TestDeletingAFlowTakesItsGraphWithIt(t *testing.T) {
 	}
 	if orphans != 0 {
 		t.Errorf("%d nodes outlived their flow", orphans)
+	}
+}
+
+// The lifecycle is the layer a flowchart cannot hold, and its two answers — what is stuck and what
+// nothing emits — have to survive the round trip or they are opinions rather than findings.
+func TestProcessRoundTripKeepsStatesTransitionsAndTheirMarks(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedPlan(t, db)
+	repo := NewProcessRepo(db)
+
+	seq := 0
+	built, err := process.New(process.Draft{
+		ProjectID: "src-1",
+		Name:      "Bank payout",
+		Entity:    "AccountOrderState",
+		Commit:    "533872b",
+		States: []process.State{
+			{Key: "created", Name: "Created", Kind: process.KindInitial, File: "order.go", Symbol: "State", Line: 181},
+			{Key: "validating", Name: "Validating", Kind: process.KindWaiting, File: "order.go", Line: 184},
+			{Key: "settled", Name: "Settled", Kind: process.KindSuccess, File: "order.go", Line: 191},
+		},
+		Transitions: []process.Transition{
+			{From: "created", To: "validating", Trigger: "POST /bank-payouts", Flow: "create", File: "s.go", Line: 835},
+			{From: "validating", To: "settled", Trigger: "revo:bankpayoutleg:validationapproved", File: "p.go", Line: 596, Unwired: true},
+		},
+	}, "pr-1", func() string { seq++; return fmt.Sprintf("st-%d", seq) }, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("building process: %v", err)
+	}
+	if err := repo.Create(ctx, built); err != nil {
+		t.Fatalf("creating process: %v", err)
+	}
+
+	loaded, err := repo.Get(ctx, "pr-1")
+	if err != nil {
+		t.Fatalf("loading process: %v", err)
+	}
+
+	if len(loaded.States) != 3 || loaded.States[0].Key != "created" {
+		t.Fatalf("state order is the reading order, got %v", loaded.States)
+	}
+	if loaded.States[0].Symbol != "State" || loaded.States[0].Line != 181 {
+		t.Errorf("the citation did not survive: %+v", loaded.States[0])
+	}
+
+	if len(loaded.Unwired()) != 1 {
+		t.Fatalf("the unwired mark did not survive: %v", loaded.Transitions)
+	}
+	// The only way out of validating is a move nothing emits, so an order in it never leaves.
+	stuck := loaded.Stuck()
+	if len(stuck) != 1 || stuck[0].Key != "validating" {
+		t.Fatalf("Stuck() = %v", stuck)
+	}
+	if flows := loaded.Flows(); len(flows) != 1 || flows[0] != "create" {
+		t.Errorf("Flows() = %v", flows)
 	}
 }

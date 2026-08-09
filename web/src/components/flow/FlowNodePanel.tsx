@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { FlowNode } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,7 @@ import { cn } from '@/lib/utils'
 export function FlowNodePanel({ node, onClose }: { node: FlowNode; onClose: () => void }) {
   const meta = KIND_META[node.kind]
   const Icon = meta.icon
+  const cut = node.file.lastIndexOf('/')
 
   return (
     <aside className="absolute inset-y-0 right-0 z-10 w-80 border-l border-line bg-surface p-4 shadow-e3">
@@ -18,24 +20,28 @@ export function FlowNodePanel({ node, onClose }: { node: FlowNode; onClose: () =
           <p className={cn('text-2xs font-medium uppercase tracking-wider', meta.accent)}>
             {meta.label}
           </p>
-          <h2 className="mt-0.5 text-sm font-semibold text-ink">{node.label}</h2>
+          <h2 className="mt-0.5 text-sm font-semibold leading-snug text-ink">{node.label}</h2>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="size-6">
           <X className="size-4" />
         </Button>
       </header>
 
-      {node.detail && <p className="mt-3 text-doc text-ink-2">{node.detail}</p>}
+      {/* A qualifier, not a headline: the document's reading size belongs in the document. */}
+      {node.detail && <p className="mt-2.5 text-xs leading-relaxed text-ink-2">{node.detail}</p>}
 
-      <dl className="mt-4 space-y-2 border-t border-line pt-4 text-2xs">
+      <dl className="mt-4 space-y-2.5 border-t border-line pt-4 text-2xs">
         <Row term="File">
-          <span className="break-all font-mono text-ink-2">
-            {node.file}:{node.line}
+          {/* The directory sits back and the file carries the line, because a path broken mid-word
+              is unreadable in a column this narrow and the last segment is what anyone looks for. */}
+          {cut > 0 && <span className="block break-all font-mono text-ink-3">{node.file.slice(0, cut + 1)}</span>}
+          <span className="block break-all font-mono text-ink">
+            {node.file.slice(cut + 1)}:{node.line}
           </span>
         </Row>
         {node.symbol && (
           <Row term="Symbol">
-            <span className="break-all font-mono text-ink-2">{node.symbol}</span>
+            <span className="block break-all font-mono text-ink-2">{node.symbol}</span>
           </Row>
         )}
         {node.service && <Row term="Service">{node.service}</Row>}
@@ -44,9 +50,9 @@ export function FlowNodePanel({ node, onClose }: { node: FlowNode; onClose: () =
   )
 }
 
-function Row({ term, children }: { term: string; children: React.ReactNode }) {
+function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[4.5rem_1fr] gap-2">
+    <div className="grid grid-cols-[3.75rem_1fr] gap-2">
       <dt className="text-ink-3">{term}</dt>
       <dd className="min-w-0 text-ink-2">{children}</dd>
     </div>

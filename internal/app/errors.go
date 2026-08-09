@@ -28,3 +28,6 @@ func notFound(resource, id string) error {
 
 // ErrFlowNotFound is the expected answer for a flow that is gone, not a failure.
 var ErrFlowNotFound = errors.New("flow not found")
+
+// ErrProcessNotFound is the expected answer for a lifecycle that is gone.
+var ErrProcessNotFound = errors.New("process not found")

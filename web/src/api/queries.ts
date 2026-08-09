@@ -15,6 +15,8 @@ import {
   fetchPlan,
   fetchPlanCounts,
   fetchPlans,
+  fetchProcess,
+  fetchProcesses,
   fetchProjects,
   publishPlan,
   resolveComment,
@@ -240,5 +242,17 @@ export function useFlow(flowId: string) {
     queryKey: ['flow', flowId],
     queryFn: () => fetchFlow(flowId),
     enabled: flowId.length > 0,
+  })
+}
+
+export function useProcesses(project: string) {
+  return useQuery({ queryKey: ['processes', project], queryFn: () => fetchProcesses(project) })
+}
+
+export function useProcess(processId: string) {
+  return useQuery({
+    queryKey: ['process', processId],
+    queryFn: () => fetchProcess(processId),
+    enabled: processId.length > 0,
   })
 }

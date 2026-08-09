@@ -340,6 +340,8 @@ export interface Flow {
   id: string
   projectId: string
   projectName: string
+  processId: string
+  key: string
   name: string
   entry: string
   summary?: string
@@ -356,8 +358,66 @@ export interface Flow {
 export interface FlowSummary {
   id: string
   projectId: string
+  /** The lifecycle it belongs to, empty when the path stands alone. */
+  processId: string
+  key: string
   name: string
   entry: string
   nodeCount: number
+  updatedAt: string
+}
+
+export type StateKind = 'initial' | 'active' | 'waiting' | 'success' | 'failure'
+
+export interface ProcessState {
+  id: string
+  key: string
+  name: string
+  kind: StateKind
+  detail?: string
+  file: string
+  symbol?: string
+  line: number
+}
+
+export interface ProcessTransition {
+  from: string
+  to: string
+  /** What causes the move, as the system names it. */
+  trigger: string
+  detail?: string
+  /** Key of the flow that carries it out, and its id once that flow is traced. */
+  flow?: string
+  flowId?: string
+  file: string
+  symbol?: string
+  line: number
+  /** Nothing emits the trigger, so the move is drawn and marked as impossible. */
+  unwired: boolean
+}
+
+export interface Process {
+  id: string
+  projectId: string
+  projectName: string
+  name: string
+  entity: string
+  summary?: string
+  commit?: string
+  states: ProcessState[]
+  transitions: ProcessTransition[]
+  /** Keys of the states nothing can leave that are not endings — derived, never stored. */
+  stuck: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ProcessSummary {
+  id: string
+  projectId: string
+  name: string
+  entity: string
+  stateCount: number
+  flowCount: number
   updatedAt: string
 }

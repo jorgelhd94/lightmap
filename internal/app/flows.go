@@ -11,6 +11,8 @@ import (
 type FlowSummary struct {
 	ID        string
 	ProjectID string
+	ProcessID string
+	Key       string
 	Name      string
 	Entry     string
 	NodeCount int

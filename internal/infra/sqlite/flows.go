@@ -17,9 +17,9 @@ func NewFlowRepo(db *DB) *FlowRepo { return &FlowRepo{db: db} }
 func (r *FlowRepo) Create(ctx context.Context, f *flow.Flow) error {
 	return r.db.inTx(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO flows (id, project_id, name, entry, summary, gaps, commit_sha, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			f.ID, f.ProjectID, f.Name, f.Entry, f.Summary, f.Gaps, f.Commit,
+			INSERT INTO flows (id, project_id, process_id, key, name, entry, summary, gaps, commit_sha, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			f.ID, f.ProjectID, f.ProcessID, f.Key, f.Name, f.Entry, f.Summary, f.Gaps, f.Commit,
 			formatTime(f.CreatedAt), formatTime(f.UpdatedAt))
 		if err != nil {
 			return fmt.Errorf("inserting flow: %w", err)
@@ -55,9 +55,9 @@ func (r *FlowRepo) Get(ctx context.Context, id string) (*flow.Flow, error) {
 	var createdAt, updatedAt string
 
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, project_id, name, entry, summary, gaps, commit_sha, created_at, updated_at
+		SELECT id, project_id, process_id, key, name, entry, summary, gaps, commit_sha, created_at, updated_at
 		FROM flows WHERE id = ?`, id).
-		Scan(&f.ID, &f.ProjectID, &f.Name, &f.Entry, &f.Summary, &f.Gaps, &f.Commit, &createdAt, &updatedAt)
+		Scan(&f.ID, &f.ProjectID, &f.ProcessID, &f.Key, &f.Name, &f.Entry, &f.Summary, &f.Gaps, &f.Commit, &createdAt, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, app.ErrFlowNotFound
 	}
@@ -126,7 +126,7 @@ func (r *FlowRepo) edges(ctx context.Context, flowID string) ([]flow.Edge, error
 // List answers the picker: enough of each flow to choose one, without loading any graph.
 func (r *FlowRepo) List(ctx context.Context, projectID string) ([]app.FlowSummary, error) {
 	query := `
-		SELECT f.id, f.project_id, f.name, f.entry, f.updated_at,
+		SELECT f.id, f.project_id, f.process_id, f.key, f.name, f.entry, f.updated_at,
 		       (SELECT COUNT(*) FROM flow_nodes n WHERE n.flow_id = f.id)
 		FROM flows f`
 	args := []any{}
@@ -146,7 +146,7 @@ func (r *FlowRepo) List(ctx context.Context, projectID string) ([]app.FlowSummar
 	for rows.Next() {
 		var s app.FlowSummary
 		var updatedAt string
-		if err := rows.Scan(&s.ID, &s.ProjectID, &s.Name, &s.Entry, &updatedAt, &s.NodeCount); err != nil {
+		if err := rows.Scan(&s.ID, &s.ProjectID, &s.ProcessID, &s.Key, &s.Name, &s.Entry, &updatedAt, &s.NodeCount); err != nil {
 			return nil, err
 		}
 		if s.UpdatedAt, err = parseTime(updatedAt); err != nil {

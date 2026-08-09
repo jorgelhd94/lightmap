@@ -42,3 +42,11 @@
   stroke: var(--line);
   stroke-dasharray: 3 4;
 }
+
+/* A move the code intends and nothing emits. Drawn, because a reader has to see the intent;
+   marked, because it cannot happen. */
+.flow-edge-unwired .react-flow__edge-path {
+  stroke: var(--danger);
+  stroke-dasharray: 2 5;
+  opacity: 0.8;
+}

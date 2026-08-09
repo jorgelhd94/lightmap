@@ -123,3 +123,54 @@ CREATE TABLE IF NOT EXISTS flow_edges (
 );
 
 CREATE INDEX IF NOT EXISTS idx_flow_edges ON flow_edges(flow_id, position);
+
+-- A process is the life of one thing across every trigger that touches it. A flowchart is
+-- sequential and cannot hold that; a state machine can, and its transitions point at the flows
+-- that carry them out.
+CREATE TABLE IF NOT EXISTS processes (
+    id         TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id),
+    name       TEXT NOT NULL,
+    -- What the states belong to, as the code names it: AccountOrderState.
+    entity     TEXT NOT NULL,
+    summary    TEXT NOT NULL DEFAULT '',
+    commit_sha TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_processes_project ON processes(project_id, updated_at);
+
+CREATE TABLE IF NOT EXISTS process_states (
+    id         TEXT PRIMARY KEY,
+    process_id TEXT NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    key        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT '',
+    file       TEXT NOT NULL,
+    symbol     TEXT NOT NULL DEFAULT '',
+    line       INTEGER NOT NULL,
+    position   INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_process_states ON process_states(process_id, position);
+
+CREATE TABLE IF NOT EXISTS process_transitions (
+    id         TEXT PRIMARY KEY,
+    process_id TEXT NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    from_state TEXT NOT NULL,
+    to_state   TEXT NOT NULL,
+    trigger    TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT '',
+    -- Key of the flow that carries it out, which is the join between the two layers.
+    flow_key   TEXT NOT NULL DEFAULT '',
+    file       TEXT NOT NULL,
+    symbol     TEXT NOT NULL DEFAULT '',
+    line       INTEGER NOT NULL,
+    -- Nothing emits the trigger, so the move is drawn and marked as impossible.
+    unwired    INTEGER NOT NULL DEFAULT 0,
+    position   INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_process_transitions ON process_transitions(process_id, position);

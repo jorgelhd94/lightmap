@@ -30,6 +30,8 @@ type flowEdgeInput struct {
 
 type createFlowInput struct {
 	ProjectID string          `json:"project_id" jsonschema:"id of the repository this flow is in, from resolve_project"`
+	ProcessID string          `json:"process_id,omitempty" jsonschema:"id of the lifecycle this path belongs to, from create_process"`
+	Key       string          `json:"key,omitempty" jsonschema:"how that lifecycle refers to this path, matching a transition's flow field"`
 	Name      string          `json:"name" jsonschema:"the name a person uses for it, such as bank payout; never its route"`
 	Entry     string          `json:"entry" jsonschema:"where it starts, such as POST /account/bank-payouts or a scheduled tick"`
 	Summary   string          `json:"summary,omitempty" jsonschema:"one paragraph on what it does and when it runs"`
@@ -61,6 +63,8 @@ func (s *Server) addFlowTools(server *mcp.Server) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createFlowInput) (*mcp.CallToolResult, any, error) {
 		draft := flow.Draft{
 			ProjectID: in.ProjectID,
+			ProcessID: in.ProcessID,
+			Key:       in.Key,
 			Name:      in.Name,
 			Entry:     in.Entry,
 			Summary:   in.Summary,

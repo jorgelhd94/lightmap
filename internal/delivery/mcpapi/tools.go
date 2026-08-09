@@ -401,6 +401,7 @@ func (s *Server) serverFor(caller *user.User) *mcp.Server {
 	})
 
 	s.addFlowTools(server)
+	s.addProcessTools(server)
 
 	return server
 }
