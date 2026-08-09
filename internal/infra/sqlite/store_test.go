@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jorgelhd94/lightmap/internal/app"
+	"github.com/jorgelhd94/lightmap/internal/domain/flow"
 	"github.com/jorgelhd94/lightmap/internal/domain/plan"
 	"github.com/jorgelhd94/lightmap/internal/domain/project"
 	"github.com/jorgelhd94/lightmap/internal/domain/user"
@@ -382,5 +383,98 @@ func TestCountsReportTheShapeOfTheQueue(t *testing.T) {
 	}
 	if len(elsewhere.ByStatus) != 0 || elsewhere.Archived != 0 {
 		t.Errorf("a project with no plans reported %v / %d archived", elsewhere.ByStatus, elsewhere.Archived)
+	}
+}
+
+// A flow is a graph, and the round trip has to bring back the same one: node order is the reading
+// order, and an edge pointing at the wrong node draws a different process entirely.
+func TestFlowRoundTripKeepsTheGraph(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedPlan(t, db)
+	repo := NewFlowRepo(db)
+
+	seq := 0
+	built, err := flow.New(flow.Draft{
+		ProjectID: "src-1",
+		Name:      "bank payout",
+		Entry:     "POST /bank-payouts",
+		Gaps:      "El flujo de OTP.",
+		Commit:    "abc1234",
+		Nodes: []flow.Node{
+			{Key: "r", Kind: flow.KindEntry, Label: "POST /bank-payouts", File: "routes.go", Symbol: "Register", Line: 241, Service: "revo"},
+			{Key: "h", Kind: flow.KindStep, Label: "CreateBankPayout", File: "handler.go", Line: 259, Service: "revo"},
+			{Key: "q", Kind: flow.KindEnqueue, Label: "antifraud:order-validation", File: "service.go", Line: 479, Service: "revo"},
+			{Key: "w", Kind: flow.KindStep, Label: "PerformFiatTransfer", File: "worker.go", Line: 12, Service: "ep-gw"},
+		},
+		Edges: []flow.Edge{
+			{From: "r", To: "h"},
+			{From: "h", To: "q"},
+			{From: "q", To: "w", Kind: flow.EdgeQueue},
+		},
+	}, "f-1", func() string { seq++; return fmt.Sprintf("n-%d", seq) }, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("building flow: %v", err)
+	}
+	if err := repo.Create(ctx, built); err != nil {
+		t.Fatalf("creating flow: %v", err)
+	}
+
+	loaded, err := repo.Get(ctx, "f-1")
+	if err != nil {
+		t.Fatalf("loading flow: %v", err)
+	}
+
+	if len(loaded.Nodes) != 4 || loaded.Nodes[0].Key != "r" || loaded.Nodes[3].Key != "w" {
+		t.Fatalf("node order is the reading order, got %v", loaded.Nodes)
+	}
+	if loaded.Nodes[0].Symbol != "Register" || loaded.Nodes[0].Line != 241 {
+		t.Errorf("the citation did not survive: %+v", loaded.Nodes[0])
+	}
+	if loaded.Gaps == "" || loaded.Commit != "abc1234" {
+		t.Errorf("gaps and commit are what a refresh needs, got %q / %q", loaded.Gaps, loaded.Commit)
+	}
+
+	queue := 0
+	for _, e := range loaded.Edges {
+		if e.Kind == flow.EdgeQueue {
+			queue++
+			if from, ok := loaded.Node(e.From); !ok || from.Kind != flow.KindEnqueue {
+				t.Errorf("the queue hop leaves the enqueue, got %+v", e)
+			}
+		}
+	}
+	if queue != 1 {
+		t.Errorf("queue edges = %d, want 1", queue)
+	}
+
+	if crosses := loaded.Crosses(); len(crosses) != 2 || crosses[1] != "ep-gw" {
+		t.Errorf("Crosses() = %v", crosses)
+	}
+}
+
+func TestDeletingAFlowTakesItsGraphWithIt(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	seedPlan(t, db)
+	repo := NewFlowRepo(db)
+
+	built, _ := flow.New(flow.Draft{
+		ProjectID: "src-1", Name: "x", Entry: "GET /x", Gaps: "todo",
+		Nodes: []flow.Node{{Key: "a", Kind: flow.KindEntry, Label: "GET /x", File: "r.go", Line: 1}},
+	}, "f-2", func() string { return "n-1" }, time.Now().UTC())
+	if err := repo.Create(ctx, built); err != nil {
+		t.Fatalf("creating: %v", err)
+	}
+	if err := repo.Delete(ctx, "f-2"); err != nil {
+		t.Fatalf("deleting: %v", err)
+	}
+
+	var orphans int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM flow_nodes WHERE flow_id = 'f-2'`).Scan(&orphans); err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if orphans != 0 {
+		t.Errorf("%d nodes outlived their flow", orphans)
 	}
 }

@@ -165,3 +165,21 @@ func TestTheSurfaceIsCounted(t *testing.T) {
 		t.Errorf("conditional = %d, want 1", c.Conditional)
 	}
 }
+
+// The citation a route carries is where it is registered. What a reader wants is where the
+// handler is written, and resolving it is the difference between reading the trace and searching
+// for it — in revo the same method name sits on five different types.
+func TestTheHandlerBodyIsResolvedThroughTheDepsStruct(t *testing.T) {
+	inv := scanFixture(t)
+	e := find(t, inv, "GET", "/api/v1/status")
+
+	if e.HandlerAt.File == "" {
+		t.Fatalf("%s did not resolve its handler %q", e, e.Handler)
+	}
+	if e.HandlerAt.Line == e.Line {
+		t.Errorf("the handler body is not the registration line")
+	}
+	if e.HandlerAt.File != "routes.go" {
+		t.Errorf("HandlerAt = %s:%d", e.HandlerAt.File, e.HandlerAt.Line)
+	}
+}

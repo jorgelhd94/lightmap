@@ -2,6 +2,7 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  PanOnScrollMode,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -53,9 +54,18 @@ export function FlowCanvas({ flow, selected, onPick }: FlowCanvasProps) {
       onEdgesChange={onEdgesChange}
       nodeTypes={nodeTypes}
       fitView
-      fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+      // Legible first: fitView on its own shrinks a seventeen-node flow until no label can be
+      // read, and a drawing you have to zoom into before it says anything is a worse table.
+      fitViewOptions={{ padding: 0.3, minZoom: 0.75, maxZoom: 1 }}
       minZoom={0.25}
       maxZoom={1.6}
+      // Scroll moves the flow, it does not resize it. A canvas that zooms on every wheel tick
+      // fights the one gesture a reader uses constantly, which is following the thing downwards.
+      zoomOnScroll={false}
+      panOnScroll
+      panOnScrollMode={PanOnScrollMode.Free}
+      // Ctrl and the wheel is the pinch gesture the browser already reports, so zoom keeps a way in.
+      zoomOnPinch
       proOptions={{ hideAttribution: true }}
       onPaneClick={() => onPick('')}
       className="bg-canvas"

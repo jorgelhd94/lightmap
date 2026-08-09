@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils'
 export interface FlowNodeData extends Record<string, unknown> {
   node: FlowNode
   dimmed: boolean
+  /** The flow stops here rather than carrying on: a branch, not the spine. */
+  terminal: boolean
   onPick: (id: string) => void
 }
 
@@ -15,7 +17,7 @@ export interface FlowNodeData extends Record<string, unknown> {
  * and the citation — which is the part that makes the box checkable rather than a claim.
  */
 export function FlowNodeCard({ data, selected }: NodeProps) {
-  const { node, dimmed, onPick } = data as FlowNodeData
+  const { node, dimmed, terminal, onPick } = data as FlowNodeData
   const meta = KIND_META[node.kind]
   const Icon = meta.icon
 
@@ -26,6 +28,8 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
       className={cn(
         'group relative flex w-[268px] items-start gap-2.5 overflow-hidden rounded-xl border bg-surface py-2.5 pl-3.5 pr-3 text-left shadow-e1 transition-all',
         selected ? 'border-brand shadow-e2' : 'border-line hover:border-line-strong',
+        // A branch that stops sits back, so the eye follows the path the request actually takes.
+        terminal && !selected && 'bg-sunken',
         dimmed && 'opacity-35',
       )}
     >

@@ -30,6 +30,12 @@ type Guard struct {
 	Kind GuardKind
 }
 
+// Location is a place in the source, which is what makes a claim about it checkable.
+type Location struct {
+	File string
+	Line int
+}
+
 // Endpoint is one route, with the whole chain that wraps it — inherited from every enclosing
 // scope plus whatever was attached to the call itself.
 type Endpoint struct {
@@ -37,8 +43,12 @@ type Endpoint struct {
 	Path    string
 	Handler string
 	Guards  []Guard
-	File    string
-	Line    int
+	// Where the route is registered.
+	File string
+	Line int
+	// Where the handler is written, when it could be resolved. That is the line a reader wants:
+	// the registration says which handler, and this says what it does.
+	HandlerAt Location
 	// Registered under a condition, so it may not exist in a given deployment.
 	Conditional bool
 }

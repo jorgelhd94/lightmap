@@ -280,8 +280,11 @@ Going all in on the design does not mean shipping it in one piece. Four steps, e
 2. ~~**The tracing skill.**~~ **Built, 2026-08-09**, as `skills/lightmap-flow`, along with a second
    scanner it leans on: `lightmap tasks` joins the two halves of a queue, which is the hop no call
    graph crosses. Running the skill against `revo` found its own first gap — see below.
-3. **The flow as an entity** — stored, named, with its citations and its commit.
-4. **Refresh and drift**, which is where the product stops being documentation.
+3. ~~**The flow as an entity.**~~ **Built, 2026-08-09.** `create_flow` over MCP, stored with its
+   nodes, edges, citations and commit, and drawn on its own canvas — nine kinds, one icon each,
+   the queue hop dashed and detached, and the branch that stops set back from the spine.
+4. **Refresh and drift.** Half built: `lightmap flow check` reports which nodes cite code that
+   moved since the trace. Writing that back so the canvas shows it is the remaining piece.
 
 ## What running the skill against revo taught it
 
@@ -300,10 +303,25 @@ provider client, the portal handler and a DTO — and picking the wrong one send
 down a parallel path that reads perfectly well. The skill now says so and gives the two-step
 resolution: the deps struct names the type, the method lives on that type.
 
-**Worth fixing in the tool rather than the skill.** That resolution is syntactic: the
-`*RoutesDeps` struct in the same file maps the field to its type, and the method is declared on
-it. `lightmap routes` could cite the handler body instead of the registration, and then step 2
-stops being a search.
+**Fixed in the tool, 2026-08-09.** The resolution is syntactic — the deps struct maps the field to
+its type and the method is declared on that type — so `lightmap routes` now carries `HandlerAt`
+beside the registration line. It resolves **629 of revo's 630 endpoints**, and step 2 stopped being
+a search.
+
+## What the first refresh check taught it
+
+`lightmap flow check` runs on the dev machine, because that is where the repository is: the server
+holds the flow and no code at all. It reads the flow over HTTP, asks git what moved since the
+commit the trace carries, and prints the nodes that cite it.
+
+**File granularity is not enough, and the first run proved it.** Against a trace stamped forty
+commits back, every one of the seventeen nodes came back suspect — an answer that says re-trace
+everything, which is no answer.
+
+The fix was already in the model. Each node stores the symbol it sits in, and git names the
+enclosing function in every hunk header, so a file that changed somewhere else leaves the node
+alone. The same check then reports **9 of 17**. No parsing of our own, and it survives the line
+numbers shifting, which the raw line never would.
 
 ## Open questions
 

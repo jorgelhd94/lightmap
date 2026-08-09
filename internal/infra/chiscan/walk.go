@@ -230,6 +230,9 @@ func (w *walker) emitAt(method string, pathArg, handlerArg ast.Expr, call *ast.C
 		Line:        line,
 		Conditional: sc.conditional,
 	}
+	if at, ok := w.scan.handlers.locate(handler); ok {
+		e.HandlerAt = at
+	}
 	w.fn.endpoints = append(w.fn.endpoints, e)
 	if w.owners == nil {
 		w.owners = map[int]string{}

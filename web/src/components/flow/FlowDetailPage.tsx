@@ -43,17 +43,17 @@ export function FlowDetailPage() {
 
       <div className="relative min-h-0 flex-1">
         <FlowCanvas flow={flow} selected={selected} onPick={(id) => setSelected(id || null)} />
-
-        {/* What the trace did not follow rides with the drawing, never in a tab nobody opens. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-4">
-          <p className="pointer-events-auto max-w-3xl rounded-lg border border-line bg-overlay/95 px-3 py-2 text-2xs text-ink-2 shadow-e2">
-            <CircleAlert className="mr-1.5 inline size-3.5 -translate-y-px text-question" aria-hidden />
-            <span className="font-medium text-ink">No seguido:</span> {flow.gaps}
-          </p>
-        </div>
-
         {node && <FlowNodePanel node={node} onClose={() => setSelected(null)} />}
       </div>
+
+      {/* What the trace did not follow gets its own strip rather than floating over the drawing:
+          it is always true of the flow, and a bar that covers the last row is worse than a tab. */}
+      <p className="flex shrink-0 items-start gap-2 border-t border-line bg-sunken px-6 py-2.5 text-2xs text-ink-2">
+        <CircleAlert className="mt-px size-3.5 shrink-0 text-question" aria-hidden />
+        <span>
+          <span className="font-medium text-ink">No seguido:</span> {flow.gaps}
+        </span>
+      </p>
     </div>
   )
 }

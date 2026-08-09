@@ -35,3 +35,10 @@
 .flow-controls button {
   border-radius: 0.375rem;
 }
+
+/* A branch that stops is drawn quieter than the one the request carries on down, so a decision
+   does not read as two equal continuations. */
+.flow-edge-aside .react-flow__edge-path {
+  stroke: var(--line);
+  stroke-dasharray: 3 4;
+}

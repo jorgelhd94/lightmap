@@ -45,11 +45,11 @@ func runRoutes(args []string) error {
 
 func printTable(inv endpoints.Inventory, counts endpoints.Counts) error {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "METHOD\tPATH\tAUTH\tGUARDS\tWHERE")
+	fmt.Fprintln(w, "METHOD\tPATH\tAUTH\tGUARDS\tHANDLER")
 
 	for _, e := range inv.Endpoints {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s:%d\n",
-			e.Method, path(e), protection(e), guardList(e), e.File, e.Line)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
+			e.Method, path(e), protection(e), guardList(e), handlerAt(e))
 	}
 	if err := w.Flush(); err != nil {
 		return err
@@ -91,6 +91,15 @@ func byDirectory(inv endpoints.Inventory) []dirCount {
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].count > out[b].count })
 	return out
+}
+
+// Where the handler is written, which is where a reader is going next. The registration line is
+// only the fallback: it says which handler, not what it does.
+func handlerAt(e endpoints.Endpoint) string {
+	if e.HandlerAt.File != "" {
+		return fmt.Sprintf("%s:%d", e.HandlerAt.File, e.HandlerAt.Line)
+	}
+	return fmt.Sprintf("%s:%d (registration)", e.File, e.Line)
 }
 
 func path(e endpoints.Endpoint) string {

@@ -26,12 +26,13 @@ var verbs = map[string]string{
 // directories to leave out; a mock server under tests/ registers routes nobody can call.
 func Scan(dir string, skip ...string) (endpoints.Inventory, error) {
 	s := &scan{
-		fset:    token.NewFileSet(),
-		root:    dir,
-		byFunc:  map[string]*routerFunc{},
-		boundTo: map[string]string{},
-		mounts:  map[string]mount{},
-		skip:    map[string]bool{"vendor": true, "node_modules": true},
+		fset:     token.NewFileSet(),
+		root:     dir,
+		byFunc:   map[string]*routerFunc{},
+		boundTo:  map[string]string{},
+		mounts:   map[string]mount{},
+		skip:     map[string]bool{"vendor": true, "node_modules": true},
+		handlers: newHandlerIndex(),
 	}
 	for _, name := range skip {
 		if name = strings.TrimSpace(name); name != "" {
@@ -41,6 +42,14 @@ func Scan(dir string, skip ...string) (endpoints.Inventory, error) {
 
 	if err := s.parse(dir); err != nil {
 		return endpoints.Inventory{}, err
+	}
+	// Types and methods first, all of them: a handler is declared in one package and registered
+	// in another, so whichever file the walk reaches first must not decide whether it resolves.
+	for _, file := range s.files {
+		s.handlers.read(s, file)
+	}
+	for _, file := range s.files {
+		s.file(file)
 	}
 
 	inv := endpoints.Inventory{Endpoints: s.resolve()}
@@ -72,8 +81,10 @@ type scan struct {
 	// router variable -> the function that registers into it
 	boundTo map[string]string
 	// router variable -> where it is mounted
-	mounts map[string]mount
-	skip   map[string]bool
+	mounts   map[string]mount
+	skip     map[string]bool
+	handlers *handlerIndex
+	files    []*ast.File
 	// Routes registered directly on a router variable outside any router function.
 	loose []looseRoute
 }
@@ -104,7 +115,7 @@ func (s *scan) parse(dir string) error {
 			// A file that does not parse is not a reason to lose the rest of the surface.
 			return nil
 		}
-		s.file(file)
+		s.files = append(s.files, file)
 		return nil
 	})
 }
