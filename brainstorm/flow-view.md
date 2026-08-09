@@ -107,7 +107,7 @@ and it is exactly the failure the owner rejected on sight in the existing tools.
 
 ### What the model cannot do
 
-Count. Question 5 is exhaustiveness over 234 endpoints, and a model reading four route files will
+Count. Question 5 is exhaustiveness over 630 endpoints, and a model reading four route files will
 miss some without anyone noticing. That one stays code: walk the chi router tree and each route's
 middleware chain. It is also the cheapest thing in this document — days, no graph, no layout.
 
@@ -229,7 +229,7 @@ Asked directly and answered no, for four reasons.
 2. **The graveyard.** Sourcetrail was open sourced and archived; CodeSee was funded and shut down.
    Both were exactly this. The pattern to suspect: the map gets opened during onboarding and never
    again.
-3. **It is not legible at the size of `revo`.** 234 endpoints. There is no zoom level at which the
+3. **It is not legible at the size of `revo`.** 630 endpoints. There is no zoom level at which the
    drawing is both complete and useful.
 4. **None of the five questions is global.** Every one starts somewhere specific.
 
@@ -273,8 +273,10 @@ The endpoint inventory and flow drift have no home in `idea.md` today.
 
 Going all in on the design does not mean shipping it in one piece. Four steps, each demoable:
 
-1. **The endpoint table.** Router tree plus middleware chain, in code. Days. Answers question 5
-   completely and needs nothing else in this document to exist.
+1. ~~**The endpoint table.**~~ **Built, 2026-08-09**, as `lightmap routes` on the `flow-view`
+   branch. `go/parser` alone — no call graph, no SSA, no VTA, no layout engine, and no toolchain
+   in the runtime image. Measured against `revo`: **630 endpoints**, 600 authenticated, **30
+   open**, 403 with a permission check, 7 behind a condition.
 2. **The tracing skill**, with both rules, emitting a Mermaid `diagram` into a plan. Renders today
    with zero new code, and its real output is knowing where the model is wrong.
 3. **The flow as an entity** — stored, named, with its citations and its commit.
@@ -303,8 +305,17 @@ Going all in on the design does not mean shipping it in one piece. Four steps, e
 
 ## Appendix: what was measured, not assumed
 
-- Route verbs in `infrastructure/server/routes/`: 112 `Get`, 86 `Post`, 18 `Put`, 16 `Delete`,
-  2 `Patch` — 234 total, in `account.go`, `admin.go`, `portal.go` and `public.go`.
+- The real surface, scanned: 630 endpoints — 294 `GET`, 222 `POST`, 54 `DELETE`, 50 `PUT`,
+  10 `PATCH` — of which 399 sit under `/api/v1/portal`, 107 under `/api/v1/admin` and 91 under
+  `/api/v1/account`.
+- **A grep undercounts it by nearly two thirds.** Searching for `r.Get(` and friends finds 234,
+  because 392 routes are attached through `r.With(mw).Post(…)` and never appear that way. The
+  argument for the tool, stated as a measurement rather than an opinion.
+- The 107 admin routes carry no prefix in the file declaring them: `/api/v1/admin` exists only in
+  an `app.Mount` in another function in another file, so resolving it is the difference between a
+  correct inventory and one wrong about a sixth of the surface.
+- The 30 open endpoints are login, nine provider callbacks, the reference tables, status, swagger
+  and seven mock KYC routes behind a flag. Exactly one of the callbacks verifies a signature.
 - Guard vocabulary in use includes `AuthMdw.Authenticate`, `IAMAuthMdw.Authenticate`,
   `AuthorizerMdw.RequirePermission`, `KycAuthorizer.RequireVerifiedKycOrKyb` and
   `IdempotencyMdw.IdempotencyKey`, alongside a family of `*Ctx` parameter middlewares.
