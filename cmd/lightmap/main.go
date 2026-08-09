@@ -41,6 +41,8 @@ func main() {
 		err = runPlan(os.Args[2:])
 	case "routes":
 		err = runRoutes(os.Args[2:])
+	case "tasks":
+		err = runTasks(os.Args[2:])
 	case "seed":
 		err = runSeed(os.Args[2:])
 	case "version":
@@ -66,6 +68,7 @@ Usage:
   lightmap project rm --name <name>  Remove a project that has no plans
   lightmap plan move --to <name>     Refile plans under another project (--from or --plan)
   lightmap routes <dir>              List the HTTP surface of a chi codebase and what guards it
+  lightmap tasks <dir>               Show queued work: what enqueues it and what runs it
   lightmap seed                      Insert a demo project and four demo plans
   lightmap version
 
