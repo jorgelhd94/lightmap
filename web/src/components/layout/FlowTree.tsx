@@ -1,4 +1,5 @@
 import { ChevronRight, GitBranch, Waypoints } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useFlows, useProcesses } from '@/api/queries'
@@ -51,6 +52,21 @@ export function FlowTree() {
   const loose = (flows ?? []).filter((f) => !f.processId)
   const inside = (id: string) => (flows ?? []).filter((f) => f.processId === id)
 
+  // Navigating into a lifecycle opens its folder — once. Watching the preference instead meant
+  // closing the folder re-opened it on the very next render, so it could never be closed at all.
+  // The ref is what makes it happen on arrival rather than on every change.
+  const holding = processes?.find((p) => holds(p.id, inside(p.id), pathname))?.id
+  const seeded = useRef<string | undefined>(undefined)
+  const stored = useRef(openIDs)
+  stored.current = openIDs
+
+  useEffect(() => {
+    if (!holding || seeded.current === holding) return
+    seeded.current = holding
+    const already = stored.current.split(',').filter(Boolean)
+    if (!already.includes(holding)) setOpenIDs([...already, holding].join(','))
+  }, [holding, setOpenIDs])
+
   if ((processes?.length ?? 0) === 0 && loose.length === 0) {
     return (
       <SidebarMenu>
@@ -76,9 +92,7 @@ export function FlowTree() {
           process={process}
           flows={inside(process.id)}
           pathname={pathname}
-          // The folder you are inside is open whatever the stored preference says: a tree that
-          // hides the page you are on has stopped being a table of contents.
-          open={open.has(process.id) || holds(process.id, inside(process.id), pathname)}
+          open={open.has(process.id)}
           onToggle={() => toggle(process.id)}
           onPick={go}
         />

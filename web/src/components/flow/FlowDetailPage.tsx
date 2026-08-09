@@ -9,11 +9,13 @@ import { Spinner } from '@/components/common/States'
 import { FlowCanvas } from '@/components/flow/FlowCanvas'
 import { FlowNodePanel } from '@/components/flow/FlowNodePanel'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useAdoptProject } from '@/hooks/useAdoptProject'
 
 export function FlowDetailPage() {
   const { flowId = '' } = useParams()
   const { data: flow, isPending, error } = useFlow(flowId)
   const [selected, setSelected] = useState<string | null>(null)
+  useAdoptProject(flow?.projectId)
 
   if (isPending) return <Spinner label="Loading flow" />
   if (error) return <Missing kind="flow" error={error} />

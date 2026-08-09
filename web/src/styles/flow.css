@@ -57,3 +57,15 @@
   fill: var(--canvas);
   rx: 3;
 }
+
+/* A label sits on the line, so it needs its own ground and a little room or two of them at the
+   same height read as one string. */
+.react-flow__edge-textbg {
+  fill: var(--canvas);
+}
+
+.react-flow__edge-text {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-family: var(--font-mono, ui-monospace), monospace;
+}

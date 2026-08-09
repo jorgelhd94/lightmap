@@ -15,9 +15,11 @@ import '@xyflow/react/dist/base.css'
 
 import type { Flow } from '@/api/types'
 import { FlowNodeCard } from '@/components/flow/FlowNodeCard'
+import { LabelledEdge } from '@/components/flow/LabelledEdge'
 import { layout } from '@/components/flow/layout'
 
 const nodeTypes = { crossing: FlowNodeCard }
+const edgeTypes = { labelled: LabelledEdge }
 
 interface FlowCanvasProps {
   flow: Flow
@@ -53,6 +55,7 @@ export function FlowCanvas({ flow, selected, onPick }: FlowCanvasProps) {
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
       fitView
       // Legible first: fitView on its own shrinks a seventeen-node flow until no label can be
       // read, and a drawing you have to zoom into before it says anything is a worse table.

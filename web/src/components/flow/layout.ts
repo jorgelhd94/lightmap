@@ -1,47 +1,32 @@
 import type { Edge, Node } from '@xyflow/react'
 
-import type { Flow, FlowNode } from '@/api/types'
+import type { Flow } from '@/api/types'
+import { place } from '@/components/flow/dagre'
 import type { FlowNodeData } from '@/components/flow/FlowNodeCard'
 
-const NODE_W = 268
-const NODE_H = 112
-const GAP_X = 40
-const GAP_Y = 52
+const W = 268
+const H = 112
 
 /**
- * A flow is read top to bottom, and a branch is what makes it wide rather than long. Depth comes
- * from the longest path in, so a node always sits below everything that can reach it, and siblings
- * spread sideways around their parent.
- *
- * Deliberately not a general graph layout: a traced flow is a shallow DAG of a dozen nodes, and
- * dagre would bring a dependency to place them worse than counting depth does.
+ * Placement is dagre's, for the same reason the lifecycle's is: a flow with two decisions has
+ * edges that skip a rank, and ordering nodes within a rank so those do not cross is the part a
+ * depth count never did.
  */
 export function layout(flow: Flow): { nodes: Node[]; edges: Edge[] } {
-  const depth = depths(flow)
+  const byID = new Map(flow.nodes.map((n) => [n.id, n]))
   const dead = deadEnds(flow)
-  const rows = new Map<number, FlowNode[]>()
 
-  for (const node of flow.nodes) {
-    const d = depth.get(node.id) ?? 0
-    rows.set(d, [...(rows.get(d) ?? []), node])
-  }
-
-  // A row is ordered so what the flow continues into sits in the middle and what it stops at goes
-  // out to the side: the spine stays a spine even where the trace forks.
-  const placed = new Map<string, { x: number; y: number }>()
-  for (const [d, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
-    const ordered = [...row].sort((a, b) => Number(dead.has(a.id)) - Number(dead.has(b.id)))
-    const width = ordered.length * NODE_W + (ordered.length - 1) * GAP_X
-    ordered.forEach((node, i) => {
-      placed.set(node.id, { x: i * (NODE_W + GAP_X) - width / 2, y: d * (NODE_H + GAP_Y) })
-    })
-  }
+  const at = place(
+    flow.nodes.map((n) => ({ id: n.id, width: W, height: H })),
+    flow.edges.map((e) => ({ from: e.from, to: e.to, label: e.label })),
+    { rankSep: 74, nodeSep: 44 },
+  )
 
   return {
     nodes: flow.nodes.map((node) => ({
       id: node.id,
       type: 'crossing',
-      position: placed.get(node.id) ?? { x: 0, y: 0 },
+      position: at.get(node.id) ?? { x: 0, y: 0 },
       data: { node, terminal: dead.has(node.id) } as unknown as FlowNodeData,
       draggable: false,
     })),
@@ -49,21 +34,21 @@ export function layout(flow: Flow): { nodes: Node[]; edges: Edge[] } {
       id: `e${i}`,
       source: edge.from,
       target: edge.to,
-      // Orthogonal, not bezier: a curve in a top-down graph swings out and back across its
-      // neighbours, and two of them crossing is unreadable at exactly the moment it matters.
-      type: 'smoothstep',
+      // Orthogonal, not bezier: a curve in a top-down graph swings out across its neighbours and
+      // back, and two of them crossing is unreadable at the moment a reader follows a branch.
+      type: 'labelled',
       label: edge.label || undefined,
       // Nothing calls across a queue, so the hop cannot be drawn like a call without lying.
       animated: edge.kind === 'queue',
       className: edgeClass(edge.kind, dead.has(edge.to)),
     })),
   }
-}
-
-function edgeClass(kind: string, intoDeadEnd: boolean): string {
-  if (kind === 'queue') return 'flow-edge-queue'
-  // The branch that stops is drawn quieter than the one the flow carries on down.
-  return intoDeadEnd ? 'flow-edge-aside' : 'flow-edge-call'
+  // byID is what deadEnds needs; keeping it here keeps the walk to one pass over the nodes.
+  function edgeClass(kind: string, intoDeadEnd: boolean): string {
+    if (kind === 'queue') return 'flow-edge-queue'
+    // The branch that stops is drawn quieter than the one the flow carries on down.
+    return intoDeadEnd && byID.size > 0 ? 'flow-edge-aside' : 'flow-edge-call'
+  }
 }
 
 /**
@@ -75,19 +60,16 @@ function deadEnds(flow: Flow): Set<string> {
   const last = flow.nodes.filter((n) => !outgoing.has(n.id))
   if (last.length < 2) return new Set()
 
-  // The deepest terminal is where the flow really ends; the shallower ones are branches off it.
   const depth = depths(flow)
   const deepest = Math.max(...last.map((n) => depth.get(n.id) ?? 0))
   return new Set(last.filter((n) => (depth.get(n.id) ?? 0) < deepest).map((n) => n.id))
 }
 
-/** The longest path in, so a node never sits above something that reaches it. */
+/** The longest path in, which is only used to tell a stopped branch from the one that carries on. */
 function depths(flow: Flow): Map<string, number> {
   const incoming = new Map<string, string[]>()
   for (const node of flow.nodes) incoming.set(node.id, [])
-  for (const edge of flow.edges) {
-    incoming.get(edge.to)?.push(edge.from)
-  }
+  for (const edge of flow.edges) incoming.get(edge.to)?.push(edge.from)
 
   const depth = new Map<string, number>()
   const resolving = new Set<string>()

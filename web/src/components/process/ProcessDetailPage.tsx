@@ -18,16 +18,20 @@ import { Missing } from '@/components/common/Missing'
 import { WhatChanged } from '@/components/common/WhatChanged'
 import { Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useAdoptProject } from '@/hooks/useAdoptProject'
+import { LabelledEdge } from '@/components/flow/LabelledEdge'
 import { StateCard } from '@/components/process/StateCard'
 import { layout } from '@/components/process/layout'
 import { TransitionPanel } from '@/components/process/TransitionPanel'
 
 const nodeTypes = { state: StateCard }
+const edgeTypes = { labelled: LabelledEdge }
 
 export function ProcessDetailPage() {
   const { processId = '' } = useParams()
   const { data: process, isPending, error } = useProcess(processId)
   const [selected, setSelected] = useState<string | null>(null)
+  useAdoptProject(process?.projectId)
 
   const placed = useMemo(() => (process ? layout(process) : { nodes: [], edges: [] }), [process])
   const decorated = useMemo<Node[]>(
@@ -88,6 +92,7 @@ export function ProcessDetailPage() {
           nodes={decorated}
           edges={placed.edges as Edge[]}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           fitView
           fitViewOptions={{ padding: 0.3, minZoom: 0.7, maxZoom: 1 }}
           minZoom={0.25}
