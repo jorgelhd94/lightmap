@@ -10,18 +10,26 @@ import { planSchema } from '@/editor/schema'
 import { SelectionToolbar } from '@/editor/SelectionToolbar'
 import { SlashCommand } from '@/editor/slashCommand'
 import { useSlashMenu } from '@/editor/SlashMenu'
-import { useDocumentSave } from '@/editor/useDocumentSave'
+import { useDocumentSave, type SaveState } from '@/editor/useDocumentSave'
+
+interface PlanEditorHandle {
+  editor: Editor | null
+  menu: ReactNode
+  saveState: SaveState
+  /** The revision the document on screen was built from, for the page to hold against refetches. */
+  documentRevision: () => number
+}
 
 /**
  * The editor lives here but is owned by the page, because the outline beside the document reads
  * the same instance: it lists the headings the document has right now, not the ones it was saved
  * with.
  */
-export function usePlanEditor(plan: Plan, editable: boolean): { editor: Editor | null; menu: ReactNode } {
+export function usePlanEditor(plan: Plan, editable: boolean): PlanEditorHandle {
   // The save needs the editor to write minted ids back, and the editor needs the save on update.
   const instance = useRef<Editor | null>(null)
   const getEditor = useCallback(() => instance.current, [])
-  const { onChange } = useDocumentSave(plan, getEditor)
+  const { state, onChange, documentRevision } = useDocumentSave(plan, getEditor)
   const { handlers, menu } = useSlashMenu()
 
   // Keyed on plan.id by the caller, so the content is built once and the cursor is never reset.
@@ -56,7 +64,7 @@ export function usePlanEditor(plan: Plan, editable: boolean): { editor: Editor |
     editor?.setEditable(editable)
   }, [editor, editable])
 
-  return { editor, menu: editable ? menu : null }
+  return { editor, menu: editable ? menu : null, saveState: state, documentRevision }
 }
 
 interface PlanEditorProps {

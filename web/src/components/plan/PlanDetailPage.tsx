@@ -7,6 +7,7 @@ import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { BlockExportDialog } from '@/components/plan/BlockExportDialog'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
 import { PlanBrief } from '@/components/plan/PlanBrief'
 import { BlockThread } from '@/components/plan/comments/BlockThread'
@@ -16,6 +17,7 @@ import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
 import { PlanToolbar } from '@/components/plan/PlanToolbar'
 import { ProseField } from '@/components/plan/ProseField'
+import { StalePlanBanner } from '@/components/plan/StalePlanBanner'
 import { markChanged } from '@/editor/changedBlocks'
 import { CommentRail } from '@/editor/CommentRail'
 import { PlanEditor, usePlanEditor } from '@/editor/PlanEditor'
@@ -62,7 +64,9 @@ function PlanFrame({ children, aside, toolbar, panel, title, lang }: PlanFramePr
 
 export function PlanDetailPage() {
   const { planId = '' } = useParams()
-  const { data: plan, isPending, error } = usePlan(planId)
+  const { data: plan, isPending, error, refetch, isRefetching } = usePlan(planId)
+  // Bumped to rebuild the document from fresh data; the id alone keeps a stale one mounted.
+  const [epoch, setEpoch] = useState(0)
 
   if (isPending) {
     return (
@@ -76,7 +80,15 @@ export function PlanDetailPage() {
   }
 
   // Keyed on the plan so switching plans builds a new editor rather than re-feeding the old one.
-  return <PlanView key={plan.id} plan={plan} />
+  return (
+    <PlanView
+      key={`${plan.id}:${epoch}`}
+      plan={plan}
+      reloading={isRefetching}
+      // Refetched first: on a 409 the cache itself may still be the older version.
+      onReload={() => void refetch().then(() => setEpoch((n) => n + 1))}
+    />
+  )
 }
 
 /** One block's conversation, open ones first — a resolved thread is history, not the ask. */
@@ -86,14 +98,25 @@ function threadFor(plan: Plan, blockId: string) {
     .sort((a, b) => Number(a.resolved) - Number(b.resolved) || a.createdAt.localeCompare(b.createdAt))
 }
 
-function PlanView({ plan }: { plan: Plan }) {
+interface PlanViewProps {
+  plan: Plan
+  reloading: boolean
+  onReload: () => void
+}
+
+function PlanView({ plan, reloading, onReload }: PlanViewProps) {
   const details = useUpdatePlanDetails(plan.id)
   const editable = plan.actions.canEditBlocks
-  const { editor, menu } = usePlanEditor(plan, editable)
+  const { editor, menu, saveState, documentRevision } = usePlanEditor(plan, editable)
   const actions = useCommentActions(plan.id)
+
+  // The refetch on window focus keeps `plan` fresh while the document keeps what it was built
+  // from; a 409 says the server is ahead even before any refetch has seen it.
+  const documentStale = saveState === 'stale' || plan.revision > documentRevision()
 
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<{ card: HTMLElement; label: string } | null>(null)
 
   const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
   const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
@@ -118,15 +141,26 @@ function PlanView({ plan }: { plan: Plan }) {
     setTarget((current) => (current === blockId ? null : blockId))
   }
 
-  const jumpTo = (blockId: string) => {
-    if (!editor) return
+  const domOf = (blockId: string): HTMLElement | null => {
+    if (!editor) return null
     let found: HTMLElement | null = null
     editor.state.doc.forEach((node, pos) => {
       if (found || String(node.attrs?.blockId ?? '') !== blockId) return
       const dom = editor.view.nodeDOM(pos)
       if (dom instanceof HTMLElement) found = dom
     })
-    ;(found as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return found
+  }
+
+  const jumpTo = (blockId: string) =>
+    domOf(blockId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
+  const exportBlock = (blockId: string) => {
+    const dom = domOf(blockId)
+    // The card sits inside the node view's wrapper; its margin belongs to the document, not the shot.
+    const wrapper = dom?.matches('[data-plan-block]') ? dom : (dom?.querySelector('[data-plan-block]') ?? dom)
+    const card = wrapper?.firstElementChild ?? wrapper
+    if (card instanceof HTMLElement) setExporting({ card, label: describe(blockId) })
   }
 
   const save = (patch: { title?: string; summary?: string }) =>
@@ -161,6 +195,8 @@ function PlanView({ plan }: { plan: Plan }) {
         )
       }
     >
+      {documentStale && <StalePlanBanner reloading={reloading} onReload={onReload} />}
+
       <WhatChanged changes={plan.changes} describe={describe} onJump={jumpTo} />
 
       <ProseField
@@ -204,6 +240,7 @@ function PlanView({ plan }: { plan: Plan }) {
           // One surface at a time: with the panel open the same thread would be drawn twice.
           floating={!commentsOpen}
           onPick={pick}
+          onExport={exportBlock}
         >
           {target && (
             <BlockThread
@@ -217,6 +254,12 @@ function PlanView({ plan }: { plan: Plan }) {
         </CommentRail>
       )}
       </div>
+
+      <BlockExportDialog
+        card={exporting?.card ?? null}
+        label={exporting?.label ?? ''}
+        onClose={() => setExporting(null)}
+      />
     </PlanFrame>
   )
 }
