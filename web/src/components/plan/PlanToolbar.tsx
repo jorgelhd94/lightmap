@@ -31,7 +31,14 @@ export function PlanToolbar({ plan, commentsOpen, onToggleComments }: PlanToolba
   const decide = useDecidePlan(plan.id)
   const publish = usePublishPlan(plan.id)
 
+  const unresolved = plan.comments.filter((comment) => !comment.resolved).length
+
   const offered = REVIEW_ACTION_ORDER.filter((action) => plan.actions[FLAG_OF[action]])
+  // Open feedback takes the primary slot away from approve: the one-click move must not be to
+  // approve past unanswered comments. The action itself stays offered, behind the chevron.
+  const lead = unresolved > 0 ? offered.find((action) => action !== 'approve') : offered[0]
+  const actions = lead ? [lead, ...offered.filter((action) => action !== lead)] : offered
+
   const pending = decide.isPending || publish.isPending
 
   const run = (action: ReviewAction) => {
@@ -42,8 +49,6 @@ export function PlanToolbar({ plan, commentsOpen, onToggleComments }: PlanToolba
     if (action === 'publish') publish.mutate(undefined, done)
     else decide.mutate(action, done)
   }
-
-  const unresolved = plan.comments.filter((comment) => !comment.resolved).length
 
   return (
     <div className="flex items-center gap-2">
@@ -71,7 +76,7 @@ export function PlanToolbar({ plan, commentsOpen, onToggleComments }: PlanToolba
       <StatusBadge status={plan.status} />
 
       <DecisionButton
-        actions={offered}
+        actions={actions}
         pending={pending}
         error={decide.error ?? publish.error}
         onDecide={run}
