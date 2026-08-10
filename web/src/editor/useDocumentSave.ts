@@ -80,7 +80,9 @@ export function useDocumentSave(plan: Plan, editor: () => Editor | null) {
     [],
   )
 
-  return { state, onChange }
+  // A getter, not the number: the page compares it against every refetch, not against the render
+  // this hook happened to run in.
+  return { state, onChange, documentRevision: () => documentRevision.current }
 }
 
 /** Compares what would go on the wire against what came off it: same ids, types and payloads. */

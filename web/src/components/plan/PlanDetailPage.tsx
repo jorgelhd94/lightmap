@@ -17,6 +17,7 @@ import { MissingPlan } from '@/components/plan/MissingPlan'
 import { PlanOutline } from '@/components/plan/PlanOutline'
 import { PlanToolbar } from '@/components/plan/PlanToolbar'
 import { ProseField } from '@/components/plan/ProseField'
+import { StalePlanBanner } from '@/components/plan/StalePlanBanner'
 import { markChanged } from '@/editor/changedBlocks'
 import { CommentRail } from '@/editor/CommentRail'
 import { PlanEditor, usePlanEditor } from '@/editor/PlanEditor'
@@ -63,7 +64,9 @@ function PlanFrame({ children, aside, toolbar, panel, title, lang }: PlanFramePr
 
 export function PlanDetailPage() {
   const { planId = '' } = useParams()
-  const { data: plan, isPending, error } = usePlan(planId)
+  const { data: plan, isPending, error, refetch, isRefetching } = usePlan(planId)
+  // Bumped to rebuild the document from fresh data; the id alone keeps a stale one mounted.
+  const [epoch, setEpoch] = useState(0)
 
   if (isPending) {
     return (
@@ -77,7 +80,15 @@ export function PlanDetailPage() {
   }
 
   // Keyed on the plan so switching plans builds a new editor rather than re-feeding the old one.
-  return <PlanView key={plan.id} plan={plan} />
+  return (
+    <PlanView
+      key={`${plan.id}:${epoch}`}
+      plan={plan}
+      reloading={isRefetching}
+      // Refetched first: on a 409 the cache itself may still be the older version.
+      onReload={() => void refetch().then(() => setEpoch((n) => n + 1))}
+    />
+  )
 }
 
 /** One block's conversation, open ones first — a resolved thread is history, not the ask. */
@@ -87,11 +98,21 @@ function threadFor(plan: Plan, blockId: string) {
     .sort((a, b) => Number(a.resolved) - Number(b.resolved) || a.createdAt.localeCompare(b.createdAt))
 }
 
-function PlanView({ plan }: { plan: Plan }) {
+interface PlanViewProps {
+  plan: Plan
+  reloading: boolean
+  onReload: () => void
+}
+
+function PlanView({ plan, reloading, onReload }: PlanViewProps) {
   const details = useUpdatePlanDetails(plan.id)
   const editable = plan.actions.canEditBlocks
-  const { editor, menu } = usePlanEditor(plan, editable)
+  const { editor, menu, saveState, documentRevision } = usePlanEditor(plan, editable)
   const actions = useCommentActions(plan.id)
+
+  // The refetch on window focus keeps `plan` fresh while the document keeps what it was built
+  // from; a 409 says the server is ahead even before any refetch has seen it.
+  const documentStale = saveState === 'stale' || plan.revision > documentRevision()
 
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
@@ -174,6 +195,8 @@ function PlanView({ plan }: { plan: Plan }) {
         )
       }
     >
+      {documentStale && <StalePlanBanner reloading={reloading} onReload={onReload} />}
+
       <WhatChanged changes={plan.changes} describe={describe} onJump={jumpTo} />
 
       <ProseField
