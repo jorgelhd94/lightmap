@@ -1,5 +1,5 @@
 import { useEditorState, type Editor } from '@tiptap/react'
-import { History, MessageSquare, MessageSquarePlus } from 'lucide-react'
+import { History, ImageDown, MessageSquare, MessageSquarePlus } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -12,6 +12,8 @@ interface Anchor {
   blockId: string
   top: number
   height: number
+  /** True for the structured cards — the ones worth carrying out of the document as an image. */
+  exportable: boolean
 }
 
 interface CommentRailProps {
@@ -25,6 +27,8 @@ interface CommentRailProps {
   /** False while the panel holds the thread, so it is never drawn in both places at once. */
   floating: boolean
   onPick: (blockId: string) => void
+  /** Opens the export dialog for a structured block; prose never shows the button. */
+  onExport: (blockId: string) => void
   /** The thread itself, drawn beside the block it belongs to. */
   children?: ReactNode
 }
@@ -41,6 +45,7 @@ export function CommentRail({
   active,
   floating,
   onPick,
+  onExport,
   children,
 }: CommentRailProps) {
   // Blocks come and go as the reviewer edits, and each arrival moves every tab below it.
@@ -59,7 +64,7 @@ export function CommentRail({
   return (
     <Popover open={floating && active !== null} onOpenChange={(next) => !next && onPick('')}>
       <div ref={box} aria-hidden={false} className="pointer-events-none absolute inset-0">
-      {anchors.map(({ blockId, top }) => {
+      {anchors.map(({ blockId, top, exportable }) => {
         const count = counts[blockId] ?? 0
         const open = active === blockId
         const stale = outdated.has(blockId)
@@ -95,12 +100,24 @@ export function CommentRail({
         )
 
         // Only the open one anchors the card; the rest are plain buttons in the margin.
-        return open && floating ? (
-          <PopoverAnchor key={blockId} asChild>
-            {tab}
-          </PopoverAnchor>
-        ) : (
-          <Fragment key={blockId}>{tab}</Fragment>
+        return (
+          <Fragment key={blockId}>
+            {open && floating ? <PopoverAnchor asChild>{tab}</PopoverAnchor> : tab}
+            {exportable && (
+              <button
+                type="button"
+                onClick={() => onExport(blockId)}
+                aria-label="Export this block as an image"
+                style={{ top: top + 28 }}
+                className={cn(
+                  'pointer-events-auto absolute left-full ml-2 flex h-6 items-center rounded-md px-1.5 text-ink-3 transition-opacity hover:bg-raised hover:text-ink-2',
+                  hovered === blockId ? 'opacity-100' : 'opacity-0',
+                )}
+              >
+                <ImageDown className="size-3.5" aria-hidden />
+              </button>
+            )}
+          </Fragment>
         )
       })}
       </div>
@@ -124,22 +141,22 @@ export function CommentRail({
  * whole reason one item is one block, and a tab on the list instead would anchor every bullet's
  * feedback to the same place.
  */
-function anchoredBlocks(editor: Editor): [string, number][] {
-  const out: [string, number][] = []
+function anchoredBlocks(editor: Editor): [string, number, boolean][] {
+  const out: [string, number, boolean][] = []
 
   editor.state.doc.descendants((node, pos, parent) => {
     const name = node.type.name
     if (isListContainer(name)) return true
     if (ITEMS.has(name)) {
       const id = String(node.attrs?.blockId ?? '')
-      if (id) out.push([id, pos])
+      if (id) out.push([id, pos, false])
       return true
     }
     if (parent !== editor.state.doc) return false
 
     // A block minted this session has no id until the save returns, and a comment needs one.
     const id = String(node.attrs?.blockId ?? '')
-    if (id) out.push([id, pos])
+    if (id) out.push([id, pos, name === 'planBlock'])
     return false
   })
 
@@ -160,11 +177,11 @@ function useAnchors(editor: Editor, box: RefObject<HTMLDivElement | null>, ids: 
     const measure = () => {
       const base = host.getBoundingClientRect()
       const next: Anchor[] = []
-      for (const [id, pos] of anchoredBlocks(editor)) {
+      for (const [id, pos, exportable] of anchoredBlocks(editor)) {
         const dom = editor.view.nodeDOM(pos)
         if (dom instanceof HTMLElement) {
           const rect = dom.getBoundingClientRect()
-          next.push({ blockId: id, top: rect.top - base.top, height: rect.height })
+          next.push({ blockId: id, top: rect.top - base.top, height: rect.height, exportable })
         }
       }
       setAnchors(next)

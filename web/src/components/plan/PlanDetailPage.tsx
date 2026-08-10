@@ -7,6 +7,7 @@ import { usePlan, useUpdatePlanDetails } from '@/api/queries'
 import type { Plan } from '@/api/types'
 import { ErrorState, Spinner } from '@/components/common/States'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { BlockExportDialog } from '@/components/plan/BlockExportDialog'
 import { changedBlockIds, WhatChanged } from '@/components/plan/changes/WhatChanged'
 import { PlanBrief } from '@/components/plan/PlanBrief'
 import { BlockThread } from '@/components/plan/comments/BlockThread'
@@ -94,6 +95,7 @@ function PlanView({ plan }: { plan: Plan }) {
 
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<{ card: HTMLElement; label: string } | null>(null)
 
   const labels = useMemo(() => labelsById(plan.blocks), [plan.blocks])
   const counts = useMemo(() => openCountsByBlock(plan.comments), [plan.comments])
@@ -118,15 +120,26 @@ function PlanView({ plan }: { plan: Plan }) {
     setTarget((current) => (current === blockId ? null : blockId))
   }
 
-  const jumpTo = (blockId: string) => {
-    if (!editor) return
+  const domOf = (blockId: string): HTMLElement | null => {
+    if (!editor) return null
     let found: HTMLElement | null = null
     editor.state.doc.forEach((node, pos) => {
       if (found || String(node.attrs?.blockId ?? '') !== blockId) return
       const dom = editor.view.nodeDOM(pos)
       if (dom instanceof HTMLElement) found = dom
     })
-    ;(found as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return found
+  }
+
+  const jumpTo = (blockId: string) =>
+    domOf(blockId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
+  const exportBlock = (blockId: string) => {
+    const dom = domOf(blockId)
+    // The card sits inside the node view's wrapper; its margin belongs to the document, not the shot.
+    const wrapper = dom?.matches('[data-plan-block]') ? dom : (dom?.querySelector('[data-plan-block]') ?? dom)
+    const card = wrapper?.firstElementChild ?? wrapper
+    if (card instanceof HTMLElement) setExporting({ card, label: describe(blockId) })
   }
 
   const save = (patch: { title?: string; summary?: string }) =>
@@ -204,6 +217,7 @@ function PlanView({ plan }: { plan: Plan }) {
           // One surface at a time: with the panel open the same thread would be drawn twice.
           floating={!commentsOpen}
           onPick={pick}
+          onExport={exportBlock}
         >
           {target && (
             <BlockThread
@@ -217,6 +231,12 @@ function PlanView({ plan }: { plan: Plan }) {
         </CommentRail>
       )}
       </div>
+
+      <BlockExportDialog
+        card={exporting?.card ?? null}
+        label={exporting?.label ?? ''}
+        onClose={() => setExporting(null)}
+      />
     </PlanFrame>
   )
 }
