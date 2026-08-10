@@ -270,8 +270,6 @@ export interface PlanSummary {
   blockCount: number
   openQuestions: number
   unresolvedComments: number
-  /** The loudest warning or danger callout, if the plan has one. Absent is not 'quiet'. */
-  alert?: CalloutTone
   createdAt: string
   updatedAt: string
   archivedAt?: string

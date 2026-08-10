@@ -1,9 +1,7 @@
-import { Clock, FileDiff, HelpCircle, Route, Table2 } from 'lucide-react'
+import { Clock, FileDiff, HelpCircle } from 'lucide-react'
 
 import type { PlanBlock } from '@/api/types'
 import { briefIsEmpty, planBrief } from '@/lib/brief'
-import { TONE_META } from '@/lib/callout'
-import { cn } from '@/lib/utils'
 
 interface PlanBriefProps {
   blocks: PlanBlock[]
@@ -67,52 +65,16 @@ export function PlanBrief({ blocks, onJumpToQuestions }: PlanBriefProps) {
         </ul>
       )}
 
-      {(brief.alerts.length > 0 || brief.questions > 0) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {brief.alerts.map((alert, i) => {
-            const meta = TONE_META[alert.tone]
-            return (
-              <span
-                key={i}
-                className={cn(
-                  'inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-2xs',
-                  meta.panel,
-                  meta.text,
-                )}
-              >
-                <meta.icon className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">{alert.text}</span>
-              </span>
-            )
-          })}
-
-          {brief.questions > 0 && (
-            <button
-              type="button"
-              onClick={onJumpToQuestions}
-              className="inline-flex items-center gap-1.5 rounded-md border border-question/40 bg-question-soft px-2 py-1 text-2xs font-medium text-question transition-colors hover:border-question/70"
-            >
-              <HelpCircle className="size-3.5" aria-hidden />
-              {brief.questions} question{brief.questions === 1 ? '' : 's'} for you
-            </button>
-          )}
-        </div>
-      )}
-
-      {(brief.endpoints.length > 0 || brief.models.length > 0) && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2.5 font-mono text-2xs text-ink-3">
-          {brief.endpoints.map((endpoint) => (
-            <span key={endpoint} className="inline-flex items-center gap-1.5">
-              <Route className="size-3 shrink-0" aria-hidden />
-              {endpoint}
-            </span>
-          ))}
-          {brief.models.map((model) => (
-            <span key={model} className="inline-flex items-center gap-1.5">
-              <Table2 className="size-3 shrink-0" aria-hidden />
-              {model}
-            </span>
-          ))}
+      {brief.questions > 0 && (
+        <div>
+          <button
+            type="button"
+            onClick={onJumpToQuestions}
+            className="inline-flex items-center gap-1.5 rounded-md border border-question/40 bg-question-soft px-2 py-1 text-2xs font-medium text-question transition-colors hover:border-question/70"
+          >
+            <HelpCircle className="size-3.5" aria-hidden />
+            {brief.questions} question{brief.questions === 1 ? '' : 's'} for you
+          </button>
         </div>
       )}
     </section>

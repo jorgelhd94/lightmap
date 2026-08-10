@@ -21,7 +21,6 @@ type planSummaryResponse struct {
 	BlockCount         int        `json:"blockCount"`
 	OpenQuestions      int        `json:"openQuestions"`
 	UnresolvedComments int        `json:"unresolvedComments"`
-	Alert              string     `json:"alert,omitempty"`
 	CreatedAt          time.Time  `json:"createdAt"`
 	UpdatedAt          time.Time  `json:"updatedAt"`
 	ArchivedAt         *time.Time `json:"archivedAt,omitempty"`
@@ -149,7 +148,6 @@ func toPlanSummaries(items []app.PlanSummary) []planSummaryResponse {
 			BlockCount:         s.BlockCount,
 			OpenQuestions:      s.OpenQuestions,
 			UnresolvedComments: s.UnresolvedComments,
-			Alert:              orEmpty(s.Alert),
 			CreatedAt:          s.CreatedAt,
 			UpdatedAt:          s.UpdatedAt,
 			ArchivedAt:         s.ArchivedAt,
@@ -277,17 +275,3 @@ func toUser(u *user.User) userResponse {
 	return userResponse{ID: u.ID, Name: u.Name}
 }
 
-func emptyIfNil(values []string) []string {
-	if values == nil {
-		return []string{}
-	}
-	return values
-}
-
-// A plan with nothing to warn about carries no tone at all, which is not the same as a quiet one.
-func orEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}

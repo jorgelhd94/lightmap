@@ -211,64 +211,6 @@ func TestListSummarizesRiskQuestionsAndFeedback(t *testing.T) {
 	if got.UnresolvedComments != 1 {
 		t.Errorf("unresolved comments = %d, want 1", got.UnresolvedComments)
 	}
-	// A plan with nothing to warn about carries no tone, and must not be laundered into a quiet one.
-	if got.Alert != nil {
-		t.Errorf("alert = %q, want nothing at all", *got.Alert)
-	}
-}
-
-func TestTheAlertIsTheLoudestCallout(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, repo := seedPlan(t, db)
-
-	doc := &plan.Document{Title: p.Title, Summary: p.Summary, Language: p.Language}
-	// Ordered least to loudest on purpose: the query must rank, not take the first it finds.
-	for _, payload := range []string{
-		`{"tone":"success","text":"the migration is additive"}`,
-		`{"tone":"warning","text":"a retry could double-charge"}`,
-		`{"tone":"danger","text":"the key comparison is the safety property"}`,
-	} {
-		doc.Add(plan.BlockDraft{Type: plan.BlockCallout, Payload: json.RawMessage(payload)})
-	}
-	n := 0
-	if err := p.ApplyDocument(doc, func() string { n++; return fmt.Sprintf("b-callout-%d", n) }, time.Now().UTC()); err != nil {
-		t.Fatalf("applying document: %v", err)
-	}
-	if err := repo.Save(ctx, p); err != nil {
-		t.Fatalf("saving plan: %v", err)
-	}
-
-	summaries, err := repo.List(ctx, app.PlanFilter{Limit: 10})
-	if err != nil {
-		t.Fatalf("listing plans: %v", err)
-	}
-	if got := summaries[0].Alert; got == nil || *got != "danger" {
-		t.Fatalf("alert = %v, want danger", got)
-	}
-}
-
-func TestAQuietCalloutRaisesNoAlert(t *testing.T) {
-	ctx := context.Background()
-	db := openTestDB(t)
-	p, repo := seedPlan(t, db)
-
-	doc := &plan.Document{Title: p.Title, Summary: p.Summary, Language: p.Language}
-	doc.Add(plan.BlockDraft{Type: plan.BlockCallout, Payload: json.RawMessage(`{"tone":"info","text":"the stack is Go and SQLite"}`)})
-	if err := p.ApplyDocument(doc, func() string { return "b-info" }, time.Now().UTC()); err != nil {
-		t.Fatalf("applying document: %v", err)
-	}
-	if err := repo.Save(ctx, p); err != nil {
-		t.Fatalf("saving plan: %v", err)
-	}
-
-	summaries, err := repo.List(ctx, app.PlanFilter{Limit: 10})
-	if err != nil {
-		t.Fatalf("listing plans: %v", err)
-	}
-	if got := summaries[0].Alert; got != nil {
-		t.Fatalf("alert = %q, want nothing: info is not an alarm", *got)
-	}
 }
 
 func TestStatusFilterNarrowsTheList(t *testing.T) {

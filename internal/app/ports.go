@@ -54,12 +54,9 @@ type PlanSummary struct {
 	BlockCount         int
 	OpenQuestions      int
 	UnresolvedComments int
-	// nil when the plan states no risk at all: an absent assessment must not read as low.
-	// The loudest warning or danger callout in the plan, if it has one.
-	Alert      *string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	ArchivedAt *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	ArchivedAt         *time.Time
 }
 
 type CommentFilter struct {

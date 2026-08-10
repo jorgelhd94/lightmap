@@ -24,19 +24,9 @@ describe('the brief above the document', () => {
     expect(brief.files).toEqual({ added: 1, modified: 1, deleted: 1, total: 3 })
   })
 
-  it('lists the endpoints and the tables', () => {
+  it('counts the endpoints and the tables', () => {
     expect(brief.endpoints).toEqual(['POST /api/v1/frozen-amounts'])
     expect(brief.models).toEqual(['account_frozen_amounts'])
-  })
-
-  // Danger first: the first alert shown has to be the one that matters most.
-  it('puts danger above warning', () => {
-    const alerts = planBrief([
-      block('callout', { tone: 'warning', text: 'Recorte de alcance' }),
-      block('callout', { tone: 'danger', text: 'Pierde dinero' }),
-      block('callout', { tone: 'info', text: 'Un dato' }),
-    ]).alerts
-    expect(alerts.map((a) => a.tone)).toEqual(['danger', 'warning'])
   })
 
   it('times only the prose, because that is what has to be read', () => {

@@ -1,20 +1,17 @@
-import type { CalloutTone, PlanBlock } from '@/api/types'
+import type { PlanBlock } from '@/api/types'
 
 /** What the reviewer is being asked to approve, derived from the blocks the agent wrote. */
 export interface PlanBrief {
   /** The directions the agent committed to; a `decision` callout is where it states one. */
   decisions: string[]
-  /** Callouts that say something could go wrong, loudest first. */
-  alerts: { tone: CalloutTone; text: string }[]
   questions: number
   files: { added: number; modified: number; deleted: number; total: number }
+  /** Counted, never listed: the routes and tables are in the blocks, spelled out and in context. */
   endpoints: string[]
   models: string[]
   /** Words of prose only: what the reviewer actually has to read, at 220 wpm. */
   readingMinutes: number
 }
-
-const ALERT_TONES: CalloutTone[] = ['danger', 'warning']
 
 /**
  * The plan compressed to what a reviewer needs before deciding whether to trust it. Derived on
@@ -24,7 +21,6 @@ const ALERT_TONES: CalloutTone[] = ['danger', 'warning']
 export function planBrief(blocks: PlanBlock[]): PlanBrief {
   const brief: PlanBrief = {
     decisions: [],
-    alerts: [],
     questions: 0,
     files: { added: 0, modified: 0, deleted: 0, total: 0 },
     endpoints: [],
@@ -38,9 +34,6 @@ export function planBrief(blocks: PlanBlock[]): PlanBrief {
       case 'callout': {
         const title = block.payload.title?.trim()
         if (block.payload.tone === 'decision') brief.decisions.push(title || block.payload.text)
-        if (ALERT_TONES.includes(block.payload.tone)) {
-          brief.alerts.push({ tone: block.payload.tone, text: title || block.payload.text })
-        }
         words += count(block.payload.text)
         break
       }
@@ -70,8 +63,6 @@ export function planBrief(blocks: PlanBlock[]): PlanBrief {
     }
   }
 
-  // Danger before warning, so the first alert shown is the one that matters most.
-  brief.alerts.sort((a, b) => ALERT_TONES.indexOf(a.tone) - ALERT_TONES.indexOf(b.tone))
   brief.readingMinutes = Math.max(1, Math.round(words / 220))
   return brief
 }
@@ -82,7 +73,6 @@ const count = (text: string) => text.split(/\s+/).filter(Boolean).length
 export function briefIsEmpty(brief: PlanBrief): boolean {
   return (
     brief.decisions.length === 0 &&
-    brief.alerts.length === 0 &&
     brief.questions === 0 &&
     brief.files.total === 0 &&
     brief.endpoints.length === 0 &&
