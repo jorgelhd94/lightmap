@@ -6,14 +6,11 @@ import { block, everyBlockType } from '@/test/fixtures'
 describe('the brief above the document', () => {
   const brief = planBrief(everyBlockType())
 
-  it('names the direction the agent committed to', () => {
-    expect(planBrief([block('callout', { tone: 'decision', title: 'Congelar mueve el dinero', text: 'x' })]).decisions)
-      .toEqual(['Congelar mueve el dinero'])
-  })
-
-  it('falls back to the text when a callout carries no title', () => {
-    expect(planBrief([block('callout', { tone: 'decision', text: 'La direccion' })]).decisions)
-      .toEqual(['La direccion'])
+  it('leaves a decision to the callout that already states it', () => {
+    const decided = planBrief([
+      block('callout', { tone: 'decision', title: 'Congelar mueve el dinero', text: 'La direccion' }),
+    ])
+    expect(briefIsEmpty(decided)).toBe(true)
   })
 
   it('counts questions, not the blocks holding them', () => {

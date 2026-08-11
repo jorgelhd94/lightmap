@@ -54,17 +54,6 @@ export function PlanBrief({ blocks, onJumpToQuestions }: PlanBriefProps) {
         </span>
       </div>
 
-      {brief.decisions.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {brief.decisions.map((decision, i) => (
-            <li key={i} className="flex items-start gap-2 text-doc text-ink">
-              <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand" />
-              <span className="min-w-0">{decision}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
       {brief.questions > 0 && (
         <div>
           <button

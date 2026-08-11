@@ -2,8 +2,6 @@ import type { PlanBlock } from '@/api/types'
 
 /** What the reviewer is being asked to approve, derived from the blocks the agent wrote. */
 export interface PlanBrief {
-  /** The directions the agent committed to; a `decision` callout is where it states one. */
-  decisions: string[]
   questions: number
   files: { added: number; modified: number; deleted: number; total: number }
   /** Counted, never listed: the routes and tables are in the blocks, spelled out and in context. */
@@ -20,7 +18,6 @@ export interface PlanBrief {
  */
 export function planBrief(blocks: PlanBlock[]): PlanBrief {
   const brief: PlanBrief = {
-    decisions: [],
     questions: 0,
     files: { added: 0, modified: 0, deleted: 0, total: 0 },
     endpoints: [],
@@ -31,12 +28,9 @@ export function planBrief(blocks: PlanBlock[]): PlanBrief {
 
   for (const block of blocks) {
     switch (block.type) {
-      case 'callout': {
-        const title = block.payload.title?.trim()
-        if (block.payload.tone === 'decision') brief.decisions.push(title || block.payload.text)
+      case 'callout':
         words += count(block.payload.text)
         break
-      }
       case 'open_question':
         brief.questions += block.payload.questions.length
         break
@@ -72,7 +66,6 @@ const count = (text: string) => text.split(/\s+/).filter(Boolean).length
 /** True when there is nothing worth putting above the document. */
 export function briefIsEmpty(brief: PlanBrief): boolean {
   return (
-    brief.decisions.length === 0 &&
     brief.questions === 0 &&
     brief.files.total === 0 &&
     brief.endpoints.length === 0 &&
