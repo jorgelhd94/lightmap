@@ -1,0 +1,96 @@
+# --- Secrets and local configuration -----------------------------------------
+# GITHUB_APP_PRIVATE_KEY and friends never belong in the repo.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# --- Runtime data -------------------------------------------------------------
+# The SQLite volume: database, WAL and shared-memory sidecars.
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# --- Go build output ----------------------------------------------------------
+/lightmap
+/lightmap.exe
+/out/
+/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test and profiling artifacts
+*.test
+*.out
+coverage.*
+*.prof
+
+# Local Go workspaces override the module graph and are per-machine.
+go.work
+go.work.sum
+
+# --- Frontend -----------------------------------------------------------------
+node_modules
+.pnpm-store/
+*.tsbuildinfo
+.eslintcache
+web/dist/
+web/.vite/
+.vite/
+
+# Package manager debug logs
+pnpm-debug.log*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Browser automation output, if end-to-end tests are added later.
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# --- Embedded UI build --------------------------------------------------------
+# `pnpm run build` regenerates these. index.html stays tracked on purpose:
+# //go:embed all:dist fails to compile when the directory is empty, so a fresh
+# clone must be buildable before the frontend has ever been built.
+internal/ui/dist/assets/
+# Copied out of @excalidraw/excalidraw by the build; see vite.config.ts.
+internal/ui/dist/fonts/
+
+# --- Editors and tooling ------------------------------------------------------
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# Claude Code keeps machine-specific overrides here; CLAUDE.md and shared
+# settings.json stay tracked.
+.claude/settings.local.json
+
+# --- Operating system ---------------------------------------------------------
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Design scratch: kept locally, never published — it cites a private codebase.
+brainstorm/

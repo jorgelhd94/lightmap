@@ -1,0 +1,325 @@
+/* Tailwind's Preflight flattens headings and margins, so the document restates its own rhythm.
+   Measured against the owner's Notion screenshots — see docs/plan-editor.md §5b. */
+
+/* The drag handle is appended beside the editor and positioned absolutely, so it lands wherever
+   the nearest positioned ancestor is. Without this that ancestor sits outside the scroller and
+   the handle holds still while the document slides under it. */
+div:has(> .lm-doc) {
+  position: relative;
+}
+
+/* The gutter's mousemove only fires over the editor's own element, so the editable box reaches
+   past the text on both sides and the padding puts the text back where it was. Without this the
+   controls appear only over the words, not anywhere on their line. */
+.lm-doc {
+  margin-inline: calc(var(--doc-gutter) * -1);
+  padding-inline: var(--doc-gutter);
+  outline: none;
+}
+
+.lm-doc p {
+  margin-top: 0.5rem;
+  font-size: var(--text-doc);
+  line-height: var(--text-doc--line-height);
+  color: var(--ink);
+}
+
+/* One descending ramp from the plan title down to the body: 30 → 24 → 20 → 18 → 16px. Every
+   heading has to sit above the text it introduces, which two of these did not. */
+.lm-doc h2 {
+  margin-top: 2.5rem;
+  margin-bottom: 0.375rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.lm-doc h3 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.25rem;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.lm-doc h4 {
+  margin-top: 1.375rem;
+  margin-bottom: 0.125rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* A block the agent touched since the last decision. The bar sits further out than the grip, which
+   occupies the first 2rem of the gutter, so the two never land on each other. */
+.lm-doc .lm-changed {
+  position: relative;
+}
+
+.lm-doc .lm-changed::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3rem;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--question);
+}
+
+/* Jumping from the outline lands the heading below the top edge, not against it. */
+.lm-doc h2,
+.lm-doc h3,
+.lm-doc h4 {
+  scroll-margin-top: 2.5rem;
+}
+
+.lm-doc > :first-child,
+.lm-doc blockquote > :first-child {
+  margin-top: 0;
+}
+
+.lm-doc strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lm-doc a {
+  color: var(--brand-hi);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--brand-hi) 40%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 120ms;
+}
+
+.lm-doc a:hover {
+  text-decoration-color: var(--brand-hi);
+}
+
+/* Set while Ctrl/Cmd is held: the pointer says the click will follow the link rather than land
+   the caret in it, which is the only moment that is true. */
+.lm-doc.lm-follow a {
+  cursor: pointer;
+  text-decoration-color: var(--brand-hi);
+}
+
+.lm-doc code {
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--sunken);
+  padding: 0.1em 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  color: var(--ink);
+}
+
+.lm-doc ul,
+.lm-doc ol {
+  margin-top: 0.375rem;
+  padding-left: 1.5rem;
+  font-size: var(--text-doc);
+  line-height: var(--text-doc--line-height);
+  color: var(--ink);
+}
+
+.lm-doc ul {
+  list-style: disc;
+}
+
+.lm-doc ol {
+  list-style: decimal;
+}
+
+/* The marker orients, the text is what is read, so the marker never competes with it. */
+.lm-doc li::marker {
+  color: var(--ink-3);
+  font-size: 0.9em;
+}
+
+.lm-doc li ul {
+  list-style: circle;
+}
+
+/* A nested list continues the one above it, so it opens no gap of its own. */
+.lm-doc li > ul,
+.lm-doc li > ol,
+.lm-doc li > ul[data-type='taskList'] {
+  margin-top: 0;
+}
+
+/* A to-do wraps its text in a div, so this cannot be narrowed to a direct child. */
+.lm-doc li p {
+  margin-top: 0;
+}
+
+.lm-doc li + li {
+  margin-top: 0.125rem;
+}
+
+/* The checkbox is the marker, so the list drops the one the browser would draw. */
+.lm-doc ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.25rem;
+}
+
+.lm-doc ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+/* The box sits on the first line of the item, however many lines the text runs to. */
+.lm-doc ul[data-type='taskList'] li > label {
+  display: flex;
+  align-items: center;
+  height: calc(var(--text-doc) * var(--text-doc--line-height));
+}
+
+.lm-doc ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.lm-doc ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.25rem;
+  background: var(--sunken);
+  cursor: pointer;
+}
+
+.lm-doc ul[data-type='taskList'] input[type='checkbox']:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+/* The tick is drawn rather than fetched: the server runs on a private network. */
+.lm-doc ul[data-type='taskList'] input[type='checkbox']:checked::after {
+  content: '';
+  display: block;
+  margin: 0.05rem 0 0 0.28rem;
+  width: 0.3rem;
+  height: 0.55rem;
+  border: solid var(--canvas);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.lm-doc ul[data-type='taskList'] li[data-checked='true'] > div {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* Brand is the quote's, and the tones a callout carries — question, danger, success, contract —
+   are still free, so the two will read apart by colour when callouts land. */
+.lm-doc blockquote {
+  margin-top: 0.875rem;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--brand-soft);
+  padding: 0.875rem 1.125rem;
+  color: var(--ink-2);
+}
+
+/* highlight.js names the tokens; the palette is this theme's, so code never introduces a colour
+   the rest of the document does not already use. Scoped to .lm-doc and no further: the renderers
+   build their own markup and none of them is a <pre>. */
+.lm-doc .hljs-comment,
+.lm-doc .hljs-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.lm-doc .hljs-keyword,
+.lm-doc .hljs-meta,
+.lm-doc .hljs-selector-tag,
+.lm-doc .hljs-operator {
+  color: var(--flow);
+}
+
+.lm-doc .hljs-string,
+.lm-doc .hljs-regexp,
+.lm-doc .hljs-addition {
+  color: var(--success);
+}
+
+.lm-doc .hljs-number,
+.lm-doc .hljs-literal,
+.lm-doc .hljs-symbol,
+.lm-doc .hljs-bullet {
+  color: var(--question);
+}
+
+.lm-doc .hljs-title,
+.lm-doc .hljs-name,
+.lm-doc .hljs-section,
+.lm-doc .hljs-tag {
+  color: var(--contract);
+}
+
+.lm-doc .hljs-type,
+.lm-doc .hljs-built_in,
+.lm-doc .hljs-class,
+.lm-doc .hljs-title.class_ {
+  color: var(--brand-hi);
+}
+
+.lm-doc .hljs-attr,
+.lm-doc .hljs-attribute,
+.lm-doc .hljs-property,
+.lm-doc .hljs-variable,
+.lm-doc .hljs-params {
+  color: var(--ink);
+}
+
+.lm-doc .hljs-deletion {
+  color: var(--danger);
+}
+
+.lm-doc .hljs-emphasis {
+  font-style: italic;
+}
+
+.lm-doc .hljs-strong {
+  font-weight: 600;
+}
+
+/* It marks a turn in the document, so it is given room rather than weight. */
+.lm-doc hr {
+  margin: 2.25rem 0;
+  border: none;
+  border-top: 1px solid var(--line-strong);
+}
+
+.lm-doc hr.ProseMirror-selectednode {
+  border-top-color: var(--brand);
+}
+
+/* Where a dragged block would land. It is positioned absolutely with left and width already
+   measured off the block, so any margin here shifts it instead of insetting it. */
+.lm-drop {
+  border-radius: 1px;
+  background: var(--brand);
+}
+
+/* Placeholder marks only the block the caret is in, so this needs no focus class of its own. */
+.lm-doc p.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-3);
+}
+
+/* Mermaid sizes its SVG to the source; this keeps a wide one inside the block. */
+.lm-diagram svg {
+  max-width: 100%;
+  height: auto;
+}

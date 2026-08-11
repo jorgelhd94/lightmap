@@ -1,0 +1,243 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import './styles/document.css';
+@import './styles/flow.css';
+
+/* Dark only, on purpose: this is a review surface people keep open next to an
+   editor. The ramp is OKLCH so the steps are perceptually even instead of
+   drifting muddy at the dark end, and shadcn's semantic tokens are mapped onto
+   it so its components and the hand-written ones stay in step. */
+:root {
+  --radius: 0.625rem;
+
+  /* Anchored on --canvas = #212121, the owner's choice, which is a neutral grey —
+     so the surfaces carry no chroma and the depth order survives. The steps are
+     the ones the ramp always had, lifted together; moving one alone would put a
+     card behind the page it sits on. */
+  --canvas: oklch(0.248 0 0);
+  --surface: oklch(0.28 0 0);
+  --raised: oklch(0.316 0 0);
+  --sunken: oklch(0.225 0 0);
+  --overlay: oklch(0.298 0 0);
+
+  --line: oklch(0.361 0 0);
+  --line-strong: oklch(0.431 0 0);
+
+  /* Measured against --surface: ink 13.3:1, ink-2 7.8:1, ink-3 4.7:1. Lifting the
+     surfaces cost every one of them about 3 points, which leaves ink-3 the tight
+     one — it is the floor for body text at 4.5 AA, so a further lift of the
+     surfaces has to raise the ink with it. Long prose is what this app is. */
+  --ink: oklch(0.968 0.004 267);
+  --ink-2: oklch(0.800 0.016 267);
+  --ink-3: oklch(0.660 0.018 267);
+
+  --brand: oklch(0.671 0.163 271);
+  --brand-hi: oklch(0.755 0.145 271);
+  --question: oklch(0.803 0.142 79);
+  --danger: oklch(0.672 0.192 19);
+  --success: oklch(0.755 0.152 160);
+  --flow: oklch(0.717 0.157 305);
+  --contract: oklch(0.775 0.119 208);
+
+  /* Every accent gets a tinted surface derived from the accent itself, so
+     adding a colour never means hand-mixing a second hex value. */
+  --brand-soft: color-mix(in oklab, var(--brand) 18%, var(--canvas));
+  --question-soft: color-mix(in oklab, var(--question) 16%, var(--canvas));
+  --danger-soft: color-mix(in oklab, var(--danger) 16%, var(--canvas));
+  --success-soft: color-mix(in oklab, var(--success) 16%, var(--canvas));
+  --flow-soft: color-mix(in oklab, var(--flow) 16%, var(--canvas));
+  --contract-soft: color-mix(in oklab, var(--contract) 16%, var(--canvas));
+
+  /* shadcn contract */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--overlay);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: var(--raised);
+  --secondary-foreground: var(--ink);
+  --muted: var(--raised);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--raised);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+  /* The navigation sits a step below the canvas so the document it frames reads as the lit
+     surface. Every value is the ramp above; shadcn ships a light HSL palette that would land
+     here as a grey slab with none of the accents the rest of the product uses. */
+  --sidebar: var(--sunken);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: var(--raised);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ring);
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Menlo, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-2xs--letter-spacing: 0.01em;
+
+  /* The document measure and its body step, so the reading column is one decision. */
+  --container-doc: 46rem;
+  --text-doc: 1rem;
+  --text-doc--line-height: 1.75;
+  /* How far past the text a block still answers the pointer: half the page margin at the
+     document's measure, so the whole line is a hover target the way a block editor's is. */
+  --doc-gutter: 8rem;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-overlay: var(--overlay);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+
+  --color-brand: var(--brand);
+  --color-brand-hi: var(--brand-hi);
+  --color-brand-soft: var(--brand-soft);
+  --color-question: var(--question);
+  --color-question-soft: var(--question-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-flow: var(--flow);
+  --color-flow-soft: var(--flow-soft);
+  --color-contract: var(--contract);
+  --color-contract-soft: var(--contract-soft);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --shadow-e1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow-e2: 0 2px 8px -2px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.35);
+  --shadow-e3: 0 12px 32px -8px oklch(0 0 0 / 0.6), 0 2px 6px oklch(0 0 0 / 0.4);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+
+  /* Tailwind v4's Preflight resets buttons to cursor: default; anything clickable gets it back. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  [role='option'],
+  [role='tab'],
+  [role='switch'],
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: default;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    /* Inter's stylistic sets: single-storey a and l with a tail, which is what
+       stops the UI reading as stock Helvetica. */
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss03';
+    font-variant-ligatures: contextual;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 35%, transparent);
+    color: var(--ink);
+  }
+
+  /* Kept dark so a scrollbar never flashes white inside a block. */
+  * {
+    scrollbar-color: var(--line-strong) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A single wash of brand light from the top edge. Cheap, and it is the
+   difference between "flat grey app" and something with a horizon. */
+@utility app-glow {
+  background-image:
+    radial-gradient(
+      60rem 22rem at 50% -6rem,
+      color-mix(in oklab, var(--brand) 22%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(to bottom, var(--surface), transparent);
+}
+
+@utility grid-fade {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 2.5rem 2.5rem;
+  mask-image: radial-gradient(60rem 24rem at 50% 0%, black, transparent 75%);
+}
