@@ -204,7 +204,7 @@ never write one into prose — name the heading instead.
 | `diagram` | Mermaid. Architecture, sequence, data flow. Renders hand-drawn. |
 | `data_model` | A schema. Real column names, `pk`/`fk`, `relations`. |
 | `api_contract` | An endpoint. Method, route, `parameters`, `responses`, `auth`. |
-| `code` | A snippet of what you will write, with `annotations` on the lines that matter. |
+| `code` | A snippet of what you will write, in a real `language`, with `filename` its path. `annotations` label the lines that matter in a few words. A mock of a screen, a table or a run of explanations is not code however it is laid out — that is a run of `list_item`, one per row, which the reviewer can edit and comment on one at a time. |
 | `diff` | A unified diff when the change is small and precise. |
 | `file_tree` | Where it lands. One entry per file with `change` set to add, modify or delete; the folders are derived from the paths. |
 | `list_item` | Points that only make sense as a series. One block per item — send them consecutively and the list is drawn around them. `marker` is `bullet`, `ordered` or `todo`, `indent` nests up to 5. Never number an ordered item yourself. |
