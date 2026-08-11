@@ -1,19 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { CommandPalette } from '@/components/layout/CommandPalette'
-import { SidebarNav } from '@/components/layout/SidebarNav'
+import { FeaturePanel } from '@/components/layout/FeaturePanel'
+import { FeatureRail } from '@/components/layout/FeatureRail'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
-import { useStoredState } from '@/hooks/useStoredState'
 
-type SidebarState = 'open' | 'closed'
-
-function isSidebarState(value: string): value is SidebarState {
-  return value === 'open' || value === 'closed'
-}
-
+/**
+ * Two columns of navigation and the page. The rail picks the app, the panel is that app's own
+ * menu, and what they have in common — the identity and the project — sits above both.
+ *
+ * The primitive is still shadcn's, for the tooltip and menu parts the panel is built from, but
+ * nothing collapses any more: the rail is already the narrow state a collapse would produce.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [sidebar, setSidebar] = useStoredState<SidebarState>('lightmap.sidebar', 'open', isSidebarState)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -27,13 +27,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    // ⌘B, the rail, the icon-collapse and the mobile sheet all come from the primitive; the state
-    // is still ours to persist, which is why open is controlled rather than left to its cookie.
-    <SidebarProvider
-      open={sidebar === 'open'}
-      onOpenChange={(open) => setSidebar(open ? 'open' : 'closed')}
-    >
-      <SidebarNav onOpenSearch={() => setPaletteOpen(true)} />
+    <SidebarProvider open>
+      <FeatureRail />
+      <FeaturePanel onOpenSearch={() => setPaletteOpen(true)} />
 
       <SidebarInset className="min-w-0 bg-canvas">{children}</SidebarInset>
 

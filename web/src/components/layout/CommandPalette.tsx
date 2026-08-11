@@ -1,7 +1,7 @@
-import { Inbox, Layers } from 'lucide-react'
+import { GitBranch, Inbox, Layers, Waypoints } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
-import { usePlans } from '@/api/queries'
+import { useFlows, usePlans, useProcesses } from '@/api/queries'
 import {
   CommandDialog,
   CommandEmpty,
@@ -25,6 +25,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate()
   const project = useCurrentProject()
   const { plans } = usePlans(project ? { project } : {})
+  const { data: flows } = useFlows(project)
+  const { data: processes } = useProcesses(project)
 
   const go = (to: string) => {
     onOpenChange(false)
@@ -39,7 +41,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       description="Jump to a plan or filter the queue"
       className="top-[18%] max-w-xl translate-y-0 border-line bg-overlay shadow-e3"
     >
-      <CommandInput placeholder="Search plans, or jump to a status…" />
+      <CommandInput placeholder="Search plans and flows, or jump to a status…" />
       <CommandList className="max-h-[22rem]">
         <CommandEmpty>Nothing matches that.</CommandEmpty>
 
@@ -51,6 +53,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <CommandItem value="all plans" onSelect={() => go(planListHref([], project))}>
             <Layers className="text-ink-3" />
             All plans
+          </CommandItem>
+          <CommandItem value="all flows traced" onSelect={() => go('/flows')}>
+            <Waypoints className="text-ink-3" />
+            All flows
           </CommandItem>
         </CommandGroup>
 
@@ -72,6 +78,44 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   </CommandItem>
                 )
               })}
+            </CommandGroup>
+          </>
+        )}
+
+        {processes && processes.length > 0 && (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Lifecycles">
+              {processes.map((process) => (
+                <CommandItem
+                  key={process.id}
+                  value={`${process.name} ${process.entity}`}
+                  onSelect={() => go(`/processes/${process.id}`)}
+                >
+                  <GitBranch className="text-ink-3" />
+                  <span className="min-w-0 flex-1 truncate">{process.name}</span>
+                  <span className="shrink-0 font-mono text-2xs text-ink-3">{process.entity}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        )}
+
+        {flows && flows.length > 0 && (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Flows">
+              {flows.map((flow) => (
+                <CommandItem
+                  key={flow.id}
+                  value={`${flow.name} ${flow.entry} ${flow.key}`}
+                  onSelect={() => go(`/flows/${flow.id}`)}
+                >
+                  <Waypoints className="text-ink-3" />
+                  <span className="min-w-0 flex-1 truncate">{flow.name}</span>
+                  <span className="shrink-0 text-2xs text-ink-3">{flow.nodeCount} nodes</span>
+                </CommandItem>
+              ))}
             </CommandGroup>
           </>
         )}

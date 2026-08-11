@@ -67,22 +67,8 @@ export function FlowTree() {
     if (!already.includes(holding)) setOpenIDs([...already, holding].join(','))
   }, [holding, setOpenIDs])
 
-  if ((processes?.length ?? 0) === 0 && loose.length === 0) {
-    return (
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip="Flows"
-            isActive={pathname.startsWith('/flows')}
-            onClick={() => go('/flows')}
-          >
-            <Waypoints />
-            <span>Flows</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    )
-  }
+  // Nothing traced draws nothing: All flows is already above it, and the page says the rest.
+  if ((processes?.length ?? 0) === 0 && loose.length === 0) return null
 
   return (
     <SidebarMenu>
