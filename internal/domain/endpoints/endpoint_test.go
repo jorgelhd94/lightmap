@@ -14,7 +14,7 @@ func guarded(names ...string) endpoints.Endpoint {
 	return e
 }
 
-// The names come from revo's own router, which is the only reason to trust the patterns at all.
+// The names come from a real production router, which is the only reason to trust the patterns.
 func TestClassifyReadsWhatAMiddlewareDoesFromItsName(t *testing.T) {
 	cases := map[string]endpoints.GuardKind{
 		"deps.AuthMdw.Authenticate":                  endpoints.GuardAuth,

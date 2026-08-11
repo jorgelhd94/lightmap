@@ -109,17 +109,17 @@ func TestAQueueHopIsItsOwnKindOfEdge(t *testing.T) {
 // has to be able to say which side of it a node is on.
 func TestAFlowReportsTheServicesItCrossesInOrder(t *testing.T) {
 	f := build(t, draft(func(d *flow.Draft) {
-		d.Nodes[0].Service = "revo"
-		d.Nodes[1].Service = "revo"
+		d.Nodes[0].Service = "ledger"
+		d.Nodes[1].Service = "ledger"
 		d.Nodes = append(d.Nodes, flow.Node{
 			Key: "w", Kind: flow.KindStep, Label: "PerformFiatTransfer",
-			File: "worker.go", Line: 3, Service: "ep-gw",
+			File: "worker.go", Line: 3, Service: "payout-gw",
 		})
 		d.Edges = append(d.Edges, flow.Edge{From: "h", To: "w", Kind: flow.EdgeQueue})
 	}))
 
 	crosses := f.Crosses()
-	if len(crosses) != 2 || crosses[0] != "revo" || crosses[1] != "ep-gw" {
+	if len(crosses) != 2 || crosses[0] != "ledger" || crosses[1] != "payout-gw" {
 		t.Fatalf("Crosses() = %v", crosses)
 	}
 }

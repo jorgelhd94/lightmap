@@ -41,7 +41,7 @@ func everyBlockPlan(t *testing.T) *Plan {
 func TestMarkdownRoundTripsEveryBlockType(t *testing.T) {
 	original := everyBlockPlan(t)
 
-	doc, err := ParseMarkdown(original.Markdown("revo"))
+	doc, err := ParseMarkdown(original.Markdown("ledger"))
 	if err != nil {
 		t.Fatalf("ParseMarkdown: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestMarkdownRoundTripsEveryBlockType(t *testing.T) {
 	blocks := doc.Blocks
 
 	if len(blocks) != len(original.Blocks) {
-		t.Fatalf("blocks = %d, want %d\n%s", len(blocks), len(original.Blocks), original.Markdown("revo"))
+		t.Fatalf("blocks = %d, want %d\n%s", len(blocks), len(original.Blocks), original.Markdown("ledger"))
 	}
 	byID := map[string]Block{}
 	for _, block := range original.Blocks {
@@ -98,7 +98,7 @@ func TestADiagramCaptionKeepsTheUnderscoresThatAreItsOwn(t *testing.T) {
 		},
 	}
 
-	doc, err := ParseMarkdown(p.Markdown("revo"))
+	doc, err := ParseMarkdown(p.Markdown("ledger"))
 	if err != nil {
 		t.Fatalf("ParseMarkdown: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestApplyDocumentKeepsIDsAndRecordsOnlyWhatMoved(t *testing.T) {
 	before := everyBlockPlan(t)
 	after := before.Clone()
 
-	text := before.Markdown("revo")
+	text := before.Markdown("ledger")
 	text = strings.Replace(text, "Migración aditiva, sin backfill.", "Migración aditiva, revisada.", 1)
 
 	doc, err := ParseMarkdown(text)

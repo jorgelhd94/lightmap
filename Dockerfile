@@ -9,18 +9,32 @@ COPY web ./web
 RUN cd web && pnpm run build
 
 FROM golang:1.26-alpine AS build
+ARG VERSION=dev
+# TARGETOS/TARGETARCH are set by buildx per platform; without them a multi-arch
+# build would compile the builder's own architecture into every tag.
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=ui /src/internal/ui/dist ./internal/ui/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/lightmap ./cmd/lightmap
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/lightmap ./cmd/lightmap
 
 # The design doc specifies golang:alpine for the final stage because the code
 # indexer type-checks with go/packages and needs the toolchain at runtime. That
 # indexer is not part of this scope, so the plan viewer ships on plain alpine;
 # switch the base image when the indexer lands.
 FROM alpine:3.21
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="LightMap" \
+      org.opencontainers.image.description="Reviewable plans and readable code flows for AI agents, over MCP" \
+      org.opencontainers.image.source="https://github.com/jorgelhd94/lightmap" \
+      org.opencontainers.image.documentation="https://github.com/jorgelhd94/lightmap#readme" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}"
+
 RUN adduser -D -u 10001 lightmap
 WORKDIR /app
 COPY --from=build /out/lightmap /usr/local/bin/lightmap

@@ -49,7 +49,7 @@ func Scan(dirs []string, skip ...string) (tasks.Registry, error) {
 	for _, file := range s.files {
 		s.callsIn(file)
 	}
-	// revo publishes every event through one function that takes the type as a parameter, so
+	// A codebase can publish every event through one function that takes the type as a parameter, so
 	// without this hop the producer side is empty for exactly the codebase it was built for.
 	for _, file := range s.files {
 		s.forwardedIn(file)
@@ -115,7 +115,7 @@ func (s *scan) callsIn(file *ast.File) {
 	}
 }
 
-// constantsIn records `TypePayinReceived = "revo:fund:received"` under both the bare name and the
+// constantsIn records `TypePayinReceived = "ledger:fund:received"` under both the bare name and the
 // qualified one, because the two halves of the queue rarely refer to it the same way.
 func (s *scan) constantsIn(file *ast.File) {
 	pkg := file.Name.Name

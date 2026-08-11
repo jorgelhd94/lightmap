@@ -346,10 +346,10 @@ func TestFlowRoundTripKeepsTheGraph(t *testing.T) {
 		Gaps:      "El flujo de OTP.",
 		Commit:    "abc1234",
 		Nodes: []flow.Node{
-			{Key: "r", Kind: flow.KindEntry, Label: "POST /bank-payouts", File: "routes.go", Symbol: "Register", Line: 241, Service: "revo"},
-			{Key: "h", Kind: flow.KindStep, Label: "CreateBankPayout", File: "handler.go", Line: 259, Service: "revo"},
-			{Key: "q", Kind: flow.KindEnqueue, Label: "antifraud:order-validation", File: "service.go", Line: 479, Service: "revo"},
-			{Key: "w", Kind: flow.KindStep, Label: "PerformFiatTransfer", File: "worker.go", Line: 12, Service: "ep-gw"},
+			{Key: "r", Kind: flow.KindEntry, Label: "POST /bank-payouts", File: "routes.go", Symbol: "Register", Line: 241, Service: "ledger"},
+			{Key: "h", Kind: flow.KindStep, Label: "CreateBankPayout", File: "handler.go", Line: 259, Service: "ledger"},
+			{Key: "q", Kind: flow.KindEnqueue, Label: "antifraud:order-validation", File: "service.go", Line: 479, Service: "ledger"},
+			{Key: "w", Kind: flow.KindStep, Label: "PerformFiatTransfer", File: "worker.go", Line: 12, Service: "payout-gw"},
 		},
 		Edges: []flow.Edge{
 			{From: "r", To: "h"},
@@ -392,7 +392,7 @@ func TestFlowRoundTripKeepsTheGraph(t *testing.T) {
 		t.Errorf("queue edges = %d, want 1", queue)
 	}
 
-	if crosses := loaded.Crosses(); len(crosses) != 2 || crosses[1] != "ep-gw" {
+	if crosses := loaded.Crosses(); len(crosses) != 2 || crosses[1] != "payout-gw" {
 		t.Errorf("Crosses() = %v", crosses)
 	}
 }
@@ -444,7 +444,7 @@ func TestProcessRoundTripKeepsStatesTransitionsAndTheirMarks(t *testing.T) {
 		},
 		Transitions: []process.Transition{
 			{From: "created", To: "validating", Trigger: "POST /bank-payouts", Flow: "create", File: "s.go", Line: 835},
-			{From: "validating", To: "settled", Trigger: "revo:bankpayoutleg:validationapproved", File: "p.go", Line: 596, Unwired: true},
+			{From: "validating", To: "settled", Trigger: "ledger:bankpayoutleg:validationapproved", File: "p.go", Line: 596, Unwired: true},
 		},
 	}, "pr-1", func() string { seq++; return fmt.Sprintf("st-%d", seq) }, time.Now().UTC())
 	if err != nil {

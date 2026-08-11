@@ -1,11 +1,22 @@
 # LightMap
 
-Reviewable plans for AI agents. An agent writes a plan over MCP; a human reads it as a document
-of typed blocks, comments on the exact block that is wrong, and approves. Only an approved plan
-is meant to unlock writing code.
+[![CI](https://github.com/jorgelhd94/lightmap/actions/workflows/ci.yml/badge.svg)](https://github.com/jorgelhd94/lightmap/actions/workflows/ci.yml)
+[![Docker Hub](https://img.shields.io/docker/v/jorgelhd94/lightmap?label=docker&sort=semver)](https://hub.docker.com/r/jorgelhd94/lightmap)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-This repository currently implements the **plan viewer** half of [idea.md](idea.md).
-The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a later version.
+**Reviewable plans and readable code flows for AI agents.** Two halves of the same problem, both
+driven over MCP:
+
+- An agent writes a **plan**; a human reads it as a document of typed blocks, comments on the
+  exact block that is wrong, and approves. Only an approved plan is meant to unlock writing code.
+- An agent traces a **flow**; a human reads it as a diagram whose every box cites the file and
+  line it came from, and a **lifecycle** above it says which states a thing moves between.
+
+A plan proposes a change and is approved. A flow reports what the code does today and is only
+read — so it carries no status, no revision and no review loop.
+
+The code map that both were designed to sit on top of — Go indexer, call graph, dead code, the
+graph MCP tool family described in [idea.md](idea.md) — is a later version.
 
 ## What works today
 
@@ -21,9 +32,22 @@ The code map (Go indexer, call graph, dead code, the graph MCP tool family) is a
   without touching the decision it records; an archived plan can be restored, or deleted for good.
   Deleting is refused on anything that was not archived first, so the one destructive action in
   the product takes two deliberate steps.
-- **The review queue** — a sidebar of plans with a ⌘K palette, filters by project and status, and
-  per-row signals: block count, open questions, unresolved comments, and the loudest warning or
-  danger callout the plan carries. Dark theme throughout, fonts in the binary, nothing from a CDN.
+- **The review queue** — filters by status, per-row signals for open questions and unresolved
+  comments, and a ⌘K palette over plans, flows and lifecycles. Navigation is two columns: a rail
+  picks the feature, the panel beside it is that feature's own menu. Dark theme throughout, fonts
+  in the binary, nothing from a CDN.
+- **Flows** — a traced path drawn on a canvas, nine node kinds from `entry` to `exit`, every one
+  of them carrying the file and line it was read from; the domain refuses a node without them,
+  because one invented box costs the whole drawing its credit. Queue hops are drawn detached,
+  since nothing calls across a queue.
+- **Lifecycles** — the second layer a flowchart cannot hold: the states a thing moves between,
+  each transition naming the flow that carries it out. `Stuck()` derives the answer no chain of
+  flows gives — which states nothing can leave that are not endings — and a transition nothing
+  emits is drawn and marked rather than omitted. Both canvases are laid out with dagre.
+- **Drift** — `lightmap flow check` asks git what moved since the commit a trace carries and
+  reports the nodes that cite it, narrowed by the symbol each node stores rather than by file
+  alone. `lightmap routes` and `lightmap tasks` scan a chi router and an asynq queue for the
+  endpoint and event inventory a trace is written against.
 
 **The plan view is being rebuilt from zero.** A person edits the prose — `note`, `heading`, lists,
 `quote`, `divider` and `callout`, with bold, italic, strike, inline code and links stored
@@ -66,6 +90,18 @@ Blocks are typed JSON validated against the domain, never MDX and never agent-au
 difference from MDX-based plan tools: nothing the agent writes is executed by the viewer.
 
 ## Quick start
+
+```bash
+docker run -d --name lightmap \
+  -p 127.0.0.1:8080:8080 \
+  -v lightmap-data:/data \
+  jorgelhd94/lightmap:latest
+```
+
+Open http://localhost:8080. Images are published for `linux/amd64` and `linux/arm64`; the
+loopback binding is not decoration — see the warning below.
+
+### From source
 
 ```bash
 make build          # builds the UI, then the Go binary that embeds it
@@ -123,15 +159,30 @@ and its decider. What still tells the two apart is `agentSession`, recorded on t
 | `update_plan_blocks` | Revise the document: edit, add, move or remove blocks by id |
 | `resolve_comment` | Close a comment with the reply describing the fix |
 | `list_plans` | Find plans by project, status or title (archived ones are left out) |
+| `create_flow` | Record one traced path as nodes and edges, every node citing file and line |
+| `update_flow` | Re-record a flow in place, keeping its id and its links; the server diffs it |
+| `list_flows` | The flows traced for a project |
+| `create_process` | Record a lifecycle: the states and what moves between them |
+| `update_process` | Re-record a lifecycle in place, same rule as a flow |
+| `list_processes` | The lifecycles recorded for a project |
 
 Tool output is compact text sized for an LLM context window, not JSON to re-parse.
 
-### The agent-side skill
+A trace is re-recorded, never deleted and re-created: a lifecycle transition names its flow, the
+sidebar links to it and somebody has the URL open. The whole recording is sent rather than a
+patch, and the server reports the drift against what it replaced.
 
-The tools alone do not teach an agent *when* to plan or what a reviewable plan looks like.
-[skills/lightmap-plan](skills/lightmap-plan/SKILL.md) does — copy it into the project the
-agent works in, or into `~/.claude/skills/` for all of them. See
-[skills/README.md](skills/README.md) for the install and the `.mcp.json` snippet.
+### The agent-side skills
+
+The tools alone do not teach an agent *when* to plan, what a reviewable plan looks like, or where
+a flow's boundaries are. Two skills do — copy them into the project the agent works in, or into
+`~/.claude/skills/` for all of them. See [skills/README.md](skills/README.md) for the install and
+the `.mcp.json` snippet.
+
+| Skill | For |
+|---|---|
+| [lightmap-plan](skills/lightmap-plan/SKILL.md) | Writing a plan and getting it reviewed before any code is written |
+| [lightmap-flow](skills/lightmap-flow/SKILL.md) | Tracing a process end to end and recording it as a flow |
 
 There is deliberately **no tool that archives, restores or deletes a plan**. Those are the
 reviewer's controls: an agent that could delete the plan you rejected would have no review loop
@@ -198,3 +249,18 @@ See [TODO.md](TODO.md) for the full list with context. The headlines:
   graph tool family.
 - **The enforcement hook** that blocks edits without an approved plan.
 - A project stores the repository that names it, but nothing is cloned, indexed or watched yet.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first — the short version is that `CLAUDE.md` records
+decisions that are closed and why, and a change that reopens one needs to answer the reason
+rather than restate the preference.
+
+## Security
+
+There is no authentication and that is deliberate; see [SECURITY.md](SECURITY.md) for what that
+does and does not mean, and how to report something.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

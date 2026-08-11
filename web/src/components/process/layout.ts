@@ -45,7 +45,7 @@ export function layout(process: Process): { nodes: Node[]; edges: Edge[] } {
   }
 }
 
-/** revo:bankpayoutleg:validationapproved reads as validationapproved, the part that differs. */
+/** ledger:bankpayoutleg:validationapproved reads as validationapproved, the part that differs. */
 export function shortTrigger(trigger: string): string {
   const parts = trigger.split(':')
   const last = parts[parts.length - 1] ?? trigger

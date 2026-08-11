@@ -2,10 +2,10 @@
 package queue
 
 const (
-	TypePayinReceived = "revo:fund:received"
-	TypePayoutFailed  = "revo:payout:failed"
+	TypePayinReceived = "ledger:fund:received"
+	TypePayoutFailed  = "ledger:payout:failed"
 	// Enqueued by nobody: the producer was removed and the handler stayed.
-	TypeLegacySweep = "revo:legacy:sweep"
+	TypeLegacySweep = "ledger:legacy:sweep"
 	// Handled by nobody, which means the work is created and silently dropped.
-	TypeAuditTrail = "revo:audit:trail"
+	TypeAuditTrail = "ledger:audit:trail"
 )

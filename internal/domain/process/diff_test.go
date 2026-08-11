@@ -77,7 +77,7 @@ func TestAMoveThatDisappearedIsReported(t *testing.T) {
 // A move is the same move when it joins the same two states on the same trigger. Changing the
 // trigger makes it a different one, which is what a reader would say too.
 func TestChangingTheTriggerIsADifferentMove(t *testing.T) {
-	after := draft(func(d *process.Draft) { d.Transitions[1].Trigger = "revo:bankpayoutleg:settled" })
+	after := draft(func(d *process.Draft) { d.Transitions[1].Trigger = "ledger:bankpayoutleg:settled" })
 
 	counts := kinds(diff(t, draft(nil), after))
 	if counts[trace.Linked] != 1 || counts[trace.Unlinked] != 1 {

@@ -30,12 +30,12 @@ func TestMarkdownRendersAWholePlan(t *testing.T) {
 		},
 	}
 
-	got := p.Markdown("revo")
+	got := p.Markdown("ledger")
 	want := strings.Join([]string{
 		"---",
 		"lightmap: plan",
 		"id: p1",
-		"source: revo",
+		"source: ledger",
 		"status: in_review",
 		"language: es",
 		"---",

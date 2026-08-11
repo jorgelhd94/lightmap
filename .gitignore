@@ -91,3 +91,6 @@ Thumbs.db
 ehthumbs.db
 desktop.ini
 $RECYCLE.BIN/
+
+# Design scratch: kept locally, never published — it cites a private codebase.
+brainstorm/

@@ -1,4 +1,4 @@
-.PHONY: all ui build test lint run seed token docker clean
+.PHONY: all ui build test lint run seed docker docker-multiarch clean
 
 all: build
 
@@ -22,11 +22,12 @@ run: build
 seed: build
 	./lightmap seed
 
-token: build
-	./lightmap token --login local --scope mcp --label "claude code"
-
 docker:
 	docker build -t lightmap:dev .
+
+# What the release workflow does, for trying it locally. Needs `docker buildx create --use` once.
+docker-multiarch:
+	docker buildx build --platform linux/amd64,linux/arm64 -t jorgelhd94/lightmap:dev .
 
 clean:
 	rm -f lightmap lightmap.exe

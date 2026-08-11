@@ -32,7 +32,7 @@ func task(t *testing.T, r tasks.Registry, name string) tasks.Task {
 func TestTheTwoHalvesOfTheQueueAreJoinedByTheirType(t *testing.T) {
 	r := scanFixture(t)
 
-	payin := task(t, r, "revo:fund:received")
+	payin := task(t, r, "ledger:fund:received")
 	if payin.Handler != "p.HandlePayinReceived" {
 		t.Errorf("handler = %q", payin.Handler)
 	}
@@ -43,7 +43,7 @@ func TestTheTwoHalvesOfTheQueueAreJoinedByTheirType(t *testing.T) {
 
 // How many paths a payin can take is the question, so every place that creates the work counts.
 func TestEveryPlaceThatCreatesTheWorkIsListed(t *testing.T) {
-	payin := task(t, scanFixture(t), "revo:fund:received")
+	payin := task(t, scanFixture(t), "ledger:fund:received")
 
 	if len(payin.Producers) != 2 {
 		t.Fatalf("producers = %v, want the enqueue and the retry", payin.Producers)
@@ -61,7 +61,7 @@ func TestEveryPlaceThatCreatesTheWorkIsListed(t *testing.T) {
 func TestWorkNobodyRunsIsReported(t *testing.T) {
 	dropped := scanFixture(t).Dropped()
 
-	if len(dropped) != 1 || dropped[0].Name() != "revo:audit:trail" {
+	if len(dropped) != 1 || dropped[0].Name() != "ledger:audit:trail" {
 		t.Fatalf("dropped = %v, want only the audit trail", names(dropped))
 	}
 	if !dropped[0].Produced() || dropped[0].Handled() {
@@ -72,7 +72,7 @@ func TestWorkNobodyRunsIsReported(t *testing.T) {
 func TestAHandlerNobodyFeedsIsReported(t *testing.T) {
 	unreachable := scanFixture(t).Unreachable()
 
-	if len(unreachable) != 1 || unreachable[0].Name() != "revo:legacy:sweep" {
+	if len(unreachable) != 1 || unreachable[0].Name() != "ledger:legacy:sweep" {
 		t.Fatalf("unreachable = %v, want only the legacy sweep", names(unreachable))
 	}
 }

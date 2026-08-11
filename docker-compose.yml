@@ -1,6 +1,12 @@
 services:
   lightmap:
-    build: .
+    image: jorgelhd94/lightmap:${LIGHTMAP_TAG:-latest}
+    # Pulls the published image by default. To run your own working tree instead:
+    #   docker compose build && docker compose up -d
+    build:
+      context: .
+      args:
+        VERSION: ${LIGHTMAP_TAG:-dev}
     ports:
       # Loopback only, and not negotiable: there is no authentication anywhere
       # in lightmap, so anything that reaches this port can read and write plans.
@@ -9,8 +15,6 @@ services:
       - lightmap-data:/data
     environment:
       LIGHTMAP_BASE_URL: ${LIGHTMAP_BASE_URL:-http://localhost:8080}
-      LIGHTMAP_LOCAL_USER: ${LIGHTMAP_LOCAL_USER:-local}
-      LIGHTMAP_AGENT_USER: ${LIGHTMAP_AGENT_USER:-agent}
     restart: unless-stopped
 
 volumes:

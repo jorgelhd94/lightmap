@@ -44,7 +44,7 @@ export function planWith(blocks: PlanBlock[]): Plan {
   return {
     id: 'p-1',
     projectId: 'prj-1',
-    projectName: 'revo',
+    projectName: 'ledger',
     title: 'CORE-1493',
     summary: 'Un resumen.',
     language: 'es',

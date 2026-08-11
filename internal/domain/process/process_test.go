@@ -30,8 +30,8 @@ func draft(mutate func(d *process.Draft)) process.Draft {
 		},
 		Transitions: []process.Transition{
 			move("created", "validating", "antifraud:order-validation"),
-			move("validating", "settled", "revo:bankpayoutleg:pending"),
-			move("validating", "failed", "revo:bankpayoutleg:failed"),
+			move("validating", "settled", "ledger:bankpayoutleg:pending"),
+			move("validating", "failed", "ledger:bankpayoutleg:failed"),
 		},
 	}
 	if mutate != nil {

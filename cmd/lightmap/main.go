@@ -21,7 +21,8 @@ import (
 	"github.com/jorgelhd94/lightmap/internal/ui"
 )
 
-const version = "0.1.0"
+// A var, not a const: the release build stamps the tag onto it with -ldflags -X.
+var version = "0.1.0"
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))

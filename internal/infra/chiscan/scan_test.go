@@ -168,7 +168,7 @@ func TestTheSurfaceIsCounted(t *testing.T) {
 
 // The citation a route carries is where it is registered. What a reader wants is where the
 // handler is written, and resolving it is the difference between reading the trace and searching
-// for it — in revo the same method name sits on five different types.
+// for it — in a real router the same method name sits on five different types.
 func TestTheHandlerBodyIsResolvedThroughTheDepsStruct(t *testing.T) {
 	inv := scanFixture(t)
 	e := find(t, inv, "GET", "/api/v1/status")
