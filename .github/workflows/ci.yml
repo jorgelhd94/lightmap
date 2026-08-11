@@ -26,7 +26,11 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+      # It reads the version out of `packageManager`, and defaults to a package.json at the repo
+      # root; ours is in web/, and defaults.run.working-directory does not reach an action input.
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 24
