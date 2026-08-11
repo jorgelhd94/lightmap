@@ -35,7 +35,7 @@ type transitionInput struct {
 type createProcessInput struct {
 	ProjectID   string            `json:"project_id"`
 	Name        string            `json:"name" jsonschema:"what a person calls the thing: bank payout, KYC session"`
-	Entity      string            `json:"entity" jsonschema:"what the states belong to, as the code names it: AccountOrderState"`
+	Entity      string            `json:"entity" jsonschema:"what the states belong to, as the code names it: OrderState"`
 	Summary     string            `json:"summary,omitempty"`
 	Commit      string            `json:"commit,omitempty" jsonschema:"git rev-parse HEAD"`
 	States      []stateInput      `json:"states"`

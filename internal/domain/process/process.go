@@ -80,7 +80,7 @@ type Process struct {
 	ID        string
 	ProjectID string
 	Name      string
-	// What the states belong to, as the code names it: AccountOrderState, kyc_sessions.status.
+	// What the states belong to, as the code names it: OrderState, orders.status.
 	Entity      string
 	Summary     string
 	Commit      string

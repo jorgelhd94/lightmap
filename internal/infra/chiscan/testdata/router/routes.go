@@ -1,17 +1,17 @@
-// Package router is a fixture, not code that runs. It reproduces every chi shape the real
-// codebase uses, so the scanner is tested against the thing it has to survive.
+// Package router is a fixture, not code that runs. It exercises every chi registration shape
+// the scanner has to survive: prefixed and unprefixed, chained, grouped, flag-gated and mounted.
 package router
 
 import "github.com/go-chi/chi/v5"
 
 type Deps struct {
-	AuthMdw        Auth
-	AdminAuthMdw   Auth
-	AuthorizerMdw  Authorizer
-	IdempotencyMdw Idempotency
-	AccParamMdw    Params
-	SeonMiddleware Signature
-	Handler        Handlers
+	AuthMdw             Auth
+	AdminAuthMdw        Auth
+	AuthorizerMdw       Authorizer
+	IdempotencyMdw      Idempotency
+	AccountParamMdw     Params
+	SignatureMiddleware Signature
+	Handler             Handlers
 }
 
 type (
@@ -26,7 +26,7 @@ type (
 func (Auth) Authenticate(next chi.Handler) chi.Handler                    { return next }
 func (Authorizer) RequirePermission(string) func(chi.Handler) chi.Handler { return nil }
 func (Idempotency) IdempotencyKey(next chi.Handler) chi.Handler           { return next }
-func (Params) UserAccCtx(next chi.Handler) chi.Handler                    { return next }
+func (Params) AccountCtx(next chi.Handler) chi.Handler                    { return next }
 func (Signature) VerifySignature() func(chi.Handler) chi.Handler          { return nil }
 func (Handlers) Anything(w, r any)                                        {}
 
@@ -39,7 +39,7 @@ func RegisterPublicRoutes(app chi.Router, deps Deps, conf Config) {
 		r.Post("/auth/login", deps.Handler.Anything)
 
 		// One middleware attached to a single call, which is the dominant shape.
-		r.With(deps.SeonMiddleware.VerifySignature()).Post("/callback/seon", deps.Handler.Anything)
+		r.With(deps.SignatureMiddleware.VerifySignature()).Post("/callback/provider", deps.Handler.Anything)
 
 		// Two of them, chained.
 		r.With(deps.AuthMdw.Authenticate).With(deps.IdempotencyMdw.IdempotencyKey).
@@ -58,7 +58,7 @@ func RegisterPublicRoutes(app chi.Router, deps Deps, conf Config) {
 			r.Get("/me", deps.Handler.Anything)
 
 			r.Route("/accounts/{accountId}", func(r chi.Router) {
-				r.Use(deps.AccParamMdw.UserAccCtx)
+				r.Use(deps.AccountParamMdw.AccountCtx)
 				// "/" is the scope's own root and contributes no segment.
 				r.Get("/", deps.Handler.Anything)
 				r.With(deps.AuthorizerMdw.RequirePermission("accounts.write")).
@@ -73,7 +73,7 @@ func RegisterPublicRoutes(app chi.Router, deps Deps, conf Config) {
 // another function, in another file.
 func RegisterAdminRoutes(app chi.Router, deps Deps) {
 	app.Use(deps.AdminAuthMdw.Authenticate)
-	app.Post("/titanes/csv-payins-upload", deps.Handler.Anything)
+	app.Post("/imports/csv-payins-upload", deps.Handler.Anything)
 
 	app.Route("/merchants", func(r chi.Router) {
 		r.Get("/", deps.Handler.Anything)

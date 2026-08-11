@@ -14,18 +14,18 @@ func guarded(names ...string) endpoints.Endpoint {
 	return e
 }
 
-// The names come from a real production router, which is the only reason to trust the patterns.
+// Names shaped the way Go middleware is conventionally named, which is what the patterns read.
 func TestClassifyReadsWhatAMiddlewareDoesFromItsName(t *testing.T) {
 	cases := map[string]endpoints.GuardKind{
-		"deps.AuthMdw.Authenticate":                  endpoints.GuardAuth,
-		"deps.IAMAuthMdw.Authenticate":               endpoints.GuardAuth,
-		"deps.AuthorizerMdw.RequirePermission":       endpoints.GuardPermission,
-		"deps.KycAuthorizer.RequireVerifiedKycOrKyb": endpoints.GuardPermission,
-		"deps.IdempotencyMdw.IdempotencyKey":         endpoints.GuardIdempotency,
-		"deps.AccParamMdw.UserAccCtx":                endpoints.GuardBinding,
-		"deps.PortalAccParamMdw.PortalAccCtx":        endpoints.GuardBinding,
-		"deps.SeonMiddleware.VerifySignature":        endpoints.GuardUnknown,
-		"middleware.Logger":                          endpoints.GuardUnknown,
+		"deps.AuthMdw.Authenticate":                        endpoints.GuardAuth,
+		"deps.SessionAuthMdw.Authenticate":                 endpoints.GuardAuth,
+		"deps.AuthorizerMdw.RequirePermission":             endpoints.GuardPermission,
+		"deps.ComplianceAuthorizer.RequireVerifiedProfile": endpoints.GuardPermission,
+		"deps.IdempotencyMdw.IdempotencyKey":               endpoints.GuardIdempotency,
+		"deps.AccountParamMdw.AccountCtx":                  endpoints.GuardBinding,
+		"deps.TenantParamMdw.TenantCtx":                    endpoints.GuardBinding,
+		"deps.SignatureMiddleware.VerifySignature":         endpoints.GuardUnknown,
+		"middleware.Logger":                                endpoints.GuardUnknown,
 	}
 
 	for name, want := range cases {
@@ -38,10 +38,10 @@ func TestClassifyReadsWhatAMiddlewareDoesFromItsName(t *testing.T) {
 // Binding middleware reads the request, it does not gate it. Counting a *Ctx as protection is how
 // an inventory ends up reporting a surface far safer than it is.
 func TestBindingIsNotProtection(t *testing.T) {
-	if guarded("deps.AccParamMdw.UserAccCtx").Protected() {
+	if guarded("deps.AccountParamMdw.AccountCtx").Protected() {
 		t.Error("loading a resource into the context identifies nobody")
 	}
-	if !guarded("deps.AuthMdw.Authenticate", "deps.AccParamMdw.UserAccCtx").Protected() {
+	if !guarded("deps.AuthMdw.Authenticate", "deps.AccountParamMdw.AccountCtx").Protected() {
 		t.Error("the chain does authenticate, whatever else is in it")
 	}
 }
@@ -58,7 +58,7 @@ func TestPermissionWithoutAuthDoesNotProtect(t *testing.T) {
 }
 
 func TestGuardsOfListsThemInTheOrderTheRequestMeetsThem(t *testing.T) {
-	e := guarded("deps.AuthMdw.Authenticate", "deps.AccParamMdw.UserCtx", "deps.AuthorizerMdw.RequirePermission")
+	e := guarded("deps.AuthMdw.Authenticate", "deps.AccountParamMdw.UserCtx", "deps.AuthorizerMdw.RequirePermission")
 	got := e.GuardsOf(endpoints.GuardAuth)
 	if len(got) != 1 || got[0] != "deps.AuthMdw.Authenticate" {
 		t.Fatalf("GuardsOf(auth) = %v", got)

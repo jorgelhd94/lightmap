@@ -73,7 +73,7 @@ func proseOf(b Block) []string {
 	}
 }
 
-// Inline code counts as one word however long it is: `AccountTransaction.OrderLegID` is a name a
+// Inline code counts as one word however long it is: `Order.ShippingAddressID` is a name a
 // reader takes in at a glance, and counting its parts would flag precise prose as unreadable.
 var inlineCode = regexp.MustCompile("`[^`]*`")
 

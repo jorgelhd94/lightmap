@@ -139,7 +139,7 @@ func TestBudgetsCountCharactersNotBytes(t *testing.T) {
 
 func TestAPlanInsideTheBudgetPasses(t *testing.T) {
 	d := draftWith(func(d *Draft) {
-		d.Summary = "SEON scores in the wrong currency. Send the converted amount instead."
+		d.Summary = "The score arrives in the wrong currency. Send the converted amount instead."
 		heading, _ := json.Marshal(map[string]any{"level": 2, "text": "The conversion"})
 		d.Blocks = append(d.Blocks, BlockDraft{Type: BlockHeading, Payload: heading})
 	})

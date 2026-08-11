@@ -435,7 +435,7 @@ func TestProcessRoundTripKeepsStatesTransitionsAndTheirMarks(t *testing.T) {
 	built, err := process.New(process.Draft{
 		ProjectID: "src-1",
 		Name:      "Bank payout",
-		Entity:    "AccountOrderState",
+		Entity:    "OrderState",
 		Commit:    "533872b",
 		States: []process.State{
 			{Key: "created", Name: "Created", Kind: process.KindInitial, File: "order.go", Symbol: "State", Line: 181},

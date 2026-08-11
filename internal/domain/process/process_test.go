@@ -10,7 +10,7 @@ import (
 )
 
 func state(key, name string, kind process.StateKind) process.State {
-	return process.State{Key: key, Name: name, Kind: kind, File: "account_order.go", Symbol: "AccountOrderState", Line: 180}
+	return process.State{Key: key, Name: name, Kind: kind, File: "order.go", Symbol: "OrderState", Line: 180}
 }
 
 func move(from, to, trigger string) process.Transition {
@@ -21,7 +21,7 @@ func draft(mutate func(d *process.Draft)) process.Draft {
 	d := process.Draft{
 		ProjectID: "prj-1",
 		Name:      "Bank payout",
-		Entity:    "AccountOrderState",
+		Entity:    "OrderState",
 		States: []process.State{
 			state("created", "Created", process.KindInitial),
 			state("validating", "Validating", process.KindActive),

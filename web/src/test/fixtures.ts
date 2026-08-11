@@ -14,7 +14,7 @@ export function block<T extends PlanBlock['type']>(
 export function everyBlockType(): PlanBlock[] {
   return [
     block('heading', { level: 2, text: 'Contexto' }),
-    block('note', { text: 'El caso es **smurfing** y `InactiveAccountState` es todo o nada.' }),
+    block('note', { text: 'El caso es **urgente** y `OrderState` es todo o nada.' }),
     block('quote', { text: 'Una cita\ncon dos lineas.' }),
     block('list_item', { marker: 'bullet', text: 'Primero' }),
     block('list_item', { marker: 'bullet', text: 'Segundo', indent: 1 }),
@@ -34,8 +34,8 @@ export function everyBlockType(): PlanBlock[] {
         { path: 'internal/', kind: 'dir' },
       ],
     }),
-    block('api_contract', { method: 'POST', route: '/api/v1/frozen-amounts', status: '201' }),
-    block('data_model', { name: 'account_frozen_amounts', fields: [{ name: 'id', type: 'serial', pk: true }] }),
+    block('api_contract', { method: 'POST', route: '/api/v1/orders', status: '201' }),
+    block('data_model', { name: 'order_items', fields: [{ name: 'id', type: 'serial', pk: true }] }),
     block('open_question', { questions: [{ q: 'Una?' }, { q: 'Dos?' }] }),
   ]
 }
@@ -45,7 +45,7 @@ export function planWith(blocks: PlanBlock[]): Plan {
     id: 'p-1',
     projectId: 'prj-1',
     projectName: 'ledger',
-    title: 'CORE-1493',
+    title: 'Congelar el saldo de una cuenta',
     summary: 'Un resumen.',
     language: 'es',
     revision: 7,

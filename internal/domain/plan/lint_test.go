@@ -50,7 +50,7 @@ func TestLintFlagsASentenceTooLongToTakeInWhole(t *testing.T) {
 // Precise prose is full of long identifiers; counting their parts would flag exactly the plans
 // that name real symbols, which is the opposite of what this is for.
 func TestLintCountsInlineCodeAsOneWord(t *testing.T) {
-	text := "El campo `AccountTransaction.OrderLegID` es `not null` y una retencion no tiene order leg."
+	text := "El campo `Order.ShippingAddressID` es `not null` y una retencion no tiene order leg."
 	payload, _ := json.Marshal(map[string]string{"text": text})
 	if got := planOf(t, Block{ID: "b1", Type: BlockNote, Payload: payload}).Lint(); len(got) != 0 {
 		t.Fatalf("expected no warning for prose with identifiers, got %v", got)

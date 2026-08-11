@@ -9,8 +9,8 @@ describe('inline marks survive a round trip', () => {
     ['bold', 'El saldo **no cambia** al congelar.'],
     ['italic', 'Un *matiz* que importa.'],
     ['strike', 'Esto ~~ya no~~ aplica.'],
-    ['code', 'El campo `AccountTransaction.OrderLegID` es not null.'],
-    ['a link', 'Ver [el ticket](https://example.invalid/CORE-1493) para el detalle.'],
+    ['code', 'El campo `Order.ShippingAddressID` es not null.'],
+    ['a link', 'Ver [el ticket](https://example.invalid/ticket/42) para el detalle.'],
     ['several at once', '**Uno**, *dos* y `tres`.'],
     ['nothing at all', 'Prosa lisa sin ningun adorno.'],
   ])('%s', (_what, text) => {

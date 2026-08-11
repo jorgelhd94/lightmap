@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS processes (
     id         TEXT PRIMARY KEY,
     project_id TEXT NOT NULL REFERENCES projects(id),
     name       TEXT NOT NULL,
-    -- What the states belong to, as the code names it: AccountOrderState.
+    -- What the states belong to, as the code names it: OrderState.
     entity     TEXT NOT NULL,
     summary    TEXT NOT NULL DEFAULT '',
     commit_sha TEXT NOT NULL DEFAULT '',

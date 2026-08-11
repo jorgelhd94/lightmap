@@ -43,14 +43,14 @@ func TestScanFindsEveryRouteAndNothingElse(t *testing.T) {
 		"GET /healthz",
 		"GET /api/v1/status",
 		"POST /api/v1/auth/login",
-		"POST /api/v1/callback/seon",
+		"POST /api/v1/callback/provider",
 		"POST /api/v1/payouts",
 		"GET /api/v1/kyc-mock/errors",
 		"GET /api/v1/me",
 		"GET /api/v1/accounts/{accountId}",
 		"PUT /api/v1/accounts/{accountId}",
 		"DELETE /api/v1/accounts/{accountId}/holds/{holdId}",
-		"POST /api/v1/admin/titanes/csv-payins-upload",
+		"POST /api/v1/admin/imports/csv-payins-upload",
 		"GET /api/v1/admin/merchants",
 		"PATCH /api/v1/admin/merchants/{id}",
 	}
@@ -68,7 +68,7 @@ func TestScanFindsEveryRouteAndNothingElse(t *testing.T) {
 // wrong silently reports a whole admin surface at the wrong paths.
 func TestAMountedRouterCarriesThePrefixFromItsMount(t *testing.T) {
 	inv := scanFixture(t)
-	e := find(t, inv, "POST", "/api/v1/admin/titanes/csv-payins-upload")
+	e := find(t, inv, "POST", "/api/v1/admin/imports/csv-payins-upload")
 	if !e.Protected() {
 		t.Errorf("app.Use above it authenticates the whole router, guards: %v", e.Guards)
 	}
@@ -92,9 +92,9 @@ func TestUseAppliesToTheScopeAndDoesNotEscapeIt(t *testing.T) {
 func TestWithWrapsOneCallAndChains(t *testing.T) {
 	inv := scanFixture(t)
 
-	seon := find(t, inv, "POST", "/api/v1/callback/seon")
-	if len(seon.Guards) != 1 || seon.Guards[0].Kind != endpoints.GuardUnknown {
-		t.Errorf("a signature check is not a recognised guard kind, got %v", seon.Guards)
+	callback := find(t, inv, "POST", "/api/v1/callback/provider")
+	if len(callback.Guards) != 1 || callback.Guards[0].Kind != endpoints.GuardUnknown {
+		t.Errorf("a signature check is not a recognised guard kind, got %v", callback.Guards)
 	}
 
 	payouts := find(t, inv, "POST", "/api/v1/payouts")
@@ -159,7 +159,7 @@ func TestTheSurfaceIsCounted(t *testing.T) {
 		t.Fatalf("total = %d, want 13", c.Total)
 	}
 	if c.Open != 5 {
-		t.Errorf("open = %d, want 5 (healthz, status, login, seon callback, kyc-mock)", c.Open)
+		t.Errorf("open = %d, want 5 (healthz, status, login, provider callback, kyc-mock)", c.Open)
 	}
 	if c.Conditional != 1 {
 		t.Errorf("conditional = %d, want 1", c.Conditional)

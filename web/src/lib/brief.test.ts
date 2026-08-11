@@ -22,8 +22,8 @@ describe('the brief above the document', () => {
   })
 
   it('counts the endpoints and the tables', () => {
-    expect(brief.endpoints).toEqual(['POST /api/v1/frozen-amounts'])
-    expect(brief.models).toEqual(['account_frozen_amounts'])
+    expect(brief.endpoints).toEqual(['POST /api/v1/orders'])
+    expect(brief.models).toEqual(['order_items'])
   })
 
   it('times only the prose, because that is what has to be read', () => {

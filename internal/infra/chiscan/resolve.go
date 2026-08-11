@@ -3,7 +3,7 @@ package chiscan
 import "github.com/jorgelhd94/lightmap/internal/domain/endpoints"
 
 // resolve joins what each function declared to where its router ended up. RegisterAdminRoutes
-// writes "/titanes/csv-payins-upload" with no prefix at all; the "/api/v1/admin" it answers on
+// writes "/imports/csv-payins-upload" with no prefix at all; the "/api/v1/admin" it answers on
 // lives in the Mount, in another file, in another function.
 func (s *scan) resolve() []endpoints.Endpoint {
 	var out []endpoints.Endpoint
