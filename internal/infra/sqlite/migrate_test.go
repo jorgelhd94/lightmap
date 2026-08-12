@@ -3,7 +3,10 @@ package sqlite
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,4 +106,115 @@ func writeMigratedPlan(t *testing.T, db *DB, language string) *plan.Plan {
 		t.Fatalf("loading plan: %v", err)
 	}
 	return loaded
+}
+
+// A rollback that opens the database writes rows the newer schema can no longer read back.
+func TestARefusalToOpenADatabaseFromTheFuture(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "lightmap.db")
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion+1)); err != nil {
+		t.Fatalf("stamping a future version: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("closing database: %v", err)
+	}
+
+	reopened, err := Open(path)
+	if err == nil {
+		reopened.Close()
+		t.Fatal("opened a database written by a newer version, want a refusal")
+	}
+	if !strings.Contains(err.Error(), "newer version") {
+		t.Errorf("error = %q, want it to say the database came from a newer version", err)
+	}
+}
+
+func TestOpeningStampsTheSchemaVersion(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "lightmap.db"))
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+
+	var got int
+	if err := db.QueryRowContext(context.Background(), `PRAGMA user_version`).Scan(&got); err != nil {
+		t.Fatalf("reading the version: %v", err)
+	}
+	if got != schemaVersion {
+		t.Errorf("user_version = %d, want %d", got, schemaVersion)
+	}
+}
+
+// WAL keeps committed pages outside the file, so the copy is VACUUM INTO rather than cp.
+func TestAnUpgradeLeavesABackupBehind(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "lightmap.db")
+
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	seedPlan(t, db)
+	// An unversioned database: what every install before this change looks like.
+	if _, err := db.ExecContext(ctx, `PRAGMA user_version = 0`); err != nil {
+		t.Fatalf("resetting the version: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatalf("closing database: %v", err)
+	}
+
+	upgraded, err := Open(path)
+	if err != nil {
+		t.Fatalf("reopening database: %v", err)
+	}
+	t.Cleanup(func() { upgraded.Close() })
+
+	backup := path + ".v0.bak"
+	if _, err := os.Stat(backup); err != nil {
+		t.Fatalf("no backup at %s: %v", backup, err)
+	}
+
+	saved, err := Open(backup)
+	if err != nil {
+		t.Fatalf("opening the backup: %v", err)
+	}
+	t.Cleanup(func() { saved.Close() })
+	var plans int
+	if err := saved.QueryRowContext(ctx, `SELECT count(*) FROM plans`).Scan(&plans); err != nil {
+		t.Fatalf("counting plans in the backup: %v", err)
+	}
+	if plans != 1 {
+		t.Errorf("the backup holds %d plans, want the 1 that was there before the upgrade", plans)
+	}
+}
+
+// Every container restart opens a database already at the current version.
+func TestNoBackupWhenThereIsNothingToMigrate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "lightmap.db")
+
+	first, err := Open(path)
+	if err != nil {
+		t.Fatalf("opening database: %v", err)
+	}
+	first.Close()
+
+	second, err := Open(path)
+	if err != nil {
+		t.Fatalf("reopening database: %v", err)
+	}
+	t.Cleanup(func() { second.Close() })
+
+	matches, err := filepath.Glob(filepath.Join(dir, "*.bak"))
+	if err != nil {
+		t.Fatalf("globbing: %v", err)
+	}
+	if len(matches) != 0 {
+		t.Errorf("backups = %v, want none: nothing was migrated", matches)
+	}
 }

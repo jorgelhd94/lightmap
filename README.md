@@ -101,6 +101,12 @@ docker run -d --name lightmap \
 Open http://localhost:8080. Images are published for `linux/amd64` and `linux/arm64`; the
 loopback binding is not decoration — see the warning below.
 
+Your plans live in the `lightmap-data` volume, not in the image, so pulling a newer one keeps
+them. Pin a version rather than `latest` if that matters to you: an upgrade can migrate the
+database, and a migration is not reversible. It copies the database to `<db>.v<n>.bak` before
+touching it, and an older binary refuses a database a newer one has written rather than
+corrupting it — but the backup it leaves is the only way back.
+
 ### From source
 
 ```bash

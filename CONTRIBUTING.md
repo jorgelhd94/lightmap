@@ -47,6 +47,25 @@ own copy of a rule.
 - **Prefer a proven library** over writing it yourself. Custom code is for what is specific to
   LightMap: the plan schema, the MCP surface, the trace model.
 
+## Changing the schema
+
+Somebody is running the previous image with their plans in it, so a schema change is the one
+edit that can destroy work that is not yours.
+
+- **Additive only, by default.** `schema.sql` is `CREATE TABLE IF NOT EXISTS` throughout and runs
+  on every start; a new column goes in the `columns` table inside `migrate` and is applied by the
+  idempotent `addColumn`. Both are safe to run against a database that already has them.
+- **Raise `schemaVersion` in the same commit.** It is stamped onto `PRAGMA user_version`, and it
+  is what makes an older binary refuse a database written by a newer one instead of writing rows
+  it can no longer read back. An upgrade copies the database to `<db>.v<n>.bak` first.
+- **Anything that is not additive needs more than this.** Renaming a column, changing a type or
+  adding a constraint means SQLite's create-copy-drop-rename, and writing that inline next to the
+  `ALTER`s is how data gets lost. Open an issue first.
+- **Never add a `NOT NULL` column without a default.** SQLite refuses it on a table with rows, so
+  it fails at startup for everyone who already has data and for nobody who is testing it fresh.
+- Queries name their columns; there is no `SELECT *` anywhere, and adding one would make every
+  future column a breaking change.
+
 ## Tests
 
 Demo before coverage, TDD where it pays. The domain and use-case layers carry real risk and are
